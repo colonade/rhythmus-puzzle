@@ -3,7 +3,7 @@
 // ohne Netz die zuletzt geladene. Jede Fassung hat ihren eigenen Cache, damit
 // sich alte und neue Dateien nie mischen.
 
-const CACHE = 'rhythmus-puzzle-0.18';
+const CACHE = 'rhythmus-puzzle-0.19';
 const ASSETS = [
   './',
   'index.html',

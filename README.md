@@ -87,6 +87,16 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Vier Takte lang (16 Schläge) jeden Schlag
   genau auf den Klick, immer bei 72 BPM; mindestens zehn Schläge müssen ankommen. Die App misst, wie stark das Gerät Ton und Eingabe verzögert, und zieht das beim Bewerten ab,
   getrennt für Tippen und Mikrofon. Nach einem Wechsel des Ausgabegeräts (Kopfhörer, Lautsprecher) neu kalibrieren.
+  Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
+  gilt laid back später als genau. Zwei Wege daran vorbei:
+  - **Mikrofon ohne Spielen messen:** Die App spielt zwölf kurze Töne und hört sie über das Mikrofon
+    selbst. Zu jedem Ton zählt das Erste, was danach ankommt (der direkte Schall, nicht der Nachhall).
+    Das ergibt die Verzögerung von Ausgabe und Eingabe ohne Spieler. Geht nur über Lautsprecher und in
+    stiller Umgebung. In der Hörweise „Bass" lernt die App die Lautstärke des Spielers dann in der
+    ersten Runde mit Mikrofon.
+  - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt. Kleinerer Versatz
+    heißt: Dieselben Schläge gelten als später. Für das Tippen gibt es keinen anderen Weg, weil sich die
+    Verzögerung des Touchscreens ohne Spieler nicht messen lässt.
 - **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2,5 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
@@ -162,6 +172,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   ohne Pause neu angeschlagen (Plektrum), kann sie um eine Schwingung des Tons danebenliegen (bis etwa 30 ms).
 - Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge, wenn sie ähnlich laut sind wie
   das Instrument. Sehr laute App-Töne neben einem leisen Bass stören.
+- Das Messen ohne Spielen ist nur mit Tondateien als Mikrofon geprüft, nicht mit echtem Lautsprecher
+  und Mikrofon. Lässt der Browser die Echo-Unterdrückung an, nimmt er den Messton womöglich weg; die
+  Meldung nach der Messung zeigt die Einstellung.
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.

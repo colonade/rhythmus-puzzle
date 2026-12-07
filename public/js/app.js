@@ -1,14 +1,18 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.18';
-import * as audio from './audio.js?v=0.18';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.18';
-import { startMic, SENSITIVITY } from './mic.js?v=0.18';
-import { load, save, MIX_MAX } from './store.js?v=0.18';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.19';
+import * as audio from './audio.js?v=0.19';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.19';
+import { startMic, SENSITIVITY } from './mic.js?v=0.19';
+import { load, save, MIX_MAX } from './store.js?v=0.19';
 
-const VERSION = '0.18';
+const VERSION = '0.19';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen
+const LOOP_N = 12; // Messen ohne Spielen: so viele Messtöne ...
+const LOOP_GAP = 0.45; // ... in diesem Abstand in Sekunden
+const LOOP_MIN = 8; // so viele davon muss das Mikrofon mindestens hören
+const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const CAL_REL = 0.25; // Hörweise Bass: Was nicht mindestens ein Viertel so laut ist wie die lauten Töne, war kein Ton
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.22; // Hörweise Bass meldet einen Anschlag erst, wenn feststeht, dass danach ein Ton klingt
@@ -329,6 +333,15 @@ function renderStats() {
   }));
 }
 
+// Ist der Versatz ohne Spielen gemessen, kennt die App die Lautstärke des Spielers noch nicht.
+// Sie übernimmt sie aus der ersten Runde mit genug Tönen, nach derselben Regel wie beim Kalibrieren.
+function learnLoudness(round) {
+  if (round.mode !== 'mic' || S.micKind !== 'bass' || S.micRise !== null || !round.levels || round.levels.length < 8) return;
+  const loud = round.levels.slice().sort((a, b) => b - a);
+  const need = loud[2] * CAL_REL;
+  S.micRise = median(loud.filter((v) => v >= need));
+}
+
 // Was der Browser am Mikrofon eingestellt hat. Die App bittet darum, alle Klangverbesserer
 // auszuschalten; ob der Browser dem folgt, steht hier. Rauschminderung etwa hält einen
 // gleichmäßig klingenden Basston leicht für Rauschen und nimmt ihn weg.
@@ -339,7 +352,7 @@ function micSettingsLine(m) {
 
 function diagText() {
   const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) + ' ms' : 'unbekannt');
-  const calText = (mode) => MODE_NAME[mode] + ' ' + (S.cal[mode] === null ? 'nicht kalibriert' : fmtMs(S.cal[mode]));
+  const calText = (mode) => MODE_NAME[mode] + ' ' + calLabel(mode);
   const lines = ['Rhythmus-Puzzle ' + VERSION, 'Browser: ' + navigator.userAgent];
   const a = audio.info();
   lines.push(a
@@ -364,20 +377,30 @@ function diagText() {
   if (k) {
     lines.push('', k.head);
     if (k.settings) lines.push(k.settings);
-    lines.push('Zeiten gegen den Klick, noch ohne Versatz:');
+    lines.push('Zeiten gegen den Ton der App, noch ohne Versatz:');
     lines.push(...k.lines);
   }
   return lines.join('\n');
 }
 
+// Wie der Versatz einer Eingabe zustande kam, für die Zeile in den Einstellungen und die Diagnose.
+function calLabel(mode) {
+  if (S.cal[mode] === null) return 'nicht kalibriert';
+  const notes = [];
+  if (mode === 'mic' && S.micAuto) notes.push('ohne Spielen gemessen');
+  if (S.calHand[mode]) notes.push('davon ' + fmtMs(S.calHand[mode]) + ' von Hand');
+  return fmtMs(S.cal[mode]) + ' Versatz' + (notes.length ? ' (' + notes.join(', ') + ')' : '');
+}
+
 function renderSettings() {
   for (const mode of ['tap', 'mic']) {
-    $('#cal-' + mode + '-text').textContent = MODE_NAME[mode] + ': ' + (S.cal[mode] === null ? 'nicht kalibriert' : fmtMs(S.cal[mode]) + ' Versatz');
+    $('#cal-' + mode + '-text').textContent = MODE_NAME[mode] + ': ' + calLabel(mode);
   }
+  $$('[data-nudge]').forEach((b) => { b.disabled = starting || !!cal || S.cal[b.dataset.nudge] === null; });
   $$('[data-cal]').forEach((b) => {
     const mine = cal && cal.mode === b.dataset.cal;
-    b.textContent = mine ? 'Abbrechen' : 'Kalibrieren';
-    b.disabled = starting || (!!cal && !mine) || (b.dataset.cal === 'mic' && !S.micKind);
+    b.textContent = mine ? 'Abbrechen' : b.dataset.cal === 'loop' ? 'Messen' : 'Kalibrieren';
+    b.disabled = starting || (!!cal && !mine) || (b.dataset.cal !== 'tap' && !S.micKind);
   });
   $$('#mic-kind button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.kind === S.micKind));
@@ -396,6 +419,9 @@ function renderSettings() {
   let sub = '';
   if (starting) {
     sub = 'Startet …';
+  } else if (cal && cal.mode === 'loop') {
+    big = cal.beat + '/' + LOOP_N;
+    sub = 'Nicht spielen und still sein. Die App hört ihren eigenen Ton über den Lautsprecher.';
   } else if (cal) {
     if (cal.phase === 'count') {
       big = String(cal.count);
@@ -557,6 +583,7 @@ async function startLoop() {
         early: 0, // Anschläge schon im Einzählen: Zeichen, dass das Mikrofon die App hört
         damped: 0, // Abdämpf-Geräusche, die erkannt und nicht gewertet wurden
         loudest: 0, // Pegel des lautesten Anschlags
+        levels: [], // Pegel aller Anschläge, falls die App die Lautstärke des Spielers noch lernen muss
         notes: [], // was die Erkennung gehört, aber nicht gewertet hat (für die Diagnose)
         mic: null,
       };
@@ -568,6 +595,7 @@ async function startLoop() {
         played(fresh, t - fresh.cal);
         fresh.heard++;
         if (info && info.level > fresh.loudest) fresh.loudest = info.level;
+        if (info && info.level) fresh.levels.push(info.level);
       }, S.sens, S.micKind, (info) => {
         if (session !== fresh) return;
         const at = (info.damped !== undefined ? info.damped : info.weak) - fresh.cal;
@@ -633,6 +661,7 @@ function stopLoop() {
     ui.slots = session.slots;
     ui.last = session.last;
     if (session.mic) session.mic.stop();
+    learnLoudness(session);
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t } : null;
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null };
@@ -1099,7 +1128,10 @@ async function startCal(mode) {
   try {
     audio.getCtx();
     audio.setHigh(mode === 'mic' && S.micKind === 'bass');
-    if (mode === 'mic') {
+    if (mode === 'loop') {
+      // Der Messton ist hell und setzt schlagartig ein; dafür ist die Hörweise „Klatschen" gemacht.
+      fresh.mic = await startMic(audio.getCtx(), (t) => { if (cal === fresh) fresh.taps.push(t); }, 'hoch', 'hell');
+    } else if (mode === 'mic') {
       fresh.mic = await startMic(audio.getCtx(), (t, info) => {
         if (cal !== fresh) return;
         fresh.taps.push(t);
@@ -1125,13 +1157,22 @@ async function startCal(mode) {
     renderSettings();
     return;
   }
-  const beatDur = 60 / CAL_BPM;
-  const n = CAL_BARS * BEATS;
-  fresh.beatDur = beatDur;
-  fresh.t0 = ctx.currentTime + 0.3;
-  fresh.tRun = fresh.t0 + BEATS * beatDur;
-  fresh.tEnd = fresh.tRun + n * beatDur;
-  for (let b = 0; b < BEATS + n; b++) audio.click(fresh.t0 + b * beatDur, b % BEATS === 0);
+  if (mode === 'loop') {
+    fresh.beatDur = LOOP_GAP;
+    fresh.t0 = ctx.currentTime + 0.5; // etwas Vorlauf, bis das Mikrofon sicher läuft
+    fresh.tRun = fresh.t0;
+    fresh.tEnd = fresh.tRun + LOOP_N * LOOP_GAP;
+    fresh.phase = 'run';
+    for (let b = 0; b < LOOP_N; b++) audio.ping(fresh.t0 + b * LOOP_GAP);
+  } else {
+    const beatDur = 60 / CAL_BPM;
+    const n = CAL_BARS * BEATS;
+    fresh.beatDur = beatDur;
+    fresh.t0 = ctx.currentTime + 0.3;
+    fresh.tRun = fresh.t0 + BEATS * beatDur;
+    fresh.tEnd = fresh.tRun + n * beatDur;
+    for (let b = 0; b < BEATS + n; b++) audio.click(fresh.t0 + b * beatDur, b % BEATS === 0);
+  }
   cal = fresh;
   renderSettings();
   if (mode === 'tap') {
@@ -1146,6 +1187,11 @@ function calTick() {
   // Großzügig nachlaufen lassen: Der Versatz ist hier ja noch unbekannt.
   if (raw >= cal.tEnd + 0.1) { finishCal(); return; }
   const pos = (raw - audio.outputLatency() - cal.t0) / cal.beatDur;
+  if (cal.mode === 'loop') {
+    const beat = Math.max(0, Math.min(LOOP_N, Math.floor(pos) + 1));
+    if (beat !== cal.beat) { cal.beat = beat; renderSettings(); }
+    return;
+  }
   const phase = pos < BEATS ? 'count' : 'run';
   const count = phase === 'count' ? BEATS - Math.max(0, Math.floor(pos)) : 0;
   const beat = phase === 'run' ? Math.min(CAL_BARS * BEATS, Math.floor(pos) - BEATS + 1) : 0;
@@ -1162,6 +1208,7 @@ function finishCal() {
   const c = cal;
   cal = null;
   if (c.mic) c.mic.stop();
+  if (c.mode === 'loop') { finishLoop(c); return; }
   const heard = calHeard(c);
   const used = heard.kept.map((k) => k.t);
   // Was viel leiser war als die Töne, gilt für die Auswertung unten als „zu leise".
@@ -1201,6 +1248,8 @@ function finishCal() {
     ui.calResult = { big: '–', sub: 'Die Schläge streuen zu stark (±' + scatter + ' ms), nichts gespeichert.\nBitte noch einmal, möglichst gleichmäßig auf den Klick.' };
   } else {
     S.cal[c.mode] = Math.round(median(devs));
+    S.calHand[c.mode] = 0;
+    if (c.mode === 'mic') S.micAuto = false;
     // Wie laut die Töne waren: Daran misst die Hörweise Bass später, was als Anschlag zählt.
     if (c.mode === 'mic') S.micRise = S.micKind === 'bass' && heard.kept.length ? median(heard.kept.map((k) => k.level)) : null;
     save(S);
@@ -1212,6 +1261,36 @@ function finishCal() {
     ui.calResult = { big: fmtMs(S.cal[c.mode]), sub };
   }
   if (c.mode === 'mic') ui.calDiag = calDiag(c, heard);
+  renderSettings();
+}
+
+// Messen ohne Spielen: Zu jedem Messton zählt das Erste, was das Mikrofon danach hört. Das ist
+// der Schall auf direktem Weg; was später kommt, ist Nachhall. Der Abstand zum geplanten Ton
+// ist die Verzögerung von Ausgabe und Eingabe zusammen, ohne dass ein Spieler dazwischen ist.
+function finishLoop(c) {
+  const devs = [];
+  for (let i = 0; i < LOOP_N; i++) {
+    const at = c.tRun + i * LOOP_GAP;
+    const first = c.taps.find((t) => t >= at - 0.02 && t < at + LOOP_GAP - 0.03);
+    if (first !== undefined) devs.push((first - at) * 1000);
+  }
+  const scatter = devs.length ? Math.round(spread(devs)) : 0;
+  const settings = c.mic && c.mic.settings ? '\n' + micSettingsLine(c.mic.settings) : '';
+  if (devs.length < LOOP_MIN) {
+    ui.calResult = { big: '–', sub: 'Das Mikrofon hat den Messton nur ' + devs.length + ' von ' + LOOP_N + ' Mal gehört.\nDas geht nur über Lautsprecher, nicht mit Kopfhörern. Lautstärke des Geräts erhöhen und noch einmal messen.' + settings };
+  } else if (scatter > 12) {
+    ui.calResult = { big: '–', sub: 'Die Messung schwankt zu stark (±' + scatter + ' ms), nichts gespeichert.\nWar es still im Raum? Bitte noch einmal messen.' + settings };
+  } else {
+    S.cal.mic = Math.round(median(devs));
+    S.calHand.mic = 0;
+    S.micAuto = true;
+    save(S);
+    ui.error = null;
+    let sub = 'Versatz für Mikrofon gespeichert, ohne Spielen gemessen.\n' + devs.length + ' von ' + LOOP_N + ' Messtönen gehört, Streuung ±' + scatter + ' ms.';
+    if (S.micKind === 'bass' && S.micRise === null) sub += '\nWie laut du spielst, lernt die App in deiner ersten Runde mit Mikrofon.';
+    ui.calResult = { big: fmtMs(S.cal.mic), sub };
+  }
+  ui.calDiag = { head: 'Letzte Messung ohne Spielen: ' + devs.length + ' von ' + LOOP_N + ' gehört · Ergebnis ' + ui.calResult.big, settings: c.mic && c.mic.settings ? micSettingsLine(c.mic.settings) : null, lines: devs.map((d, i) => 'Messton ' + (i + 1) + ' ' + fmtMs(d)) };
   renderSettings();
 }
 
@@ -1423,6 +1502,8 @@ $$('#mic-kind button').forEach((b) => b.addEventListener('click', () => {
   S.micKind = b.dataset.kind;
   S.cal.mic = null; // andere Hörweise, andere Verzögerung: neu kalibrieren
   S.micRise = null;
+  S.micAuto = false;
+  S.calHand.mic = 0;
   ui.calResult = null;
   save(S);
   renderSettings();
@@ -1548,6 +1629,18 @@ $('#pad').addEventListener('pointerdown', tap);
 $('#pad').addEventListener('keydown', pressKey(tap));
 $('#cal-pad').addEventListener('pointerdown', calTap);
 $('#cal-pad').addEventListener('keydown', pressKey(calTap));
+
+// Versatz von Hand nachstellen. Kleiner heißt: Dieselben Schläge gelten als später.
+$$('[data-nudge]').forEach((b) => b.addEventListener('click', () => {
+  const mode = b.dataset.nudge;
+  if (cal || starting || S.cal[mode] === null) return;
+  const next = Math.max(-500, Math.min(1000, S.cal[mode] + Number(b.dataset.step) * NUDGE));
+  S.calHand[mode] += next - S.cal[mode];
+  S.cal[mode] = next;
+  save(S);
+  ui.calResult = null;
+  renderSettings();
+}));
 
 $$('[data-cal]').forEach((b) => b.addEventListener('click', () => {
   if (cal && cal.mode === b.dataset.cal) abortCal();

@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.18';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.19';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -18,6 +18,8 @@ export function defaults() {
     sens: 'mittel', // Mikrofon-Empfindlichkeit
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
     micRise: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
+    micAuto: false, // Mikrofon-Versatz ohne Spielen gemessen (die App hört ihren eigenen Klick)
+    calHand: { tap: 0, mic: 0 }, // was vom Versatz von Hand nachgestellt ist, in ms
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
     stats: {}, // je Teil: { total, ok, n, sumAbs, best, last }
     // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
@@ -50,10 +52,14 @@ export function sanitize(raw) {
     const v = raw.cal ? raw.cal[mode] : null;
     // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.
     // Ohne gewählte Hörweise gibt es auch keine gültige Mikrofon-Kalibrierung, und in der Hörweise
-    // Bass keine ohne die dabei gemessene Lautstärke (bis 0.17 gab es sie nicht oder anders gemessen).
-    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micRise === null)));
+    // Bass keine ohne die dabei gemessene Lautstärke (bis 0.17 gab es sie nicht oder anders gemessen),
+    // es sei denn, der Versatz ist ohne Spielen gemessen: Dann lernt die App die Lautstärke beim Üben.
+    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micRise === null && raw.micAuto !== true)));
     s.cal[mode] = unset ? null : Math.max(-500, Math.min(1000, Math.round(Number(v))));
+    const hand = raw.calHand ? Number(raw.calHand[mode]) : 0;
+    s.calHand = { ...s.calHand, [mode]: s.cal[mode] !== null && Number.isFinite(hand) ? Math.max(-1500, Math.min(1500, Math.round(hand))) : 0 };
   }
+  s.micAuto = raw.micAuto === true && s.cal.mic !== null;
   if (raw.stats && typeof raw.stats === 'object') {
     for (const [code, st] of Object.entries(raw.stats)) {
       if (!isSlot(code) || !st || typeof st !== 'object') continue;

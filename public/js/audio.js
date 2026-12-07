@@ -150,6 +150,12 @@ export function tone(t) {
   }
 }
 
+// Messton für die Kalibrierung ohne Spielen: setzt schlagartig ein, damit das Mikrofon
+// seinen Beginn auf die Millisekunde trifft, und ist lauter als der Klick.
+export function ping(t) {
+  blip(t, 2000, 0.03, 0.5, 'sine');
+}
+
 // Rauschen als Grundlage für Hi-Hat und Snare
 let noise = null;
 function noiseBuffer() {

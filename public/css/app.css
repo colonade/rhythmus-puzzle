@@ -290,6 +290,9 @@ body.tapping .range, body.tapping .chips, body.tapping .tray, body.tapping #prac
 
 /* Einstellungen */
 .settings .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 15px; }
+.settings .row > span:first-child { flex: 1 1 140px; }
+.nudge-buttons { display: flex; gap: 8px; }
+.nudge-buttons .btn { min-width: 76px; padding: 0 10px; font-variant-numeric: tabular-nums; }
 .settings select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .settings .btn { border-color: var(--line); }
 .settings .seg { flex: 1 1 200px; border: 1px solid var(--line); }
