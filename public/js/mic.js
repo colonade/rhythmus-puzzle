@@ -7,7 +7,7 @@ export const SENSITIVITY = {
   hell: { niedrig: 0.03, mittel: 0.012, hoch: 0.005 },
 };
 
-import { audioSession } from './audio.js?v=0.14';
+import { audioSession } from './audio.js?v=0.15';
 
 let moduleLoaded = false;
 
@@ -37,7 +37,7 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo) {
   let inputLatency = 0;
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.14', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.15', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];

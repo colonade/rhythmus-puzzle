@@ -1,11 +1,11 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.14';
-import * as audio from './audio.js?v=0.14';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.14';
-import { startMic } from './mic.js?v=0.14';
-import { load, save, MIX_MAX } from './store.js?v=0.14';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.15';
+import * as audio from './audio.js?v=0.15';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.15';
+import { startMic } from './mic.js?v=0.15';
+import { load, save, MIX_MAX } from './store.js?v=0.15';
 
-const VERSION = '0.14';
+const VERSION = '0.15';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen

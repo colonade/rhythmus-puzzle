@@ -54,6 +54,19 @@ Bei `--alias` gilt das Zertifikat der vorhandenen Seite.
 Seite in Chrome öffnen, dann im Menü „App installieren" bzw. „Zum Startbildschirm hinzufügen".
 Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
 
+## GitHub Pages
+
+Die App läuft auch ohne eigenen Server. Der Ablauf in `.github/workflows/pages.yml` lässt bei jedem Push
+auf `main` die Tests laufen und stellt den Ordner `public/` bereit.
+
+Einmalig im Repo auf GitHub: **Settings › Pages › Build and deployment › Source: „GitHub Actions"**.
+Für ein privates Repo braucht es dafür GitHub Pro; mit dem kostenlosen Konto muss das Repo öffentlich sein.
+Die Seite selbst ist in beiden Fällen öffentlich erreichbar, unter `https://<konto>.github.io/<repo>/`.
+
+Unterschiede zum eigenen Apache: GitHub Pages setzt keine eigenen Antwortköpfe. Die Sicherheitsvorgabe (CSP)
+steht deshalb zusätzlich in der Seite selbst, und der Service Worker fragt bei jedem Abruf nach neuen Dateien.
+Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn Minuten erscheinen.
+
 ## Bedienung
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.

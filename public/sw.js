@@ -3,7 +3,7 @@
 // ohne Netz die zuletzt geladene. Jede Fassung hat ihren eigenen Cache, damit
 // sich alte und neue Dateien nie mischen.
 
-const CACHE = 'rhythmus-puzzle-0.14';
+const CACHE = 'rhythmus-puzzle-0.15';
 const ASSETS = [
   './',
   'index.html',
@@ -50,7 +50,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(req);
+      // Immer beim Server nachfragen, ob es Neues gibt. Wichtig dort, wo der Server Dateien
+      // minutenlang zwischenspeichern lässt (GitHub Pages).
+      const res = await fetch(req, { cache: 'no-cache' });
       if (res && res.ok) cache.put(req, res.clone());
       return res;
     } catch (err) {
