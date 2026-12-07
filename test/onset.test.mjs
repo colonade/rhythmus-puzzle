@@ -12,26 +12,36 @@ const FS = 48000;
 const source = readFileSync(new URL('../public/js/onset-worklet.js', import.meta.url), 'utf8');
 
 let lastInfo = []; // Zusatzmeldungen des letzten Laufs
+let lastLevels = []; // Pegel der Anschläge des letzten Laufs
 
 // Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
-function detect(signal, kind, threshold = kind === 'bass' ? 0.004 : 0.012) {
+// Dieselben Stufen wie in public/js/mic.js.
+const SENS = {
+  bass: { niedrig: { threshold: 0.003, fluxMin: 9, breadthMin: 6 }, mittel: { threshold: 0.001, fluxMin: 6.5, breadthMin: 5 }, hoch: { threshold: 0.0004, fluxMin: 5, breadthMin: 4 } },
+  hell: { mittel: { threshold: 0.012 } },
+};
+
+// reference: Lautstärke der Töne des Spielers, wie sie die App aus der Kalibrierung mitgibt.
+function detect(signal, kind, sens = 'mittel', reference = 0) {
   const onsets = [];
+  const levels = [];
   const info = []; // erkannt, aber nicht gewertet: Abdämpfen, zu schwache Ansätze
   const sandbox = {
     sampleRate: FS,
     currentTime: 0,
-    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: (m) => (m.t !== undefined ? onsets.push(m.t) : info.push(m)), onmessage: null }; } },
+    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: (m) => (m.t !== undefined ? (onsets.push(m.t), levels.push(m.level)) : info.push(m)), onmessage: null }; } },
     registerProcessor: (name, cls) => { sandbox.Processor = cls; },
     Math,
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  const proc = new sandbox.Processor({ processorOptions: { kind, threshold } });
+  const proc = new sandbox.Processor({ processorOptions: { kind, ...SENS[kind][sens], reference } });
   for (let i = 0; i + 128 <= signal.length; i += 128) {
     sandbox.currentTime = i / FS;
     proc.process([[signal.subarray(i, i + 128)]]);
   }
   lastInfo = info;
+  lastLevels = levels;
   return onsets;
 }
 
@@ -67,6 +77,10 @@ function bassNote(s, at, f0, amp, nextAt = Infinity, damp = true) {
   }
 }
 
+// Die Töne der App klingen bis auf ein Fünfhundertstel aus, bevor sie enden: Ein Ton, der
+// mittendrin abbricht, knackt, und das Knacken reicht bis in die Tiefen.
+const FADE = 0.002;
+
 // Hochpass 2. Ordnung wie der BiquadFilter des Browsers.
 function highpass(fc) {
   const w = (2 * Math.PI * fc) / FS;
@@ -87,7 +101,9 @@ function hat(s, at, amp) { // Rauschen oberhalb von 7 kHz, 30 ms, wie die Hi-Hat
   const f1 = highpass(7000);
   const f2 = highpass(7000);
   for (let i = start; i < start + 0.03 * FS && i < s.length; i++) {
-    s[i] += amp * f2(f1(rand())) * Math.exp(-(i - start) / FS / 0.008);
+    const t = (i - start) / FS;
+    const rise = t < 0.0015 ? 0.5 - 0.5 * Math.cos((Math.PI * t) / 0.0015) : 1; // setzt weich ein, wie in der App
+    s[i] += amp * rise * f2(f1(rand())) * FADE ** (t / 0.03);
   }
 }
 
@@ -96,7 +112,7 @@ function beep(s, at, freq, dur, amp) { // Klick oder hoher Ton der App, weich ei
   for (let i = start; i < start + dur * FS && i < s.length; i++) {
     const t = (i - start) / FS;
     const rise = t < 0.008 ? 0.5 - 0.5 * Math.cos((Math.PI * t) / 0.008) : 1; // wie in der App
-    s[i] += amp * rise * Math.sin(2 * Math.PI * freq * t) * Math.exp(-Math.max(0, t - 0.008) / (dur / 3));
+    s[i] += amp * rise * Math.sin(2 * Math.PI * freq * t) * FADE ** (Math.max(0, t - 0.008) / (dur - 0.008));
   }
 }
 
@@ -200,7 +216,7 @@ test('Bass: derselbe Ton zweimal kurz hintereinander, dann abgedämpft (echte Au
 
 test('Bass: dasselbe 18 dB leiser, und mit hoher Empfindlichkeit noch einmal 12 dB leiser', () => {
   const quiet = paare(0.015);
-  assert.equal(compare(detect(quiet.signal, 'bass', 0.0015), quiet.played).found, quiet.played.length);
+  assert.equal(compare(detect(quiet.signal, 'bass', 'hoch'), quiet.played).found, quiet.played.length);
   const { signal, played } = paare(0.06);
   const r = compare(detect(signal, 'bass'), played);
   assert.equal(r.found, played.length);
@@ -228,6 +244,24 @@ test('Bass: gespielte Töne werden trotz lauter App-Töne aus dem Lautsprecher r
   assert.ok(r.spread < 0.008, 'Streuung ' + Math.round(r.spread * 1000) + ' ms');
 });
 
+test('Bass: was viel leiser ist als die Töne beim Kalibrieren, zählt nicht und wird als zu leise gemeldet', () => {
+  const { signal, played } = paare(0.03);
+  assert.equal(compare(detect(signal, 'bass'), played).found, played.length, 'ohne Bezug werden die leisen Töne gewertet');
+  const usual = lastLevels.slice().sort((a, b) => a - b)[Math.floor(lastLevels.length / 2)];
+  assert.deepEqual(detect(signal, 'bass', 'mittel', usual * 10), [], 'mit zehnmal lauterem Bezug nicht');
+  const quiet = lastInfo.filter((m) => m.why === 'leise');
+  assert.ok(quiet.length >= played.length, 'nur ' + quiet.length + ' Meldungen „zu leise"');
+  assert.ok(quiet.every((m) => m.level < m.gate), 'Pegel und nötiger Pegel werden mitgemeldet');
+  assert.equal(compare(detect(signal, 'bass', 'mittel', usual), played).found, played.length, 'mit passendem Bezug wieder alle');
+});
+
+test('Bass: die Empfindlichkeit „niedrig" verlangt deutlichere Anschläge als „hoch"', () => {
+  const { signal, played } = paare(0.008); // sehr leise gespielt
+  assert.equal(compare(detect(signal, 'bass', 'hoch'), played).found, played.length);
+  assert.deepEqual(detect(signal, 'bass', 'niedrig'), []);
+  assert.ok(lastInfo.some((m) => m.why === 'leise'), 'gemeldet wird, dass es zu leise war');
+});
+
 test('Bass: neuer Ton auf anderer Saite, während der vorige weiterklingt', () => {
   const played = [0.5, 0.75, 1.0, 1.25];
   const s = silence(2.5);
@@ -241,7 +275,7 @@ test('Bass: Klick, Hi-Hat und hoher Ton der App lösen nichts aus, auch laut', (
   const s = silence(5);
   appSounds(s, 100, 6, 0.5);
   assert.deepEqual(detect(s, 'bass'), []);
-  assert.deepEqual(detect(s, 'bass', 0.0015), [], 'auch bei hoher Empfindlichkeit');
+  assert.deepEqual(detect(s, 'bass', 'hoch'), [], 'auch bei hoher Empfindlichkeit');
 });
 
 test('Bass: leises Rauschen allein löst nichts aus', () => {

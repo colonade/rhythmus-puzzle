@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.15';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.16';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -17,6 +17,7 @@ export function defaults() {
     tol: 45, // Toleranz in ms
     sens: 'mittel', // Mikrofon-Empfindlichkeit
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
+    micLevel: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
     stats: {}, // je Teil: { total, ok, n, sumAbs, best, last }
     // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
@@ -44,6 +45,7 @@ export function sanitize(raw) {
   s.tol = [30, 45, 70].includes(Number(raw.tol)) ? Number(raw.tol) : d.tol;
   s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
   s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;
+  s.micLevel = s.micKind === 'bass' && Number(raw.micLevel) > 0 && Number(raw.micLevel) < 2 ? Number(raw.micLevel) : null;
   for (const mode of ['tap', 'mic']) {
     const v = raw.cal ? raw.cal[mode] : null;
     // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.

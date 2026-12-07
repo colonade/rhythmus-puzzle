@@ -173,7 +173,9 @@ function burst(t, dur, vol, freq) {
   f2.type = 'highpass';
   f1.frequency.value = freq;
   f2.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t);
+  // Über 1,5 ms einblenden statt schlagartig einsetzen. Zu hören ist das nicht, aber ein harter
+  // Einsatz streut Energie bis in die Tiefen, auf die das Mikrofon in der Hörweise „Bass" achtet.
+  g.gain.setValueCurveAtTime(RISE.map((x) => x * vol), t, 0.0015);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   src.connect(f1);
   f1.connect(f2);

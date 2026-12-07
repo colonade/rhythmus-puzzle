@@ -5,29 +5,56 @@
 //           hinzukommende Energie im Frequenzbild ("spektraler Fluss"). Ein neuer Ton
 //           wird so auch erkannt, während der vorige noch klingt. Die App spielt ihre
 //           eigenen Töne in dieser Hörweise oberhalb von 2 kHz, damit sie sich über
-//           Lautsprecher nicht selbst als Anschlag erkennt. Alle Schwellen richten sich
-//           nach der Lautstärke des Instruments, nicht nach festen Pegeln. Das Geräusch
-//           beim Abdämpfen einer klingenden Saite wird erkannt und nicht gewertet.
-//           Die Schwellen sind an Aufnahmen eines echten E-Basses ausgemessen.
+//           Lautsprecher nicht selbst als Anschlag erkennt.
+//           Ein Anschlag muss vier Dinge erfüllen: Es kommt genug Neues dazu (fluxMin),
+//           und zwar in mehreren Teilen des Bands zugleich (breadthMin); der Ton danach
+//           ist laut genug, gemessen an den Tönen des Spielers (reference) und an einem
+//           festen Mindestpegel (threshold); und er klingt weiter. Bricht der Klang danach
+//           ab, war es das Abdämpfen einer Saite.
+//           Ausgemessen an Aufnahmen eines echten E-Basses und an einer Testaufnahme
+//           aus der App (Bass über Lautsprecher im Raum, Töne der App im Hintergrund).
 //   'hell'  achtet auf den hellen Einschwingvorgang (Klatschen, Schlagwerk). Hier
 //           braucht es Kopfhörer, weil Klick und Hi-Hat genauso hell sind.
+//
+// Meldungen an die App:
+//   { t, flux, level, kept }            gewerteter Anschlag
+//   { damped, kept }                    als Abdämpfen verworfen
+//   { weak, flux, level, why, gate }    gehört, aber nicht gewertet: 'leise', 'schwach' oder 'unruhig'
 
 const N = 2048; // Fensterlänge für das Frequenzbild (43 ms bei 48 kHz): trennt die Obertöne benachbarter Töne
 const HOP = 256; // alle 256 Abtastwerte ein neues Bild (gut 5 ms bei 48 kHz)
 const BAND = [90, 1300]; // Hz
-const LOOKBACK = 6; // verglichen wird mit dem Höchstwert der letzten sechs Bilder (gut 30 ms)
-const FLUX_MIN = 2.8; // Mindest-Zuwachs, damit ein Anschlag zählt
-const WEAK_MIN = 1.4; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für die Diagnose gemeldet
-const FLUX_RATIO = 4; // und so viel mehr als das übliche Maß der letzten Bilder (Median)
-const REFRACTORY = 0.06; // Sekunden Sperrzeit nach einem Anschlag
+
+// Zuwachs im Frequenzbild
+const LAG = 6; // verglichen wird mit dem Stand von vor sechs Bildern (gut 30 ms): So zählt der ganze Anstieg, nicht nur sein letzter Schritt
+const LOOKBACK = 3; // und zwar mit dem Höchstwert aus drei Bildern dort, damit das Schwanken eines klingenden Tons nichts auslöst
+const PART = 4; // das Band wird in Abschnitte von vier Frequenzstellen geteilt (knapp 100 Hz)
+const PART_MIN = 0.3; // ab diesem Zuwachs zählt ein Abschnitt als beteiligt
+const RELATIVE_FLOOR = 0.04; // Frequenzanteile unter 4 % des lautesten der letzten Zeit zählen kaum
+
+// Was als Anschlag gilt (FLUX_MIN und BREADTH_MIN sind die Werte der Empfindlichkeit „mittel")
+const FLUX_MIN = 6.5; // Mindest-Zuwachs
+const BREADTH_MIN = 5; // in so vielen Abschnitten des Bands muss etwas dazukommen
+const FLUX_RATIO = 4; // der Zuwachs muss so viel größer sein als das übliche Maß der letzten Bilder
+const USUAL = 36; // so viele Bilder zurück reicht „üblich" (190 ms)
+const RELATIVE_GATE = 0.08; // schon beim Einsetzen mindestens 8 % so laut wie das Lauteste der letzten Zeit
 const CONFIRM = 4; // so viele Bilder abwarten, bis ein Gipfel feststeht und genug Signal danach vorliegt
-const BLOCK = 64; // Abtastwerte je Energie-Block für die genaue Zeitbestimmung (gut 1 ms)
+const REFRACTORY = 0.06; // Sekunden Sperrzeit nach einem Anschlag
+const ECHO = 0.12; // bis hierhin nach einem Anschlag zählt nur, was ähnlich stark ist ...
+const ECHO_RATIO = 0.4; // ... nämlich mindestens 40 % seiner Stärke
+const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst
+const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
+const WEAK_MIN = 3; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für die Diagnose gemeldet
+
+// Zeit des Anschlags
+const NEAR = 6; // grobe Zeit: Zuwachs gegenüber dem Höchstwert der sechs Bilder unmittelbar davor ...
+const RECENT = 16; // ... und davon der Gipfel in den letzten 16 Bildern (85 ms)
+const BLOCK = 64; // Abtastwerte je Energie-Block für die genaue Zeit (gut 1 ms)
 const SEARCH = [0.025, 0.015]; // die genaue Zeit liegt höchstens so weit vor und nach der groben
 const QUIET = 0.008; // ein Sprung zählt gegen den Höchstwert der 8 ms davor
 const JUMP = 4; // und muss ihn um das Vierfache übertreffen
-const SIDE = 9; // Ersatzweg: Blöcke davor und danach, die verglichen werden (12 ms) // Hz: hier setzt ein neuer Anschlag am deutlichsten ein
-const RELATIVE_FLOOR = 0.04; // Frequenzanteile unter 4 % des lautesten der letzten Zeit zählen kaum
-const RELATIVE_GATE = 0.08; // ein Anschlag muss mindestens 8 % so laut sein wie das Lauteste der letzten Zeit
+const SIDE = 9; // Ersatzweg: Blöcke davor und danach, die verglichen werden (12 ms)
+
 // Abdämpfen einer klingenden Saite macht ein Geräusch, ist aber kein Anschlag. Der Unterschied:
 // Nach einem Anschlag klingt ein Ton, nach dem Abdämpfen ist es still. Verglichen wird die
 // Energie kurz vor dem Ereignis mit der Energie kurz danach.
@@ -57,7 +84,12 @@ class OnsetDetector extends AudioWorkletProcessor {
     super();
     const o = (options && options.processorOptions) || {};
     this.kind = o.kind === 'bass' ? 'bass' : 'hell';
-    this.threshold = o.threshold || 0.012;
+    this.threshold = o.threshold || 0.012; // leisester Pegel, der überhaupt zählen darf
+    this.fluxMin = o.fluxMin || FLUX_MIN; // wie viel Neues im Klang ein Anschlag bringen muss
+    this.breadthMin = o.breadthMin || BREADTH_MIN; // und in wie vielen Teilen des Bands
+    // Wie laut die Töne dieses Spielers sind. Kommt aus der Kalibrierung und wird beim Spielen
+    // nachgeführt. Was weit darunter liegt (Griffgeräusche, Abdämpfen), zählt nicht als Anschlag.
+    this.ref = o.reference || 0;
     this.alive = true;
     this.last = -1;
     this.port.onmessage = (e) => {
@@ -97,6 +129,9 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.history = []; // die letzten Frequenzbilder (logarithmische Beträge)
     this.fluxes = []; // die letzten Fluss-Werte, für das übliche Maß
     this.pending = null; // möglicher Anschlag, wartet auf Bestätigung als Gipfel
+    this.lastFlux = 0; // Stärke des letzten Anschlags
+    this.recent = []; // [Zeit, scharfer Zuwachs] der letzten Bilder, für die grobe Zeit
+    this.parts = new Float32Array(Math.ceil((this.kHi - this.kLo + 1) / PART)); // Zuwachs je Abschnitt des Bands
     this.waiting = []; // zeitlich bestimmte Anschläge, die noch auf den Klang danach warten
     this.weak = null; // stärkster Zuwachs, der nicht für einen Anschlag gereicht hat
     this.peak = 0; // lautester Frequenzanteil der letzten Zeit
@@ -148,51 +183,80 @@ class OnsetDetector extends AudioWorkletProcessor {
       mags[b] = Math.log1p(amp / floor);
     }
     this.peak = Math.max(level, this.peak * 0.995); // klingt in etwa einer Sekunde ab
+    this.ref *= REF_DECAY;
+    for (const c of this.waiting) if (level > c.top) c.top = level; // lautester Anteil des Tons nach dem Anschlag
     // Zuwachs je Frequenzanteil gegenüber dem Höchstwert der letzten Bilder. Ein klingender Ton
     // schwankt im Frequenzbild leicht; der Höchstwert fängt das ab, nur wirklich Neues zählt.
     let flux = 0;
-    if (this.history.length === LOOKBACK) {
+    // Daneben der Zuwachs gegenüber den unmittelbar letzten Bildern: Er ist klein, aber sein Gipfel
+    // sitzt näher am Anschlag und dient als grobe Zeit.
+    let sharp = 0;
+    this.parts.fill(0);
+    const depth = LAG + LOOKBACK - 1;
+    if (this.history.length === depth) {
       for (let b = 0; b < bins; b++) {
         let top = 0;
-        for (const h of this.history) if (h[b] > top) top = h[b];
-        if (mags[b] > top) flux += mags[b] - top;
+        for (let h = 0; h < LOOKBACK; h++) if (this.history[h][b] > top) top = this.history[h][b];
+        if (mags[b] > top) {
+          flux += mags[b] - top;
+          this.parts[Math.floor(b / PART)] += mags[b] - top;
+        }
+        let near = 0;
+        for (let h = depth - NEAR; h < depth; h++) if (this.history[h][b] > near) near = this.history[h][b];
+        if (mags[b] > near) sharp += mags[b] - near;
       }
     }
     this.history.push(mags);
-    if (this.history.length > LOOKBACK) this.history.shift();
+    if (this.history.length > depth) this.history.shift();
+    // In wie vielen Abschnitten des Bands kam etwas dazu? Ein Anschlag regt viele Obertöne zugleich an.
+    let breadth = 0;
+    for (const v of this.parts) if (v > PART_MIN) breadth++;
 
-    // Der Median lässt sich von einem einzelnen großen Wert (dem vorigen Anschlag) nicht hochziehen.
+    // Das untere Viertel der letzten Werte: Es bleibt unten, auch wenn schnelle Töne dicht folgen
+    // und jeder davon den Zuwachs für etliche Bilder hochzieht.
     const sorted = [...this.fluxes].sort((a, x) => a - x);
-    const usual = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+    const usual = sorted.length ? sorted[Math.floor(sorted.length / 4)] : 0;
     this.fluxes.push(flux);
-    if (this.fluxes.length > 24) this.fluxes.shift();
+    if (this.fluxes.length > USUAL) this.fluxes.shift();
 
     // Ein Anschlag ist der Gipfel des Zuwachses. Das Frequenzbild sagt, dass etwas Neues kam,
     // aber nur auf etwa 20 ms genau wann. Die genaue Zeit liefert danach refine().
     const t = tEnd - N / 2 / sampleRate;
+    this.recent.push([t, sharp]);
+    if (this.recent.length > RECENT) this.recent.shift();
     if (this.pending) {
       if (flux > this.pending.flux) {
-        this.pending = { flux, t, level, waited: 0 };
+        this.pending.flux = flux;
+        this.pending.level = level;
+        this.pending.waited = 0;
       } else if (++this.pending.waited >= CONFIRM) {
-        const at = this.refine(this.pending.t);
-        if (at - this.last >= REFRACTORY) {
+        // grobe Zeit: der schärfste Zuwachs in den Bildern rund um den Gipfel
+        let coarse = this.recent[0];
+        for (const r of this.recent) if (r[1] > coarse[1]) coarse = r;
+        const at = this.refine(coarse[0]);
+        // Ein tiefer Ton baut sich über Zehntelsekunden auf; das sieht wie ein zweiter, schwacher
+        // Anschlag aus. Kurz nach einem Anschlag zählt deshalb nur, was ähnlich stark ist.
+        const echo = at - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
+        if (at - this.last >= REFRACTORY && !echo) {
           this.last = at;
-          this.waiting.push({ t: at, flux: this.pending.flux, level: this.pending.level });
+          this.lastFlux = this.pending.flux;
+          this.waiting.push({ t: at, flux: this.pending.flux, top: Math.max(level, this.pending.level) });
         }
         this.pending = null;
       }
       return;
     }
-    const gate = Math.max(this.threshold, this.peak * RELATIVE_GATE);
-    if (flux >= FLUX_MIN && flux > FLUX_RATIO * usual && level > gate && t - this.last >= REFRACTORY) {
-      this.pending = { flux, t, level, waited: 0 };
+    // Am Beginn eines Anschlags ist der Pegel noch klein; ob der Ton laut genug ist, entscheidet release().
+    const gate = Math.max(this.threshold * 0.5, this.peak * RELATIVE_GATE);
+    if (flux >= this.fluxMin && breadth >= this.breadthMin && flux > FLUX_RATIO * usual && level > gate && t - this.last >= REFRACTORY) {
+      this.pending = { flux, level, waited: 0 };
       this.weak = null; // war nur der Anlauf zu diesem Anschlag
       return;
     }
     // Für die Diagnose: etwas Neues war da, hat aber nicht gereicht. Gemeldet wird der Gipfel.
     if (flux >= WEAK_MIN && level > gate * 0.25 && t - this.last >= REFRACTORY) {
       if (!this.weak || flux > this.weak.flux) {
-        const why = level <= gate ? 'leise' : flux < FLUX_MIN ? 'schwach' : 'unruhig';
+        const why = level <= gate ? 'leise' : flux < this.fluxMin || breadth < this.breadthMin ? 'schwach' : 'unruhig';
         this.weak = { weak: t, flux, level, why, gate };
       }
     } else if (this.weak) {
@@ -264,8 +328,15 @@ class OnsetDetector extends AudioWorkletProcessor {
       const before = this.meanEnergy(c.t - BEFORE[0], c.t - BEFORE[1]);
       const after = this.meanEnergy(c.t + AFTER[0], c.t + AFTER[1]);
       const kept = after / (before + 1e-12);
-      if (kept < DAMP) this.port.postMessage({ damped: c.t, kept });
-      else this.port.postMessage({ t: c.t, flux: c.flux, level: c.level, kept });
+      const gate = Math.max(this.threshold, this.ref * REF_GATE);
+      if (c.top <= gate) {
+        this.port.postMessage({ weak: c.t, flux: c.flux, level: c.top, why: 'leise', gate });
+      } else if (kept < DAMP) {
+        this.port.postMessage({ damped: c.t, kept });
+      } else {
+        if (c.top > this.ref) this.ref = c.top;
+        this.port.postMessage({ t: c.t, flux: c.flux, level: c.top, kept });
+      }
     }
   }
 

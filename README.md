@@ -90,10 +90,18 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2,5 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
-    sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen;
-    alle Schwellen richten sich nach der Lautstärke des Instruments. Das Geräusch beim Abdämpfen einer
-    klingenden Saite sortiert sie aus: Nach einem Anschlag klingt ein Ton, nach dem Abdämpfen nicht.
+    sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
+    und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
+    nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
+    ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Der feste Mindestpegel liegt
+    bewusst niedrig, weil Browser und Mikrofone sehr unterschiedlich laut aufnehmen. Das Geräusch beim
+    Abdämpfen einer klingenden Saite sortiert die App zusätzlich daran aus, dass danach kein Ton klingt.
     Dafür wartet sie nach jedem Anschlag eine Zehntelsekunde, die Anzeige kommt entsprechend später.
+  - **Mikrofon-Empfindlichkeit** (Hörweise Bass): „hoch" wertet auch sehr leise gezupfte Töne, löst aber
+    eher einmal mitten in einem klingenden Ton aus; „niedrig" verlangt deutliche Anschläge.
+  - Kommen beim Kalibrieren zu wenige Schläge an, nennt die App den Grund: wie viele Ansätze sie gehört,
+    aber als zu leise, zu undeutlich oder als Abdämpfen verworfen hat, mit Pegel und nötigem Pegel, und
+    was der Browser am Mikrofon eingestellt hat (Echo-Unterdrückung, Rauschminderung, Pegelautomatik).
   - **Klatschen:** Für Klatschen und helle Schläge. Hier hört das Mikrofon alles mit, also nur mit Kopfhörern.
   Ein Wechsel der Hörweise löscht die Mikrofon-Kalibrierung.
 - **Testaufnahme:** Ist „Bewerten: Mikrofon" gewählt und der Takt läuft, nimmt der Link unter dem Ergebnis
@@ -128,14 +136,20 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   als Anschläge. Erkennt die App schon im Einzählen Anschläge, weist sie darauf hin.
 - Bluetooth-Kopfhörer verzögern stark. Kabel oder Lautsprecher verwenden.
 - Die Hörweise „Bass" ist an Aufnahmen eines echten E-Basses ausgemessen und geprüft (`test/onset.test.mjs`),
-  die direkt vom Instrument stammen. Verstärker, Raum und Mikrofon sind dabei nur nachgebildet; mit dem
-  eigenen Instrument im eigenen Raum kann es anders ausfallen.
+  die direkt vom Instrument stammen, dazu an einer einzelnen Testaufnahme aus der App (Bass im Raum,
+  App-Töne aus dem Lautsprecher). Ein anderes Instrument, ein anderer Raum oder ein anderes Mikrofon
+  können anders ausfallen.
+- Sehr leise nachgezupfte Töne auf einer noch klingenden Saite liegen an der Grenze dessen, was die
+  Empfindlichkeit „mittel" wertet. Fehlen solche Töne, hilft „hoch".
+- In Firefox kamen beim Kalibrieren mit Mikrofon in Version 0.15 kaum Schläge an. Seit 0.16 liegt der
+  Mindestpegel deutlich niedriger; ob das die Ursache war, ist nicht geprüft. Die Meldung nach einer
+  misslungenen Kalibrierung zeigt, woran es lag.
 - Das Abdämpfen wird nicht immer aussortiert: Ist der Ton schon fast verklungen, wirkt das Geräusch wie ein
   leiser neuer Anschlag. Umgekehrt kann ein sehr leiser Ton direkt nach einem lauten als Abdämpfen gelten.
 - Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. Wird derselbe tiefe Ton
   ohne Pause neu angeschlagen (Plektrum), kann sie um eine Schwingung des Tons danebenliegen (bis etwa 30 ms).
-- Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge. Sehr laute App-Töne neben einem
-  leisen Bass stören. Die Mikrofon-Empfindlichkeit legt fest, wie leise ein Anschlag sein darf.
+- Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge, wenn sie ähnlich laut sind wie
+  das Instrument. Sehr laute App-Töne neben einem leisen Bass stören.
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.

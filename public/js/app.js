@@ -1,11 +1,11 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.15';
-import * as audio from './audio.js?v=0.15';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.15';
-import { startMic } from './mic.js?v=0.15';
-import { load, save, MIX_MAX } from './store.js?v=0.15';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.16';
+import * as audio from './audio.js?v=0.16';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.16';
+import { startMic, SENSITIVITY } from './mic.js?v=0.16';
+import { load, save, MIX_MAX } from './store.js?v=0.16';
 
-const VERSION = '0.15';
+const VERSION = '0.16';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen
@@ -19,7 +19,7 @@ const VIEW_NAME = { ueben: 'Üben', erkennen: 'Erkennen', fortschritt: 'Fortschr
 const KIND_NAME = { bass: 'Bass', hell: 'Klatschen' };
 const KIND_HINT = {
   none: 'Bitte wählen, bevor du das Mikrofon kalibrierst.',
-  bass: 'Die App hört nur auf tiefe Töne und spielt Klick, Hi-Hat und Ton hoch. So darf der Ton über Lautsprecher laufen. Das Geräusch beim Abdämpfen einer klingenden Saite zählt meist nicht als Anschlag.',
+  bass: 'Die App hört nur auf tiefe Töne und spielt Klick, Hi-Hat und Ton hoch. So darf der Ton über Lautsprecher laufen. Beim Kalibrieren merkt sie sich, wie laut du spielst: Griffgeräusche und das Abdämpfen einer Saite, die viel leiser sind, zählen dann nicht als Anschlag.',
   hell: 'Für Klatschen und helle Schläge. Nur mit Kopfhörern, sonst hört das Mikrofon Klick und Hi-Hat mit.',
 };
 
@@ -328,6 +328,14 @@ function renderStats() {
   }));
 }
 
+// Was der Browser am Mikrofon eingestellt hat. Die App bittet darum, alle Klangverbesserer
+// auszuschalten; ob der Browser dem folgt, steht hier. Rauschminderung etwa hält einen
+// gleichmäßig klingenden Basston leicht für Rauschen und nimmt ihn weg.
+function micSettingsLine(m) {
+  const onOff = (v) => (v === true ? 'an' : v === false ? 'aus' : 'unbekannt');
+  return 'Mikrofon laut Browser: Echo-Unterdrückung ' + onOff(m.echoCancellation) + ' · Rauschminderung ' + onOff(m.noiseSuppression) + ' · Pegelautomatik ' + onOff(m.autoGainControl) + (m.sampleRate ? ' · ' + m.sampleRate + ' Hz' : '') + (m.channelCount ? ' · ' + m.channelCount + (m.channelCount === 1 ? ' Kanal' : ' Kanäle') : '');
+}
+
 function diagText() {
   const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) + ' ms' : 'unbekannt');
   const calText = (mode) => MODE_NAME[mode] + ' ' + (S.cal[mode] === null ? 'nicht kalibriert' : fmtMs(S.cal[mode]));
@@ -345,7 +353,8 @@ function diagText() {
     lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
-      if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · als Abdämpfen nicht gewertet: ' + d.damped);
+      if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · Pegel beim Kalibrieren ' + (d.micLevel ? d.micLevel.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
+      if (d.micSettings) lines.push(micSettingsLine(d.micSettings));
     }
     lines.push('Verlauf (T = Takt, S = Schlag):');
     lines.push(...d.log);
@@ -558,7 +567,7 @@ async function startLoop() {
         if (info.damped !== undefined) fresh.damped++;
         fresh.notes.push({ ...info, at });
         if (fresh.notes.length > 200) fresh.notes.shift();
-      });
+      }, S.micLevel);
     }
     ctx = await audio.ready();
   } catch (err) {
@@ -618,7 +627,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens };
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micLevel: S.micLevel, micSettings: session.mic ? session.mic.settings : null };
     session = null;
     save(S);
     renderBars();
@@ -1075,7 +1084,7 @@ async function startCal(mode) {
   stopLoop();
   ui.calResult = null;
   const token = ++startToken;
-  const fresh = { mode, taps: [], phase: 'count', count: BEATS, beat: 0, shown: 0, mic: null };
+  const fresh = { mode, taps: [], levels: [], skipped: [], phase: 'count', count: BEATS, beat: 0, shown: 0, mic: null };
   let ctx;
   starting = true;
   renderSettings();
@@ -1083,7 +1092,16 @@ async function startCal(mode) {
     audio.getCtx();
     audio.setHigh(mode === 'mic' && S.micKind === 'bass');
     if (mode === 'mic') {
-      fresh.mic = await startMic(audio.getCtx(), (t) => { if (cal === fresh) fresh.taps.push(t); }, S.sens, S.micKind);
+      fresh.mic = await startMic(audio.getCtx(), (t, info) => {
+        if (cal !== fresh) return;
+        fresh.taps.push(t);
+        if (info && info.level) fresh.levels.push(info.level);
+      }, S.sens, S.micKind, (info) => {
+        // gehört, aber nicht gewertet: Das erklärt hinterher, warum zu wenige Schläge ankamen
+        if (cal !== fresh) return;
+        if (info.damped !== undefined) fresh.skipped.push({ t: info.damped, why: 'damped', level: 0, gate: 0 });
+        else fresh.skipped.push({ t: info.weak, why: info.why === 'leise' ? 'leise' : 'schwach', level: info.level, gate: info.gate });
+      });
     }
     ctx = await audio.ready();
   } catch (err) {
@@ -1141,11 +1159,40 @@ function finishCal() {
   const devs = phaseOffsets(used, c.tRun, c.beatDur).map((d) => d * 1000);
   const scatter = devs.length ? Math.round(spread(devs)) : 0;
   if (devs.length < CAL_MIN) {
-    ui.calResult = { big: '–', sub: 'Zu wenige Schläge erkannt (' + devs.length + ' von ' + CAL_BARS * BEATS + ').\nBitte noch einmal: vier Takte lang jeden Schlag genau auf den Klick.' };
+    let sub = 'Zu wenige Schläge erkannt (' + devs.length + ' von ' + CAL_BARS * BEATS + ').\nBitte noch einmal: vier Takte lang jeden Schlag genau auf den Klick.';
+    if (c.mode === 'mic') {
+      // Für jeden gewerteten Klick: Was kam dort an? Gesucht wird ab kurz vor dem Klick bis kurz
+      // vor dem nächsten, weil das Mikrofon alles mit Verzögerung liefert.
+      const n = { hit: 0, leise: 0, schwach: 0, damped: 0, none: 0 };
+      let top = 0;
+      let need = ((SENSITIVITY[S.micKind] || {})[S.sens] || {}).threshold || 0;
+      for (let i = 0; i < CAL_BARS * BEATS; i++) {
+        const from = c.tRun + (i - 0.2) * c.beatDur;
+        const to = from + c.beatDur;
+        if (c.taps.some((t) => t >= from && t < to)) { n.hit++; continue; }
+        let best = null; // das Lauteste, das dort gehört, aber nicht gewertet wurde
+        for (const k of c.skipped) if (k.t >= from && k.t < to && (!best || k.level > best.level)) best = k;
+        if (!best) { n.none++; continue; }
+        n[best.why]++;
+        if (best.why === 'leise') { top = Math.max(top, best.level); need = Math.max(need, best.gate); }
+      }
+      const parts = [];
+      if (n.leise) parts.push(n.leise + '× etwas gehört, aber zu leise (lautester Pegel ' + top.toFixed(4) + ', nötig ' + need.toFixed(4) + ')');
+      if (n.schwach) parts.push(n.schwach + '× etwas gehört, aber kein deutlicher Anschlag');
+      if (n.damped) parts.push(n.damped + '× als Abdämpfen verworfen');
+      if (n.none) parts.push(n.none + '× nichts gehört');
+      sub += '\nBei den ' + CAL_BARS * BEATS + ' Klicks: ' + n.hit + '× Anschlag erkannt' + (parts.length ? ', ' + parts.join(', ') : '') + '.';
+      if (n.none === CAL_BARS * BEATS) sub += '\nIst im Browser das richtige Mikrofon gewählt und nicht stummgeschaltet?';
+      else if (S.micKind === 'bass') sub += '\nHilft oft: lauter spielen, näher ans Mikrofon, oder unten die Mikrofon-Empfindlichkeit auf „hoch" stellen.';
+    }
+    if (c.mode === 'mic' && c.mic && c.mic.settings) sub += '\n' + micSettingsLine(c.mic.settings);
+    ui.calResult = { big: '–', sub };
   } else if (scatter > 60) {
     ui.calResult = { big: '–', sub: 'Die Schläge streuen zu stark (±' + scatter + ' ms), nichts gespeichert.\nBitte noch einmal, möglichst gleichmäßig auf den Klick.' };
   } else {
     S.cal[c.mode] = Math.round(median(devs));
+    // Wie laut die Töne waren: Daran misst die Hörweise Bass später, was als Anschlag zählt.
+    if (c.mode === 'mic') S.micLevel = S.micKind === 'bass' && c.levels.length ? median(c.levels) : null;
     save(S);
     ui.error = null; // der Hinweis „ohne Kalibrierung" gilt nicht mehr
     let sub = 'Versatz für ' + MODE_NAME[c.mode] + ' gespeichert.\n' + devs.length + ' Schläge gemessen, Streuung ±' + scatter + ' ms.';
@@ -1313,6 +1360,7 @@ $$('#mic-kind button').forEach((b) => b.addEventListener('click', () => {
   if (cal || starting || b.dataset.kind === S.micKind) return;
   S.micKind = b.dataset.kind;
   S.cal.mic = null; // andere Hörweise, andere Verzögerung: neu kalibrieren
+  S.micLevel = null;
   ui.calResult = null;
   save(S);
   renderSettings();
