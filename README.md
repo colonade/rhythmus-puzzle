@@ -77,12 +77,16 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Triolen bei Triolen-Teilen. Eine Pause übernimmt die Unterteilung des Teils davor.
 - **Bewerten** ist eine Option beim Üben: Aus, Tippen oder Mikrofon. Ist sie an, zählt die App einen Takt ein
   und bewertet dann jeden Schlag, solange die Schleife läuft.
-  „Letzter Schlag" zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
+  Die Anzeige unter dem Takt zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
   rechts zu spät, im hellen Feld genau. Im Takt steht unter jedem Schlag das Ergebnis vom letzten Durchgang
   in Worten („genau", „93 ms früh", „1 fehlt"). Blau heißt genau, Orange daneben; der dunkle Rahmen markiert
   den gerade laufenden Schlag. Darunter stehen Trefferquote und Schnitt seit dem Start.
   Jeder gespielte Schlag gehört zum nächstgelegenen Soll-Schlag. Ein Schlag zu viel (auch in einer Pause)
   zählt wie ein nicht gespielter. Am Rechner zählt auch die Leertaste als Schlag.
+- **Während einer bewerteten Runde** zeigt der Bildschirm nur, was beim Spielen zählt, und passt ohne Rollen
+  auf ein Handy: oben der Takt mit dem Befund je Schlag, darunter der letzte Schlag mit Zwischenstand, dann
+  das Tippfeld über die ganze freie Höhe, unten Stopp und Tempo. Nach dem Stopp steht das Ergebnis direkt
+  unter dem Takt.
 - **Einstellungen:** Oben führt „Zurück" in den Bereich, aus dem man gekommen ist.
 - **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Vier Takte lang (16 Schläge) jeden Schlag
   genau auf den Klick, immer bei 72 BPM; mindestens zehn Schläge müssen ankommen. Die App misst, wie stark das Gerät Ton und Eingabe verzögert, und zieht das beim Bewerten ab,

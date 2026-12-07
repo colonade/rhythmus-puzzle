@@ -246,9 +246,54 @@ main { flex: 1; padding: 0 20px 20px; }
 }
 .warn span { flex: 1 1 200px; }
 .warn .btn { border-color: var(--orange); }
+.meter-scale span:nth-child(2) { font-variant-numeric: tabular-nums; }
+/* Der letzte Schlag zählt nur, solange gespielt wird. */
+.meter-card { display: none; }
+/* Vor der ersten Runde steht statt eines Ergebnisses nur ein Hinweis. */
+.eval-panel.fresh .result { min-height: 0; padding: 0 4px; background: none; }
+.eval-panel.fresh .result-big { display: none; }
 .live-pad { display: none; }
-body.tapping .live-pad { display: block; min-height: 180px; }
-body.tapping .range, body.tapping .chips, body.tapping .tray, body.tapping #practice-mode, body.tapping #bar-hint, body.tapping #shuffle { display: none; }
+
+/* Bewertete Runde. Der Bildschirm zeigt nur, was beim Spielen zählt, und füllt sich ohne Rollen:
+   oben der Takt, darunter der letzte Schlag mit Zwischenstand, dann das Tippfeld über die ganze
+   freie Höhe, unten Stopp und Tempo. */
+body.judging .app { min-height: 100vh; min-height: 100dvh; }
+body.judging .top,
+body.judging #practice-mode,
+body.judging .deck .card-head,
+body.judging #bar-hint,
+body.judging #compare-back,
+body.judging #view-ueben .range,
+body.judging #view-ueben .eval,
+body.judging #cal-warn,
+body.judging .chips,
+body.judging .tray { display: none; }
+body.judging main { display: flex; flex-direction: column; padding-bottom: 12px; }
+body.judging #view-ueben { flex: 1; gap: 10px; padding-top: 12px; }
+body.judging .deck { padding: 12px; }
+body.judging .slot { min-height: 112px; } /* Platz für zwei Zeilen Befund, damit nichts springt */
+body.judging .eval-panel { gap: 0; }
+body.judging .meter-card { display: block; padding: 14px 16px 10px; border-radius: 16px 16px 0 0; }
+body.judging .meter-scale { margin-top: 4px; }
+body.judging .meter-text { margin-top: 2px; }
+body.judging .result { min-height: 0; gap: 12px; padding: 10px 16px 12px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+body.judging .result-big { min-width: 60px; font-size: 24px; }
+body.judging .result-sub { font-size: 13px; }
+body.tapping .live-pad { display: block; flex: 1 1 110px; min-height: 110px; }
+/* Ohne Tippfeld (Mikrofon) bleiben Stopp und Tempo trotzdem unten, wo der Daumen ist. */
+body.judging .transport { margin-top: auto; }
+/* Auf sehr niedrigen Bildschirmen weicht auch die Leiste unten; Stopp führt zurück. */
+@media (max-height: 600px) {
+  body.judging .tabs { display: none; }
+}
+@media (max-height: 560px) {
+  body.judging #view-ueben { gap: 8px; padding-top: 8px; }
+  body.judging .deck { padding: 8px; }
+  body.judging .slot { min-height: 98px; gap: 5px; padding: 7px 0 6px; }
+  body.judging .meter-card { padding: 10px 16px 6px; }
+  body.judging .result { padding: 6px 16px 8px; }
+  body.tapping .live-pad { flex-basis: 76px; min-height: 76px; }
+}
 .version { text-align: center; }
 .diag {
   margin: 0; padding: 12px; max-height: 320px; overflow: auto;

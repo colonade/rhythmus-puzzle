@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.19';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.20';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;

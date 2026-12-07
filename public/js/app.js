@@ -1,11 +1,11 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.19';
-import * as audio from './audio.js?v=0.19';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.19';
-import { startMic, SENSITIVITY } from './mic.js?v=0.19';
-import { load, save, MIX_MAX } from './store.js?v=0.19';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.20';
+import * as audio from './audio.js?v=0.20';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.20';
+import { startMic, SENSITIVITY } from './mic.js?v=0.20';
+import { load, save, MIX_MAX } from './store.js?v=0.20';
 
-const VERSION = '0.19';
+const VERSION = '0.20';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen
@@ -208,6 +208,8 @@ function renderEval() {
   $('#eval-panel').hidden = mode === 'off';
   $('#cal-warn').hidden = mode === 'off' || S.cal[mode] !== null;
   document.body.classList.toggle('tapping', !!session && session.mode === 'tap');
+  document.body.classList.toggle('judging', !!session); // die Ansicht schaltet auf „nur was beim Spielen zählt"
+  $('#eval-panel').classList.toggle('fresh', !session && !ui.summary);
   $('#record').hidden = mode !== 'mic';
 
   let big = '–';
@@ -253,7 +255,7 @@ function renderMeter() {
   let text = '–';
   dot.hidden = !last || !!last.extra;
   if (last && last.extra) {
-    text = 'Schlag ohne passenden Soll-Schlag';
+    text = 'Schlag zu viel';
   } else if (last) {
     const ms = Math.round(last.ms);
     dot.classList.toggle('off', !last.ok);
@@ -639,10 +641,11 @@ async function startLoop() {
   renderBars();
   renderControls();
   renderEval();
-  if (session && session.mode === 'tap') {
+  if (session) {
+    // Die Ansicht einer bewerteten Runde passt auf einen Bildschirm; nach oben, damit sie auch ganz zu sehen ist.
+    window.scrollTo(0, 0);
     // Fokus auf die Tippfläche: Dann zählt am Rechner auch die Leertaste als Schlag.
-    $('#pad').focus({ preventScroll: true });
-    $('#pad').scrollIntoView({ block: 'nearest' });
+    if (session.mode === 'tap') $('#pad').focus({ preventScroll: true });
   }
   ensureTick();
 }

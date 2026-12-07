@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.19">
+<meta name="rp-version" content="0.20">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.19">
+<link rel="stylesheet" href="css/app.css?v=0.20">
 </head>
 <body>
 <div class="app">
@@ -40,6 +40,25 @@
 <p class="hint" id="bar-hint">Schlag antippen, dann unten ein Teil wählen.</p>
 <button type="button" id="compare-back" class="link back" hidden>‹ Zurück zu Erkennen</button>
 </div>
+
+<div id="eval-panel" class="eval-panel" hidden>
+<div class="card meter-card">
+<div class="meter-track" aria-hidden="true">
+<i class="meter-zone" id="meter-zone"></i>
+<i class="meter-mid"></i>
+<i class="meter-dot" id="meter-dot" hidden></i>
+</div>
+<div class="meter-scale muted" aria-hidden="true"><span>zu früh</span><span id="meter-tol"></span><span>zu spät</span></div>
+<div id="meter-text" class="meter-text" aria-live="polite">–</div>
+</div>
+<div class="card result">
+<div id="result-big" class="result-big">–</div>
+<div id="result-sub" class="result-sub"></div>
+</div>
+<button type="button" id="record" class="link" hidden>10 Sekunden Mikrofon aufnehmen (zur Fehlersuche)</button>
+</div>
+
+<button type="button" id="pad" class="pad live-pad">Hier tippen oder Leertaste drücken</button>
 
 <div class="transport">
 <button type="button" id="play" class="round" aria-label="Abspielen">
@@ -77,32 +96,10 @@
 </div>
 </div>
 
-<div id="eval-panel" class="eval-panel" hidden>
 <div class="warn" id="cal-warn" hidden>
 <span>Vor dem Bewerten bitte einmal kalibrieren. Erst dann weiß die App, wie stark dein Gerät Ton und Eingabe verzögert.</span>
 <button type="button" id="goto-cal" class="btn">Kalibrieren</button>
 </div>
-<div class="card">
-<div class="card-head">
-<h2>Letzter Schlag</h2>
-<span class="muted" id="meter-tol"></span>
-</div>
-<div class="meter-track" aria-hidden="true">
-<i class="meter-zone" id="meter-zone"></i>
-<i class="meter-mid"></i>
-<i class="meter-dot" id="meter-dot" hidden></i>
-</div>
-<div class="meter-scale muted" aria-hidden="true"><span>zu früh</span><span>zu spät</span></div>
-<div id="meter-text" class="meter-text" aria-live="polite">–</div>
-</div>
-<div class="card result">
-<div id="result-big" class="result-big">–</div>
-<div id="result-sub" class="result-sub"></div>
-</div>
-<button type="button" id="record" class="link" hidden>10 Sekunden Mikrofon aufnehmen (zur Fehlersuche)</button>
-</div>
-
-<button type="button" id="pad" class="pad live-pad">Hier tippen oder Leertaste drücken</button>
 
 <div class="chips" role="group" aria-label="Teile filtern">
 <button type="button" class="chip" data-filter="alle" aria-pressed="true">Alle</button>
@@ -290,7 +287,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.19"></script>
-<script src="js/boot.js?v=0.19"></script>
+<script type="module" src="js/app.js?v=0.20"></script>
+<script src="js/boot.js?v=0.20"></script>
 </body>
 </html>
