@@ -1,0 +1,7 @@
+Aufnahmen eines E-Basses (Squier Jazz Bass, direkt aufgenommen) aus der Sample-Sammlung
+"Growlybass" von Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.growlybass
+Lizenz: CC0 1.0 (gemeinfrei). Hier gekürzt und als 16-Bit-Rohdaten mit 48 kHz, mono, abgelegt.
+
+a-1, a-2            gehaltenes A (55 Hz), zwei verschiedene Anschläge
+e-1, e-2            gehaltenes tiefes E (41 Hz), zwei verschiedene Anschläge
+daempfen-1, -2      Geräusch beim Abdämpfen der klingenden Saite

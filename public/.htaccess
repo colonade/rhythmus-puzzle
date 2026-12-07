@@ -1,0 +1,16 @@
+# Nur nötig, wenn die Dateien ohne install.sh in ein bestehendes
+# Web-Verzeichnis kopiert werden (und AllowOverride es erlaubt).
+# install.sh schreibt dieselben Regeln direkt in die Apache-Konfiguration.
+
+Options -Indexes
+AddType application/manifest+json .webmanifest
+
+<IfModule mod_headers.c>
+  # Der Browser darf Dateien behalten, muss aber vor jeder Nutzung nachfragen, ob sie
+  # noch aktuell sind. Sonst mischt er nach einem Update alte und neue Dateien.
+  Header set Cache-Control "no-cache"
+  # Die App lädt nur eigene Dateien und lässt sich nirgends einbetten.
+  Header always set Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+</IfModule>

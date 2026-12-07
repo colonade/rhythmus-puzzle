@@ -1,0 +1,109 @@
+// Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.13';
+
+const KEY = 'rhythmus-puzzle.v1';
+const FORMAT = 3;
+export const MIX_MAX = 40; // so viele Verwechslungen merkt sich die App höchstens
+
+export function defaults() {
+  return {
+    format: FORMAT,
+    bar: ['1000', '1010', '1101', '0100'],
+    single: false, // true: ein einzelnes Teil im Wechsel mit Pause üben
+    bpm: 50,
+    clickMode: 'beat', // Stützklick: 'off', 'beat' (Viertel) oder 'sub' (Hi-Hat auf der Unterteilung, Snare auf der 1)
+    tone: true, // Takt vorspielen
+    evalMode: 'off', // Bewerten beim Üben: 'off', 'tap' oder 'mic'
+    tol: 45, // Toleranz in ms
+    sens: 'mittel', // Mikrofon-Empfindlichkeit
+    micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
+    cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
+    stats: {}, // je Teil: { total, ok, n, sumAbs, best, last }
+    // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
+    quiz: { pool: 'alle', pick: ['1000', '1010', '1100', '1111'], len: 1 },
+    heard: {}, // je Teil beim Erkennen: { total, ok }
+    // Beim Erkennen verwechselt: { right, wrong, n }, neueste zuerst. wrong ist null, wenn nichts geantwortet wurde.
+    mix: [],
+  };
+}
+
+const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+
+// Nimmt gespeicherte Daten nur an, soweit sie plausibel sind.
+export function sanitize(raw) {
+  const d = defaults();
+  if (!raw || typeof raw !== 'object') return d;
+  const s = { ...d };
+  if (Array.isArray(raw.bar) && raw.bar.length === BEATS && raw.bar.every(isSlot)) s.bar = raw.bar.slice();
+  s.single = raw.single === true;
+  s.bpm = Math.min(200, Math.max(40, Math.round(num(raw.bpm, d.bpm))));
+  if (['off', 'beat', 'sub'].includes(raw.clickMode)) s.clickMode = raw.clickMode;
+  else if (raw.click === false) s.clickMode = 'off';
+  s.tone = raw.tone !== false;
+  s.evalMode = ['off', 'tap', 'mic'].includes(raw.evalMode) ? raw.evalMode : d.evalMode;
+  s.tol = [30, 45, 70].includes(Number(raw.tol)) ? Number(raw.tol) : d.tol;
+  s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
+  s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;
+  for (const mode of ['tap', 'mic']) {
+    const v = raw.cal ? raw.cal[mode] : null;
+    // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.
+    // Ohne gewählte Hörweise gibt es auch keine gültige Mikrofon-Kalibrierung.
+    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && !s.micKind);
+    s.cal[mode] = unset ? null : Math.max(-500, Math.min(1000, Math.round(Number(v))));
+  }
+  if (raw.stats && typeof raw.stats === 'object') {
+    for (const [code, st] of Object.entries(raw.stats)) {
+      if (!isSlot(code) || !st || typeof st !== 'object') continue;
+      s.stats[code] = {
+        total: Math.max(0, num(st.total, 0)),
+        ok: Math.max(0, num(st.ok, 0)),
+        n: Math.max(0, num(st.n, 0)),
+        sumAbs: Math.max(0, num(st.sumAbs, 0)),
+        best: Math.max(0, num(st.best, 0)),
+        last: typeof st.last === 'string' ? st.last.slice(0, 10) : null,
+      };
+    }
+  }
+  const q = raw.quiz && typeof raw.quiz === 'object' ? raw.quiz : {};
+  s.quiz = {
+    pool: q.pool === 'auswahl' ? 'auswahl' : 'alle',
+    pick: Array.isArray(q.pick) ? [...new Set(q.pick.filter(isPiece))] : d.quiz.pick.slice(),
+    len: [1, 2, 4].includes(Number(q.len)) ? Number(q.len) : 1,
+  };
+  if (raw.heard && typeof raw.heard === 'object') {
+    for (const [code, h] of Object.entries(raw.heard)) {
+      if (!isPiece(code) || !h || typeof h !== 'object') continue;
+      const total = Math.max(0, num(h.total, 0));
+      s.heard[code] = { total, ok: Math.min(total, Math.max(0, num(h.ok, 0))) };
+    }
+  }
+  if (Array.isArray(raw.mix)) {
+    const seen = new Set();
+    for (const m of raw.mix) {
+      if (!m || typeof m !== 'object' || !isPiece(m.right)) continue;
+      const wrong = isPiece(m.wrong) && m.wrong !== m.right ? m.wrong : null;
+      if (m.wrong !== null && m.wrong !== undefined && wrong === null) continue;
+      const key = m.right + '>' + wrong;
+      if (seen.has(key) || s.mix.length >= MIX_MAX) continue;
+      seen.add(key);
+      s.mix.push({ right: m.right, wrong, n: Math.max(1, Math.round(num(m.n, 1))) });
+    }
+  }
+  return s;
+}
+
+export function load() {
+  try {
+    return sanitize(JSON.parse(localStorage.getItem(KEY) || 'null'));
+  } catch (err) {
+    return defaults();
+  }
+}
+
+export function save(state) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (err) {
+    // Speicher voll oder gesperrt: Die App läuft weiter, merkt sich nur nichts.
+  }
+}

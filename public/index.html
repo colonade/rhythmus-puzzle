@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rhythmus-Puzzle</title>
+<meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
+<meta name="theme-color" content="#ECEFF6">
+<meta name="rp-version" content="0.13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css?v=0.13">
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+<h1>Rhythmus-Puzzle</h1>
+</header>
+
+<main>
+
+<section id="view-ueben" class="view" aria-labelledby="tab-ueben">
+<div class="seg" id="practice-mode" role="group" aria-label="Übungsart">
+<button type="button" data-single="0" aria-pressed="true">Takt bauen</button>
+<button type="button" data-single="1" aria-pressed="false">Ein Teil üben</button>
+</div>
+
+<div class="card deck">
+<div class="card-head">
+<h2>Dein Takt</h2>
+<span class="sr-only" data-bar-code></span>
+<button type="button" id="shuffle" class="btn">Zufall</button>
+</div>
+<div id="bar" class="bar" role="group" aria-label="Takt mit vier Schlägen"></div>
+<p class="hint" id="bar-hint">Schlag antippen, dann unten ein Teil wählen.</p>
+<button type="button" id="compare-back" class="link back" hidden>‹ Zurück zu Erkennen</button>
+</div>
+
+<div class="transport">
+<button type="button" id="play" class="round" aria-label="Abspielen">
+<svg class="icon-play" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+<svg class="icon-stop" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+</button>
+<div class="tempo">
+<button type="button" data-bpm="-4" aria-label="Langsamer">−</button>
+<div class="tempo-val"><b data-bpm-val>50</b><span>BPM</span></div>
+<button type="button" data-bpm="4" aria-label="Schneller">+</button>
+</div>
+<button type="button" id="tone-toggle" class="btn toggle" aria-pressed="true">Ton</button>
+</div>
+
+<label class="range">
+<span class="sr-only">Tempo in BPM</span>
+<input type="range" id="bpm-range" min="40" max="200" step="1" value="50">
+</label>
+
+<div class="eval">
+<span class="eval-label" id="click-label">Stützklick</span>
+<div class="seg three" id="click-mode" role="group" aria-labelledby="click-label">
+<button type="button" data-click="off" aria-pressed="false">Aus</button>
+<button type="button" data-click="beat" aria-pressed="true">Viertel</button>
+<button type="button" data-click="sub" aria-pressed="false">Hi-Hat</button>
+</div>
+</div>
+
+<div class="eval">
+<span class="eval-label" id="eval-label">Bewerten</span>
+<div class="seg three" id="eval-mode" role="group" aria-labelledby="eval-label">
+<button type="button" data-eval="off" aria-pressed="true">Aus</button>
+<button type="button" data-eval="tap" aria-pressed="false">Tippen</button>
+<button type="button" data-eval="mic" aria-pressed="false">Mikrofon</button>
+</div>
+</div>
+
+<div id="eval-panel" class="eval-panel" hidden>
+<div class="warn" id="cal-warn" hidden>
+<span>Vor dem Bewerten bitte einmal kalibrieren. Erst dann weiß die App, wie stark dein Gerät Ton und Eingabe verzögert.</span>
+<button type="button" id="goto-cal" class="btn">Kalibrieren</button>
+</div>
+<div class="card">
+<div class="card-head">
+<h2>Letzter Schlag</h2>
+<span class="muted" id="meter-tol"></span>
+</div>
+<div class="meter-track" aria-hidden="true">
+<i class="meter-zone" id="meter-zone"></i>
+<i class="meter-mid"></i>
+<i class="meter-dot" id="meter-dot" hidden></i>
+</div>
+<div class="meter-scale muted" aria-hidden="true"><span>zu früh</span><span>zu spät</span></div>
+<div id="meter-text" class="meter-text" aria-live="polite">–</div>
+</div>
+<div class="card result">
+<div id="result-big" class="result-big">–</div>
+<div id="result-sub" class="result-sub"></div>
+</div>
+<button type="button" id="record" class="link" hidden>10 Sekunden Mikrofon aufnehmen (zur Fehlersuche)</button>
+</div>
+
+<button type="button" id="pad" class="pad live-pad">Hier tippen oder Leertaste drücken</button>
+
+<div class="chips" role="group" aria-label="Teile filtern">
+<button type="button" class="chip" data-filter="alle" aria-pressed="true">Alle</button>
+<button type="button" class="chip" data-filter="vier" aria-pressed="false"><i class="mark k4" aria-hidden="true"></i>Sechzehntel</button>
+<button type="button" class="chip" data-filter="drei" aria-pressed="false"><i class="mark k3" aria-hidden="true"></i>Triolen</button>
+</div>
+
+<div id="tray" class="tray" role="group" aria-label="Puzzleteile"></div>
+</section>
+
+<section id="view-erkennen" class="view" aria-labelledby="tab-erkennen" hidden>
+<div class="eval">
+<span class="eval-label" id="quiz-pool-label">Teile</span>
+<div class="seg" id="quiz-pool" role="group" aria-labelledby="quiz-pool-label">
+<button type="button" data-pool="alle" aria-pressed="true">Alle (Zufall)</button>
+<button type="button" data-pool="auswahl" aria-pressed="false">Eigene Auswahl</button>
+</div>
+</div>
+
+<div class="eval">
+<span class="eval-label" id="quiz-len-label">Anzahl</span>
+<div class="seg three" id="quiz-len" role="group" aria-labelledby="quiz-len-label">
+<button type="button" data-len="1" aria-pressed="true">1 Teil</button>
+<button type="button" data-len="2" aria-pressed="false">2 Teile</button>
+<button type="button" data-len="4" aria-pressed="false">4 Teile</button>
+</div>
+</div>
+
+<div class="card" id="quiz-pick-card" hidden>
+<div class="card-head">
+<h2>Deine Auswahl</h2>
+<button type="button" id="quiz-pick-edit" class="link">Ändern</button>
+</div>
+<p class="hint" id="quiz-pick-hint"></p>
+<div class="chips" id="quiz-pick-quick" role="group" aria-label="Schnellauswahl" hidden>
+<button type="button" class="btn" data-quick="alle">Alle</button>
+<button type="button" class="btn" data-quick="vier">Nur Sechzehntel</button>
+<button type="button" class="btn" data-quick="drei">Nur Triolen</button>
+<button type="button" class="btn" data-quick="keine">Keine</button>
+</div>
+</div>
+
+<div class="card deck" id="quiz-card">
+<div class="card-head">
+<h2>Was hörst du?</h2>
+<span class="muted" id="quiz-score"></span>
+</div>
+<div id="quiz-slots" class="bar quiz-slots" role="group" aria-label="Deine Antwort"></div>
+<div class="lamps" id="quiz-lamps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<p class="quiz-status" id="quiz-status" aria-live="polite"></p>
+<div class="quiz-fix" id="quiz-fix" hidden></div>
+</div>
+
+<div class="transport" id="quiz-transport">
+<button type="button" id="quiz-play" class="round" aria-label="Vorspielen">
+<svg class="icon-play" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+<svg class="icon-stop" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+</button>
+<div class="tempo">
+<button type="button" data-bpm="-4" aria-label="Langsamer">−</button>
+<div class="tempo-val"><b data-bpm-val>50</b><span>BPM</span></div>
+<button type="button" data-bpm="4" aria-label="Schneller">+</button>
+</div>
+<button type="button" id="quiz-next" class="btn">Auflösen</button>
+</div>
+
+<div id="quiz-tray" class="tray" role="group" aria-label="Antwort wählen"></div>
+
+<div class="card" id="mix-card" hidden>
+<div class="card-head">
+<h2 id="mix-title">Falsch erkannt</h2>
+<button type="button" id="mix-clear" class="link">Liste leeren</button>
+</div>
+<p class="hint">Diese Teile hast du verwechselt oder nicht erkannt. „Üben" spielt die richtige Lösung und deine Antwort im Wechsel, mit je einem Schlag Pause dazwischen.</p>
+<div id="mix-list" class="mix-list"></div>
+</div>
+</section>
+
+<section id="view-fortschritt" class="view" aria-labelledby="tab-fortschritt" hidden>
+<div class="card">
+<div class="card-head">
+<h2>Fortschritt je Teil</h2>
+<button type="button" id="reset-stats" class="link">Zurücksetzen</button>
+</div>
+<p class="hint">„Gespielt" zählt, was du mit eingeschaltetem „Bewerten" spielst. „Erkannt" zählt deine Antworten unter „Erkennen". Alles bleibt auf diesem Gerät.</p>
+<p class="hint" id="stats-sum"></p>
+<div id="stats" class="stats"></div>
+</div>
+</section>
+
+<section id="view-einstellungen" class="view" aria-labelledby="tab-einstellungen" hidden>
+<button type="button" id="settings-back" class="link back">‹ Zurück</button>
+<div class="card settings">
+<h2>Kalibrierung</h2>
+<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Beim Kalibrieren spielst du vier Takte lang jeden Schlag genau auf den Klick, in ruhigem Tempo; die App misst den Versatz und zieht ihn beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren. Der Versatz enthält auch deine eigene Spielweise: Wer beim Kalibrieren vor dem Klick spielt, wird später entsprechend milder bewertet.</p>
+<div class="row">
+<span id="cal-tap-text">Tippen: nicht kalibriert</span>
+<button type="button" class="btn" data-cal="tap">Kalibrieren</button>
+</div>
+<div class="row">
+<span id="mic-kind-label">Mikrofon hört auf</span>
+<div class="seg" id="mic-kind" role="group" aria-labelledby="mic-kind-label">
+<button type="button" data-kind="bass" aria-pressed="false">Bass</button>
+<button type="button" data-kind="hell" aria-pressed="false">Klatschen</button>
+</div>
+</div>
+<p class="hint" id="mic-kind-hint"></p>
+<div class="row">
+<span id="cal-mic-text">Mikrofon: nicht kalibriert</span>
+<button type="button" class="btn" data-cal="mic">Kalibrieren</button>
+</div>
+<div class="result" id="cal-status" aria-live="polite" hidden>
+<div id="cal-big" class="result-big">–</div>
+<div id="cal-sub" class="result-sub"></div>
+</div>
+<button type="button" id="cal-pad" class="pad" hidden>Hier tippen oder Leertaste drücken</button>
+</div>
+
+<div class="card settings">
+<h2>Bewertung</h2>
+<div class="row">
+<label for="tol">Toleranz</label>
+<select id="tol">
+<option value="30">streng (±30 ms)</option>
+<option value="45">normal (±45 ms)</option>
+<option value="70">locker (±70 ms)</option>
+</select>
+</div>
+<div class="row">
+<label for="sens">Mikrofon-Empfindlichkeit</label>
+<select id="sens">
+<option value="niedrig">niedrig</option>
+<option value="mittel">mittel</option>
+<option value="hoch">hoch</option>
+</select>
+</div>
+<p class="hint">Als genau gilt ein Schlag innerhalb der Toleranz. Bei langsamem Tempo ist das schwerer; dann hilft „locker" oder der Hi-Hat-Stützklick. Ein Schlag zu viel zählt wie ein nicht gespielter.</p>
+</div>
+
+<div class="card settings">
+<div class="card-head">
+<h2>Diagnose</h2>
+<button type="button" id="copy-diag" class="link">Kopieren</button>
+</div>
+<p class="hint">Zeigt, was die App in der letzten bewerteten Runde registriert hat. Hilft, wenn die Bewertung nicht stimmt.</p>
+<pre id="diag" class="diag" tabindex="0"></pre>
+</div>
+
+<p class="hint version" id="version"></p>
+</section>
+
+</main>
+
+<nav class="tabs" aria-label="Bereiche">
+<button type="button" id="tab-ueben" data-view="ueben" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l3.5 18h-13z"/><path d="M12 15l5-9"/><path d="M7.2 15h9.6"/></svg><span>Üben</span></button>
+<button type="button" id="tab-erkennen" data-view="erkennen"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span>Erkennen</span></button>
+<button type="button" id="tab-fortschritt" data-view="fortschritt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-5"/><path d="M12 20V10"/><path d="M19 20V4"/></svg><span>Fortschritt</span></button>
+<button type="button" id="tab-einstellungen" data-view="einstellungen"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.5"/><path d="M4 17h1"/><path d="M11 17h9"/><circle cx="8" cy="17" r="2.5"/></svg><span>Einstellungen</span></button>
+</nav>
+
+</div>
+<noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
+<script type="module" src="js/app.js?v=0.13"></script>
+<script src="js/boot.js?v=0.13"></script>
+</body>
+</html>

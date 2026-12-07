@@ -1,0 +1,183 @@
+# Rhythmus-Puzzle – erster Prototyp
+
+Web-App zum Üben von Rhythmus mit 22 Puzzleteilen (15 Sechzehntel-Figuren, 7 Triolen-Figuren).
+Vier Teile ergeben einen 4/4-Takt. Die App spielt ihn vor und bewertet dein Spiel,
+per Tippen oder per Mikrofon. Es gibt keine Konten und keinen Server-Dienst:
+Takt, Einstellungen und Fortschritt liegen nur im Browser des jeweiligen Geräts.
+
+## Installation auf Apache (Debian/Ubuntu)
+
+Archiv auf den Server kopieren, entpacken und das Skript als root starten:
+
+    rm -rf rhythmus-puzzle            # alten entpackten Ordner entfernen, falls vorhanden
+    unzip rhythmus-puzzle-prototyp.zip
+    cd rhythmus-puzzle
+    sudo bash install.sh --domain rhythmus.example.de
+
+Drei Wege, je nach Wunsch:
+
+| Aufruf | Ergebnis |
+| --- | --- |
+| `sudo bash install.sh --domain rhythmus.example.de` | eigener VirtualHost für die Domain, mit HTTPS, wenn ein Zertifikat da ist |
+| `sudo bash install.sh --alias /rhythmus` | Unterpfad `/rhythmus/` auf allen vorhandenen Seiten des Servers |
+| `sudo bash install.sh --dir /pfad/im/docroot` | kopiert nur die Dateien, Apache bleibt unverändert |
+
+Weitere Schalter: `--cert DATEI` und `--key DATEI` nennen Zertifikat und Schlüssel für `--domain`,
+`--dir PFAD` ändert das Zielverzeichnis (Standard `/var/www/rhythmus-puzzle`),
+`--dry-run` zeigt nur an, was passieren würde.
+
+Das Skript kopiert die Dateien, schreibt eine Apache-Konfiguration, aktiviert sie,
+prüft sie mit `apache2ctl configtest` und lädt Apache neu. Schlägt die Prüfung fehl,
+deaktiviert es die eigene Konfiguration wieder. Es löscht nichts im Zielverzeichnis;
+erneutes Ausführen aktualisiert die App.
+
+**HTTPS ist nötig** für Mikrofon, Installation als App und Offline-Betrieb.
+
+Bei `--domain` richtet das Skript HTTPS selbst ein, sobald es ein Zertifikat hat, und leitet
+HTTP dorthin um. Ein Let's-Encrypt-Zertifikat unter `/etc/letsencrypt/live/<domain>/` findet es
+von allein. Liegt das Zertifikat woanders (zum Beispiel ein Wildcard-Zertifikat), die Pfade angeben:
+
+    sudo bash install.sh --domain rhythmus.example.de \
+      --cert /etc/letsencrypt/live/example.de/fullchain.pem \
+      --key /etc/letsencrypt/live/example.de/privkey.pem
+
+`sudo certbot certificates` zeigt, welche Zertifikate es gibt, für welche Namen sie gelten und wo sie liegen.
+Gibt es noch keines für die Domain: `sudo certbot --apache -d rhythmus.example.de`.
+
+Ohne eigenen HTTPS-VirtualHost beantwortet Apache `https://<domain>/` mit der ersten
+HTTPS-Seite des Servers, also meist mit der Standardseite.
+
+Bei `--alias` gilt das Zertifikat der vorhandenen Seite.
+
+## Auf Android als App nutzen
+
+Seite in Chrome öffnen, dann im Menü „App installieren" bzw. „Zum Startbildschirm hinzufügen".
+Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
+
+## Bedienung
+
+- **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.
+  „Ton" schaltet das Vorspielen des Takts.
+- **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
+- **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
+  eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
+  Triolen bei Triolen-Teilen. Eine Pause übernimmt die Unterteilung des Teils davor.
+- **Bewerten** ist eine Option beim Üben: Aus, Tippen oder Mikrofon. Ist sie an, zählt die App einen Takt ein
+  und bewertet dann jeden Schlag, solange die Schleife läuft.
+  „Letzter Schlag" zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
+  rechts zu spät, im hellen Feld genau. Im Takt steht unter jedem Schlag das Ergebnis vom letzten Durchgang
+  in Worten („genau", „93 ms früh", „1 fehlt"). Blau heißt genau, Orange daneben; der dunkle Rahmen markiert
+  den gerade laufenden Schlag. Darunter stehen Trefferquote und Schnitt seit dem Start.
+  Jeder gespielte Schlag gehört zum nächstgelegenen Soll-Schlag. Ein Schlag zu viel (auch in einer Pause)
+  zählt wie ein nicht gespielter. Am Rechner zählt auch die Leertaste als Schlag.
+- **Einstellungen:** Oben führt „Zurück" in den Bereich, aus dem man gekommen ist.
+- **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Vier Takte lang (16 Schläge) jeden Schlag
+  genau auf den Klick, immer bei 72 BPM; mindestens zehn Schläge müssen ankommen. Die App misst, wie stark das Gerät Ton und Eingabe verzögert, und zieht das beim Bewerten ab,
+  getrennt für Tippen und Mikrofon. Nach einem Wechsel des Ausgabegeräts (Kopfhörer, Lautsprecher) neu kalibrieren.
+- **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
+  - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
+    den vorgespielten Takt hoch (über 2,5 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
+    sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen;
+    alle Schwellen richten sich nach der Lautstärke des Instruments. Das Geräusch beim Abdämpfen einer
+    klingenden Saite sortiert sie aus: Nach einem Anschlag klingt ein Ton, nach dem Abdämpfen nicht.
+    Dafür wartet sie nach jedem Anschlag eine Zehntelsekunde, die Anzeige kommt entsprechend später.
+  - **Klatschen:** Für Klatschen und helle Schläge. Hier hört das Mikrofon alles mit, also nur mit Kopfhörern.
+  Ein Wechsel der Hörweise löscht die Mikrofon-Kalibrierung.
+- **Testaufnahme:** Ist „Bewerten: Mikrofon" gewählt und der Takt läuft, nimmt der Link unter dem Ergebnis
+  zehn Sekunden vom Mikrofon auf und speichert sie als Datei auf dem Gerät. Die App schickt nichts weg.
+  Mit so einer Aufnahme lässt sich die Erkennung an echtem Klang nachstellen.
+- **Einstellungen, Diagnose:** Zeigt für die letzte bewertete Runde jeden Soll-Schlag mit Abweichung und jeden
+  überzähligen Schlag, dazu die Audio-Angaben des Browsers. Lässt sich kopieren. In der Hörweise „Bass" steht
+  bei jedem verpassten Schlag, ob das Mikrofon dort nichts gehört hat, etwas zu Leises oder zu Schwaches
+  gehört hat oder den Schlag als Abdämpfen verworfen hat.
+- **Erkennen:** Der umgekehrte Weg. Die App spielt Teile vor, du tippst an, welche es waren. Nach einem Takt
+  Einzählen läuft die Aufgabe einmal mit Viertel-Klick; sie lässt sich beliebig oft wiederholen.
+  - **Teile:** „Alle (Zufall)" zieht aus allen 22 Teilen, „Eigene Auswahl" nur aus den selbst gewählten
+    (mindestens zwei). Zum Antippen stehen dann auch nur diese bereit.
+  - **Anzahl:** 1 Teil (klingt als Teil, Pause, Teil, Pause), 2 Teile (zweimal hintereinander) oder
+    4 Teile (ein ganzer Takt).
+  - „Auflösen" zeigt die Lösung und zählt als falsch. Das Tempo ist dasselbe wie beim Üben.
+  - **Falsch erkannt:** Unter den Teilen steht eine Liste dessen, was verwechselt oder nicht erkannt wurde
+    (richtiges Teil, eigene Antwort, wie oft). „Üben" wechselt in den Bereich Üben und spielt sofort
+    richtige Lösung, Pause, eigene Antwort, Pause; von dort führt „Zurück zu Erkennen" wieder her.
+    Derselbe Knopf erscheint direkt nach einer falschen Antwort. Die Liste merkt sich bis zu 40 Einträge.
+- **Farben:** Sechzehntel-Teile sind blau, Triolen grün, die Pause grau.
+- **Fortschritt:** Je Teil zwei Angaben mit Balken. „Gespielt": Trefferquote, mittlere Abweichung und höchstes
+  sauber gespieltes Tempo. „Erkannt": wie oft das Teil beim Erkennen richtig benannt wurde und womit es
+  verwechselt wurde. Darüber steht die Summe über alle Antworten beim Erkennen.
+
+## Bekannte Grenzen
+
+- Hörweise „Klatschen" nur mit Kopfhörern nutzen, sonst erkennt die App Klick, Hi-Hat und Ton aus dem Lautsprecher
+  als Anschläge. Erkennt die App schon im Einzählen Anschläge, weist sie darauf hin.
+- Bluetooth-Kopfhörer verzögern stark. Kabel oder Lautsprecher verwenden.
+- Die Hörweise „Bass" ist an Aufnahmen eines echten E-Basses ausgemessen und geprüft (`test/onset.test.mjs`),
+  die direkt vom Instrument stammen. Verstärker, Raum und Mikrofon sind dabei nur nachgebildet; mit dem
+  eigenen Instrument im eigenen Raum kann es anders ausfallen.
+- Das Abdämpfen wird nicht immer aussortiert: Ist der Ton schon fast verklungen, wirkt das Geräusch wie ein
+  leiser neuer Anschlag. Umgekehrt kann ein sehr leiser Ton direkt nach einem lauten als Abdämpfen gelten.
+- Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. Wird derselbe tiefe Ton
+  ohne Pause neu angeschlagen (Plektrum), kann sie um eine Schwingung des Tons danebenliegen (bis etwa 30 ms).
+- Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge. Sehr laute App-Töne neben einem
+  leisen Bass stören. Die Mikrofon-Empfindlichkeit legt fest, wie leise ein Anschlag sein darf.
+- Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
+- Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
+  für noch geringere Latenz gehört zur späteren Android-Hülle.
+
+## Gestaltung
+
+Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand. Deshalb:
+
+- Schrift Atkinson Hyperlegible: 0 und 1 sind auch klein und aus der Entfernung nicht zu verwechseln.
+  Die Schriftdateien liegen in der App selbst, es wird nichts von fremden Servern geladen.
+- Zwei dunkle Flächen heben das Wichtigste ab: der Takt (beim Erkennen die Aufgabe) und die Leiste unten.
+  Alles andere ist ruhig und hell. Auf den dunklen Flächen ist das Gewählte ein helles Feld: der aktive
+  Bereich in der Leiste, der gewählte Schlag im Takt.
+- Farben haben je eine Bedeutung: Blau für Sechzehntel, Grün für Triolen, Orange für „daneben",
+  Dunkelblau für „gewählt".
+
+## Aufbau
+
+    install.sh                  Installation auf Apache
+    public/                     alles, was der Webserver ausliefert
+      index.html, css/app.css
+      js/pieces.js              Katalog der 22 Teile
+      js/audio.js               Klick und Töne, auf der Audio-Uhr vorausgeplant
+      js/judge.js               Bewertung: ordnet gespielte Schläge den Soll-Schlägen zu
+      js/mic.js                 Mikrofon-Eingang
+      js/onset-worklet.js       Anschlag-Erkennung im Audio-Thread, Hörweisen „Bass" und „Klatschen"
+      js/store.js               Speichern im Browser (localStorage)
+      js/app.js                 Oberfläche und Ablauf
+      js/boot.js                Fehlermeldung, Notausgang „Neu laden", Anmeldung des Service Workers
+      sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation als App
+      favicon.ico, favicon.svg  Symbol im Browser-Tab
+      fonts/                    Schrift Atkinson Hyperlegible (Next und Mono), SIL Open Font License
+    test/judge.test.mjs         Tests für Katalog und Bewertung
+    test/onset.test.mjs         Tests für die Anschlag-Erkennung
+    test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
+    tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
+
+Es gibt keinen Build-Schritt und keine Abhängigkeiten. Dateien ändern, neu kopieren, fertig.
+## Updates und Browser-Cache
+
+Ein Browser darf Dateien ohne eigene Vorgabe eine Weile aus seinem Cache nehmen, ohne beim Server
+nachzufragen. Nach einem Update mischt er dann alte und neue Dateien, und die App bricht beim Start ab.
+Dagegen ist dreifach vorgesorgt:
+
+- `install.sh` setzt für alle Dateien `Cache-Control: no-cache`: Der Browser muss vor jeder Nutzung nachfragen.
+- Jede Datei wird unter einer Adresse mit `?v=<Version>` geladen. Eine neue Version hat neue Adressen.
+- Die App prüft beim Start, ob Seite und Programm dieselbe Version haben, und lädt sonst einmal neu.
+
+Tritt trotzdem ein Fehler auf, erscheint oben ein dunkler Balken mit der Meldung und dem Knopf „Neu laden".
+Er leert den Cache der App und lädt neu; Takt, Einstellungen und Fortschritt bleiben erhalten.
+
+Wer selbst am Programm ändert, erhöht danach die Version:
+
+    python3 tools/set-version.py 0.6
+
+Die Versionsnummer steht unten in den Einstellungen. `install.sh` setzt außerdem eine strenge
+Content-Security-Policy: Die App lädt nur eigene Dateien.
+
+## Tests
+
+    node --test test/judge.test.mjs test/onset.test.mjs
