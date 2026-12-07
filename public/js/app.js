@@ -1,11 +1,11 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.13';
-import * as audio from './audio.js?v=0.13';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.13';
-import { startMic } from './mic.js?v=0.13';
-import { load, save, MIX_MAX } from './store.js?v=0.13';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.14';
+import * as audio from './audio.js?v=0.14';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.14';
+import { startMic } from './mic.js?v=0.14';
+import { load, save, MIX_MAX } from './store.js?v=0.14';
 
-const VERSION = '0.13';
+const VERSION = '0.14';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen
@@ -341,7 +341,7 @@ function diagText() {
   if (!d) {
     lines.push('Noch keine bewertete Runde in dieser Sitzung.');
   } else {
-    lines.push('Letzte Runde: ' + MODE_NAME[d.mode] + ' · ' + d.bpm + ' BPM · ' + d.bar + ' · Stützklick ' + CLICK_NAME[d.clickMode] + ' · Ton ' + (d.tone ? 'an' : 'aus'));
+    lines.push('Letzte Runde: ' + MODE_NAME[d.mode] + ' · ' + d.bpm + ' BPM · ' + d.bar + ' · Stützklick ' + CLICK_NAME[d.clickMode] + ' · Vorspielen ' + (d.tone ? 'an' : 'aus'));
     lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);

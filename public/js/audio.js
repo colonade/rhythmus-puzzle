@@ -18,8 +18,18 @@ let samples = []; // [Systemzeit in ms, currentTime minus Systemzeit in s]
 let base = 0;
 let raster = 0;
 
+// iPhone und iPad behandeln den Ton einer Webseite als Nebengeräusch: Der Stummschalter an der
+// Seite schaltet ihn ab. Mit dieser Angabe gilt er als Wiedergabe wie bei einer Musik-App.
+// Für das Mikrofon braucht es 'play-and-record'. Andere Browser kennen die Angabe nicht.
+export function audioSession(type) {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type;
+  } catch (err) { /* dann bleibt es bei der Vorgabe des Browsers */ }
+}
+
 export function getCtx() {
   if (!ctx) {
+    audioSession('playback');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Web Audio wird von diesem Browser nicht unterstützt.');
     ctx = new AC({ latencyHint: 'interactive' });
@@ -132,7 +142,12 @@ export function click(t, accent) {
 
 export function tone(t) {
   if (high) blip(t, 2637, 0.1, 0.3, 'sine', true);
-  else blip(t, 196, 0.16, 0.6, 'triangle');
+  else {
+    // Zwei Lagen: Die tiefe trägt auf Kopfhörern und Boxen, die hohe ist auch auf dem
+    // kleinen Lautsprecher eines Handys zu hören, der unter etwa 300 Hz kaum etwas abgibt.
+    blip(t, 196, 0.16, 0.45, 'triangle');
+    blip(t, 784, 0.12, 0.22, 'sine');
+  }
 }
 
 // Rauschen als Grundlage für Hi-Hat und Snare

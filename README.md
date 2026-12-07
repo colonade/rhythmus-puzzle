@@ -57,7 +57,7 @@ Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
 ## Bedienung
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.
-  „Ton" schaltet das Vorspielen des Takts.
+  „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick.
 - **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
@@ -108,6 +108,9 @@ Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
 
 ## Bekannte Grenzen
 
+- iPhone und iPad sind nicht getestet. Die App meldet ihren Ton dort als Wiedergabe an, damit ihn der
+  Stummschalter nicht abschaltet (ab iOS 17); auf älteren Geräten muss der Stummschalter aus sein.
+  Mit Mikrofon kann iOS den Ton leiser oder über den Hörer ausgeben.
 - Hörweise „Klatschen" nur mit Kopfhörern nutzen, sonst erkennt die App Klick, Hi-Hat und Ton aus dem Lautsprecher
   als Anschläge. Erkennt die App schon im Einzählen Anschläge, weist sie darauf hin.
 - Bluetooth-Kopfhörer verzögern stark. Kabel oder Lautsprecher verwenden.

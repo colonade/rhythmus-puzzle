@@ -7,6 +7,8 @@ export const SENSITIVITY = {
   hell: { niedrig: 0.03, mittel: 0.012, hoch: 0.005 },
 };
 
+import { audioSession } from './audio.js?v=0.14';
+
 let moduleLoaded = false;
 
 // onOnset(t, einzelheiten) für jeden Anschlag; onInfo(meldung) für alles, was erkannt, aber
@@ -16,16 +18,26 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo) {
     throw new Error('Dieser Browser gibt das Mikrofon nicht frei (HTTPS nötig).');
   }
   if (!ctx.audioWorklet) throw new Error('Dieser Browser unterstützt keine AudioWorklets.');
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  });
-  const release = () => stream.getTracks().forEach((t) => t.stop());
+  audioSession('play-and-record'); // iPhone: sonst verstummt der Ton, sobald das Mikrofon läuft
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch (err) {
+    audioSession('playback');
+    throw err;
+  }
+  const release = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    audioSession('playback');
+  };
   let src;
   let node;
   let inputLatency = 0;
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.13', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.14', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
