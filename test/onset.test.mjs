@@ -278,6 +278,17 @@ test('Bass: Klick, Hi-Hat und hoher Ton der App lösen nichts aus, auch laut', (
   assert.deepEqual(detect(s, 'bass', 'hoch'), [], 'auch bei hoher Empfindlichkeit');
 });
 
+test('Bass: was von lauten App-Tönen verzerrt in den Tiefen ankommt, zählt nicht als Anschlag', () => {
+  // Lautsprecher und Mikrofon verzerren leicht; aus einem hohen Ton wird dabei auch ein tiefer Stoß.
+  const s = silence(5);
+  appSounds(s, 100, 6, 0.5);
+  for (let i = 0; i < s.length; i++) s[i] += 0.03 * s[i] * s[i];
+  for (const sens of ['mittel', 'hoch']) {
+    assert.deepEqual(detect(s, 'bass', sens), [], sens);
+    assert.ok(lastInfo.some((m) => m.why === 'leise' && m.gate > 0.005), sens + ': gemeldet als zu leise neben den App-Tönen');
+  }
+});
+
 test('Bass: leises Rauschen allein löst nichts aus', () => {
   assert.deepEqual(detect(silence(3, 0.004), 'bass'), []);
 });

@@ -93,8 +93,12 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
-    ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Der feste Mindestpegel liegt
-    bewusst niedrig, weil Browser und Mikrofone sehr unterschiedlich laut aufnehmen. Das Geräusch beim
+    ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie
+    diese Lautstärke noch nicht und sortiert deshalb am Ende aus, was nicht mindestens ein Viertel so laut
+    war wie die lauten Töne. Spielt die App gerade selbst, muss ein Ton außerdem mindestens 1 % so laut
+    sein wie ihre Töne, denn ein Rest davon kommt über Lautsprecher und Mikrofon auch in den Tiefen an.
+    Der feste Mindestpegel liegt bewusst niedrig, weil Browser und Mikrofone sehr unterschiedlich laut
+    aufnehmen. Das Geräusch beim
     Abdämpfen einer klingenden Saite sortiert die App zusätzlich daran aus, dass danach kein Ton klingt.
     Dafür wartet sie nach jedem Anschlag eine Zehntelsekunde, die Anzeige kommt entsprechend später.
   - **Mikrofon-Empfindlichkeit** (Hörweise Bass): „hoch" wertet auch sehr leise gezupfte Töne, löst aber
@@ -110,7 +114,8 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Einstellungen, Diagnose:** Zeigt für die letzte bewertete Runde jeden Soll-Schlag mit Abweichung und jeden
   überzähligen Schlag, dazu die Audio-Angaben des Browsers. Lässt sich kopieren. In der Hörweise „Bass" steht
   bei jedem verpassten Schlag, ob das Mikrofon dort nichts gehört hat, etwas zu Leises oder zu Schwaches
-  gehört hat oder den Schlag als Abdämpfen verworfen hat.
+  gehört hat oder den Schlag als Abdämpfen verworfen hat. Darunter steht das Protokoll der letzten
+  Kalibrierung mit Mikrofon: jedes gehörte Ereignis mit Lage zum Klick, Pegel und was daraus wurde.
 - **Erkennen:** Der umgekehrte Weg. Die App spielt Teile vor, du tippst an, welche es waren. Nach einem Takt
   Einzählen läuft die Aufgabe einmal mit Viertel-Klick; sie lässt sich beliebig oft wiederholen.
   - **Teile:** „Alle (Zufall)" zieht aus allen 22 Teilen, „Eigene Auswahl" nur aus den selbst gewählten
@@ -144,6 +149,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - In Firefox kamen beim Kalibrieren mit Mikrofon in Version 0.15 kaum Schläge an. Seit 0.16 liegt der
   Mindestpegel deutlich niedriger; ob das die Ursache war, ist nicht geprüft. Die Meldung nach einer
   misslungenen Kalibrierung zeigt, woran es lag.
+- Spielt beim Kalibrieren niemand, kann die App leise Geräusche im Raum nicht von leisen Tönen
+  unterscheiden: Sie kennt die Lautstärke des Instruments dann noch nicht. Solche Geräusche zählt sie
+  mit; für eine gültige Kalibrierung müssten sie aber zehnmal im Takt liegen.
 - Das Abdämpfen wird nicht immer aussortiert: Ist der Ton schon fast verklungen, wirkt das Geräusch wie ein
   leiser neuer Anschlag. Umgekehrt kann ein sehr leiser Ton direkt nach einem lauten als Abdämpfen gelten.
 - Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. Wird derselbe tiefe Ton
