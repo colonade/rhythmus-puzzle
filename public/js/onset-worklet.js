@@ -45,7 +45,8 @@ const ECHO_RATIO = 0.4; // ... nämlich mindestens 40 % seiner Stärke
 const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst
 const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
 const APP_FROM = 2000; // Hz: darüber liegen die Töne der App
-const APP_GATE = 0.01; // spielt die App gerade, muss ein Ton mindestens 1 % so laut sein wie sie: Ein Rest ihrer Töne kommt auch in den Tiefen an
+const APP_GATE = 0.01; // beim Kalibrieren: Spielt die App gerade, muss ein Ton mindestens 1 % so laut sein wie sie, denn ein Rest ihrer Töne kommt auch in den Tiefen an
+const EARLY = 0.5; // liegt ein Ansatz schon beim Feststehen unter der Hälfte des Nötigen, wird er sofort verworfen
 const WEAK_MIN = 3; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für die Diagnose gemeldet
 
 // Zeit des Anschlags
@@ -92,6 +93,10 @@ class OnsetDetector extends AudioWorkletProcessor {
     // Wie laut die Töne dieses Spielers sind. Kommt aus der Kalibrierung und wird beim Spielen
     // nachgeführt. Was weit darunter liegt (Griffgeräusche, Abdämpfen), zählt nicht als Anschlag.
     this.ref = o.reference || 0;
+    // Solange diese Lautstärke unbekannt ist (beim Kalibrieren), schützt ein zweites Maß davor,
+    // dass der Rest eines App-Tons als Anschlag zählt. Danach reicht der Vergleich mit dem Spieler,
+    // und laute Hi-Hat oder Snare der App sollen keinen leisen Ton verdrängen.
+    this.appGate = o.reference ? 0 : APP_GATE;
     this.alive = true;
     this.last = -1;
     this.port.onmessage = (e) => {
@@ -131,6 +136,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.history = []; // die letzten Frequenzbilder (logarithmische Beträge)
     this.kApp = Math.round((APP_FROM * N) / sampleRate);
     this.his = []; // Lautstärke oberhalb von 2 kHz in den letzten Bildern
+    this.ampHistory = []; // dieselben Bilder mit den Amplituden selbst
+    this.before = new Float32Array(this.kHi - this.kLo + 1);
     this.fluxes = []; // die letzten Fluss-Werte, für das übliche Maß
     this.pending = null; // möglicher Anschlag, wartet auf Bestätigung als Gipfel
     this.lastFlux = 0; // Stärke des letzten Anschlags
@@ -176,6 +183,7 @@ class OnsetDetector extends AudioWorkletProcessor {
     }
     const bins = this.kHi - this.kLo + 1;
     const mags = new Float32Array(bins);
+    const amps = new Float32Array(bins);
     // Unter dieser Größe zählt ein Frequenzanteil kaum: So lösen Rauschen und schwache Reste
     // anderer Klänge nichts aus. Die Grenze wächst mit der Lautstärke des Instruments.
     const floor = Math.max(this.threshold, this.peak) * RELATIVE_FLOOR;
@@ -184,6 +192,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       const k = this.kLo + b;
       const amp = (Math.sqrt(re[k] * re[k] + im[k] * im[k]) * 4) / N; // etwa die Amplitude dieses Anteils
       level = Math.max(level, amp);
+      amps[b] = amp;
       mags[b] = Math.log1p(amp / floor);
     }
     this.peak = Math.max(level, this.peak * 0.995); // klingt in etwa einer Sekunde ab
@@ -195,9 +204,10 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.his.push(hi);
     if (this.his.length > RECENT) this.his.shift();
     for (const c of this.waiting) {
-      if (level > c.top) c.top = level; // lautester Anteil des Tons nach dem Anschlag
+      c.rise = Math.max(c.rise, this.riseOver(amps, c.base)); // wie viel lauter als vor dem Anschlag
       if (hi > c.hi) c.hi = hi; // und das Lauteste, was die App um den Anschlag herum gespielt hat
     }
+    if (this.pending) this.pending.rise = Math.max(this.pending.rise, this.riseOver(amps, this.pending.base));
     // Zuwachs je Frequenzanteil gegenüber dem Höchstwert der letzten Bilder. Ein klingender Ton
     // schwankt im Frequenzbild leicht; der Höchstwert fängt das ab, nur wirklich Neues zählt.
     let flux = 0;
@@ -206,10 +216,16 @@ class OnsetDetector extends AudioWorkletProcessor {
     let sharp = 0;
     this.parts.fill(0);
     const depth = LAG + LOOKBACK - 1;
+    // Der Stand vor einem möglichen Anschlag: je Frequenzanteil das Lauteste aus denselben alten Bildern
+    const before = this.before;
+    before.fill(0);
     if (this.history.length === depth) {
       for (let b = 0; b < bins; b++) {
         let top = 0;
-        for (let h = 0; h < LOOKBACK; h++) if (this.history[h][b] > top) top = this.history[h][b];
+        for (let h = 0; h < LOOKBACK; h++) {
+          if (this.history[h][b] > top) top = this.history[h][b];
+          if (this.ampHistory[h][b] > before[b]) before[b] = this.ampHistory[h][b];
+        }
         if (mags[b] > top) {
           flux += mags[b] - top;
           this.parts[Math.floor(b / PART)] += mags[b] - top;
@@ -221,6 +237,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     }
     this.history.push(mags);
     if (this.history.length > depth) this.history.shift();
+    this.ampHistory.push(amps);
+    if (this.ampHistory.length > depth) this.ampHistory.shift();
     // In wie vielen Abschnitten des Bands kam etwas dazu? Ein Anschlag regt viele Obertöne zugleich an.
     let breadth = 0;
     for (const v of this.parts) if (v > PART_MIN) breadth++;
@@ -240,7 +258,6 @@ class OnsetDetector extends AudioWorkletProcessor {
     if (this.pending) {
       if (flux > this.pending.flux) {
         this.pending.flux = flux;
-        this.pending.level = level;
         this.pending.waited = 0;
       } else if (++this.pending.waited >= CONFIRM) {
         // grobe Zeit: der schärfste Zuwachs in den Bildern rund um den Gipfel
@@ -250,10 +267,16 @@ class OnsetDetector extends AudioWorkletProcessor {
         // Ein tiefer Ton baut sich über Zehntelsekunden auf; das sieht wie ein zweiter, schwacher
         // Anschlag aus. Kurz nach einem Anschlag zählt deshalb nur, was ähnlich stark ist.
         const echo = at - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
-        if (at - this.last >= REFRACTORY && !echo) {
+        const hiNow = Math.max(...this.his);
+        const need = this.needed(hiNow);
+        if (this.pending.rise <= EARLY * need) {
+          // Schon jetzt klar zu leise (Rest eines App-Tons, Griffgeräusch): gleich verwerfen, ohne
+          // die Sperrzeit auszulösen. Sonst ginge ein Ton verloren, der kurz danach gespielt wird.
+          this.port.postMessage({ weak: at, flux: this.pending.flux, level: this.pending.rise, why: 'leise', gate: need });
+        } else if (at - this.last >= REFRACTORY && !echo) {
           this.last = at;
           this.lastFlux = this.pending.flux;
-          this.waiting.push({ t: at, flux: this.pending.flux, top: Math.max(level, this.pending.level), hi: Math.max(...this.his) });
+          this.waiting.push({ t: at, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
         }
         this.pending = null;
       }
@@ -262,7 +285,7 @@ class OnsetDetector extends AudioWorkletProcessor {
     // Am Beginn eines Anschlags ist der Pegel noch klein; ob der Ton laut genug ist, entscheidet release().
     const gate = Math.max(this.threshold * 0.5, this.peak * RELATIVE_GATE);
     if (flux >= this.fluxMin && breadth >= this.breadthMin && flux > FLUX_RATIO * usual && level > gate && t - this.last >= REFRACTORY) {
-      this.pending = { flux, level, waited: 0 };
+      this.pending = { flux, waited: 0, base: before.slice(), rise: this.riseOver(amps, before) };
       this.weak = null; // war nur der Anlauf zu diesem Anschlag
       return;
     }
@@ -334,6 +357,20 @@ class OnsetDetector extends AudioWorkletProcessor {
     return n ? sum / n : 0;
   }
 
+  // Wie laut ein Anschlag ist: der größte Zuwachs eines Frequenzanteils gegenüber dem Stand davor.
+  // Der bloße Pegel taugt dafür nicht, denn klingt noch ein Ton, wäre jedes leise Geräusch „laut".
+  riseOver(amps, base) {
+    let rise = 0;
+    for (let b = 0; b < amps.length; b++) if (amps[b] - base[b] > rise) rise = amps[b] - base[b];
+    return rise;
+  }
+
+  // So laut muss ein Anschlag mindestens sein: fester Mindestpegel, ein Fünftel der Töne des
+  // Spielers und, solange deren Lautstärke unbekannt ist, ein Hundertstel dessen, was die App gerade spielt.
+  needed(hi) {
+    return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate);
+  }
+
   // Meldet wartende Anschläge, sobald genug Klang danach vorliegt, und sortiert das Abdämpfen aus.
   release(now) {
     while (this.waiting.length && now >= this.waiting[0].t + AFTER[1]) {
@@ -341,14 +378,14 @@ class OnsetDetector extends AudioWorkletProcessor {
       const before = this.meanEnergy(c.t - BEFORE[0], c.t - BEFORE[1]);
       const after = this.meanEnergy(c.t + AFTER[0], c.t + AFTER[1]);
       const kept = after / (before + 1e-12);
-      const gate = Math.max(this.threshold, this.ref * REF_GATE, c.hi * APP_GATE);
-      if (c.top <= gate) {
-        this.port.postMessage({ weak: c.t, flux: c.flux, level: c.top, why: 'leise', gate });
+      const gate = this.needed(c.hi);
+      if (c.rise <= gate) {
+        this.port.postMessage({ weak: c.t, flux: c.flux, level: c.rise, why: 'leise', gate });
       } else if (kept < DAMP) {
         this.port.postMessage({ damped: c.t, kept });
       } else {
-        if (c.top > this.ref) this.ref = c.top;
-        this.port.postMessage({ t: c.t, flux: c.flux, level: c.top, kept, hi: c.hi });
+        if (c.rise > this.ref) this.ref = c.rise;
+        this.port.postMessage({ t: c.t, flux: c.flux, level: c.rise, kept, hi: c.hi });
       }
     }
   }

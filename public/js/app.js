@@ -1,11 +1,11 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.17';
-import * as audio from './audio.js?v=0.17';
-import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.17';
-import { startMic, SENSITIVITY } from './mic.js?v=0.17';
-import { load, save, MIX_MAX } from './store.js?v=0.17';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.18';
+import * as audio from './audio.js?v=0.18';
+import { median, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from './judge.js?v=0.18';
+import { startMic, SENSITIVITY } from './mic.js?v=0.18';
+import { load, save, MIX_MAX } from './store.js?v=0.18';
 
-const VERSION = '0.17';
+const VERSION = '0.18';
 const CAL_BPM = 72; // Kalibrierung immer im selben, ruhigen Tempo
 const CAL_BARS = 4; // gewertete Takte nach dem Einzählen
 const CAL_MIN = 10; // so viele der 16 Schläge müssen mindestens ankommen
@@ -354,7 +354,7 @@ function diagText() {
     lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
-      if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · Pegel beim Kalibrieren ' + (d.micLoud ? d.micLoud.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
+      if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · Pegel beim Kalibrieren ' + (d.micRise ? d.micRise.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
       if (d.micSettings) lines.push(micSettingsLine(d.micSettings));
     }
     lines.push('Verlauf (T = Takt, S = Schlag):');
@@ -575,7 +575,7 @@ async function startLoop() {
         if (info.damped !== undefined) fresh.damped++;
         fresh.notes.push({ ...info, at });
         if (fresh.notes.length > 200) fresh.notes.shift();
-      }, S.micLoud);
+      }, S.micRise);
     }
     ctx = await audio.ready();
   } catch (err) {
@@ -635,7 +635,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micLoud: S.micLoud, micSettings: session.mic ? session.mic.settings : null };
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null };
     session = null;
     save(S);
     renderBars();
@@ -1202,7 +1202,7 @@ function finishCal() {
   } else {
     S.cal[c.mode] = Math.round(median(devs));
     // Wie laut die Töne waren: Daran misst die Hörweise Bass später, was als Anschlag zählt.
-    if (c.mode === 'mic') S.micLoud = S.micKind === 'bass' && heard.kept.length ? median(heard.kept.map((k) => k.level)) : null;
+    if (c.mode === 'mic') S.micRise = S.micKind === 'bass' && heard.kept.length ? median(heard.kept.map((k) => k.level)) : null;
     save(S);
     ui.error = null; // der Hinweis „ohne Kalibrierung" gilt nicht mehr
     let sub = 'Versatz für ' + MODE_NAME[c.mode] + ' gespeichert.\n' + devs.length + ' Schläge gemessen, Streuung ±' + scatter + ' ms.';
@@ -1422,7 +1422,7 @@ $$('#mic-kind button').forEach((b) => b.addEventListener('click', () => {
   if (cal || starting || b.dataset.kind === S.micKind) return;
   S.micKind = b.dataset.kind;
   S.cal.mic = null; // andere Hörweise, andere Verzögerung: neu kalibrieren
-  S.micLoud = null;
+  S.micRise = null;
   ui.calResult = null;
   save(S);
   renderSettings();

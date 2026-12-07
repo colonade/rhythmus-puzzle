@@ -17,7 +17,7 @@ let lastLevels = []; // Pegel der Anschläge des letzten Laufs
 // Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
 // Dieselben Stufen wie in public/js/mic.js.
 const SENS = {
-  bass: { niedrig: { threshold: 0.003, fluxMin: 9, breadthMin: 6 }, mittel: { threshold: 0.001, fluxMin: 6.5, breadthMin: 5 }, hoch: { threshold: 0.0004, fluxMin: 5, breadthMin: 4 } },
+  bass: { niedrig: { threshold: 0.002, fluxMin: 9, breadthMin: 6 }, mittel: { threshold: 0.0007, fluxMin: 6.5, breadthMin: 5 }, hoch: { threshold: 0.0003, fluxMin: 5, breadthMin: 4 } },
   hell: { mittel: { threshold: 0.012 } },
 };
 

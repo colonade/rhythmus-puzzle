@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.17';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.18';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -17,7 +17,7 @@ export function defaults() {
     tol: 45, // Toleranz in ms
     sens: 'mittel', // Mikrofon-Empfindlichkeit
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
-    micLoud: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
+    micRise: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
     stats: {}, // je Teil: { total, ok, n, sumAbs, best, last }
     // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
@@ -45,13 +45,13 @@ export function sanitize(raw) {
   s.tol = [30, 45, 70].includes(Number(raw.tol)) ? Number(raw.tol) : d.tol;
   s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
   s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;
-  s.micLoud = s.micKind === 'bass' && Number(raw.micLoud) > 0 && Number(raw.micLoud) < 2 ? Number(raw.micLoud) : null;
+  s.micRise = s.micKind === 'bass' && Number(raw.micRise) > 0 && Number(raw.micRise) < 2 ? Number(raw.micRise) : null;
   for (const mode of ['tap', 'mic']) {
     const v = raw.cal ? raw.cal[mode] : null;
     // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.
     // Ohne gewählte Hörweise gibt es auch keine gültige Mikrofon-Kalibrierung, und in der Hörweise
-    // Bass keine ohne die dabei gemessene Lautstärke (bis 0.16 gab es sie nicht oder ungefiltert).
-    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micLoud === null)));
+    // Bass keine ohne die dabei gemessene Lautstärke (bis 0.17 gab es sie nicht oder anders gemessen).
+    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micRise === null)));
     s.cal[mode] = unset ? null : Math.max(-500, Math.min(1000, Math.round(Number(v))));
   }
   if (raw.stats && typeof raw.stats === 'object') {

@@ -95,8 +95,12 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
     ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie
     diese Lautstärke noch nicht und sortiert deshalb am Ende aus, was nicht mindestens ein Viertel so laut
-    war wie die lauten Töne. Spielt die App gerade selbst, muss ein Ton außerdem mindestens 1 % so laut
-    sein wie ihre Töne, denn ein Rest davon kommt über Lautsprecher und Mikrofon auch in den Tiefen an.
+    war wie die lauten Töne; außerdem muss ein Ton dort mindestens 1 % so laut sein wie die Töne, die die
+    App gerade spielt, denn ein Rest davon kommt über Lautsprecher und Mikrofon auch in den Tiefen an.
+    Als Lautstärke eines Anschlags gilt, um wie viel ein Frequenzanteil gegenüber dem Stand davor wächst.
+    So zählt ein leises Geräusch nicht deshalb als laut, weil gerade noch ein Ton klingt. Was schon kurz
+    nach dem Einsetzen klar zu leise ist (etwa ein Rest der Hi-Hat), wird sofort verworfen und sperrt
+    einen Ton, der gleich danach gespielt wird, nicht aus.
     Der feste Mindestpegel liegt bewusst niedrig, weil Browser und Mikrofone sehr unterschiedlich laut
     aufnehmen. Das Geräusch beim
     Abdämpfen einer klingenden Saite sortiert die App zusätzlich daran aus, dass danach kein Ton klingt.

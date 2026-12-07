@@ -8,9 +8,9 @@
 // Klatschen: nur der Mindestpegel.
 export const SENSITIVITY = {
   bass: {
-    niedrig: { threshold: 0.003, fluxMin: 9, breadthMin: 6 },
-    mittel: { threshold: 0.001, fluxMin: 6.5, breadthMin: 5 },
-    hoch: { threshold: 0.0004, fluxMin: 5, breadthMin: 4 },
+    niedrig: { threshold: 0.002, fluxMin: 9, breadthMin: 6 },
+    mittel: { threshold: 0.0007, fluxMin: 6.5, breadthMin: 5 },
+    hoch: { threshold: 0.0003, fluxMin: 5, breadthMin: 4 },
   },
   hell: {
     niedrig: { threshold: 0.03 },
@@ -19,7 +19,7 @@ export const SENSITIVITY = {
   },
 };
 
-import { audioSession } from './audio.js?v=0.17';
+import { audioSession } from './audio.js?v=0.18';
 
 let moduleLoaded = false;
 
@@ -51,7 +51,7 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo, reference) {
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.17', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.18', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
