@@ -2,8 +2,11 @@
 // Mit Netz kommt immer die aktuelle Fassung vom Server (und landet im Cache),
 // ohne Netz die zuletzt geladene. Jede Fassung hat ihren eigenen Cache, damit
 // sich alte und neue Dateien nie mischen.
+// Läuft die App neben anderen Seiten auf derselben Domain (etwa unter /rhythmus/), fasst
+// der Service Worker nur ihre eigenen Adressen und ihre eigenen Caches an.
 
-const CACHE = 'rhythmus-puzzle-0.20';
+const PREFIX = 'rhythmus-puzzle-';
+const CACHE = 'rhythmus-puzzle-0.21';
 const ASSETS = [
   './',
   'index.html',
@@ -13,10 +16,12 @@ const ASSETS = [
   'js/boot.js',
   'js/app.js',
   'js/audio.js',
+  'js/calib.js',
   'js/judge.js',
   'js/mic.js',
   'js/onset-worklet.js',
   'js/pieces.js',
+  'js/sensitivity.js',
   'js/store.js',
   'manifest.webmanifest',
   'favicon.ico',
@@ -39,25 +44,35 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
+// Unter dieser Adresse wird eine Antwort gespeichert: ohne den Zusatz ?neu=…, den „Neu laden"
+// anhängt. Sonst sammelte jeder Klick darauf einen weiteren Eintrag an.
+function cacheKey(url) {
+  const u = new URL(url);
+  u.searchParams.delete('neu');
+  return u.href;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    const key = cacheKey(req.url);
     try {
       // Immer beim Server nachfragen, ob es Neues gibt. Wichtig dort, wo der Server Dateien
       // minutenlang zwischenspeichern lässt (GitHub Pages).
       const res = await fetch(req, { cache: 'no-cache' });
-      if (res && res.ok) cache.put(req, res.clone());
+      if (res && res.ok) event.waitUntil(cache.put(key, res.clone()).catch(() => { /* Speicher voll: ohne Cache weiter */ }));
       return res;
     } catch (err) {
-      // Kein Netz: die zuletzt geladene Fassung. Die Versionsangabe in der Adresse spielt dabei keine Rolle.
-      const cached = await cache.match(req, { ignoreSearch: true });
+      // Kein Netz: die zuletzt geladene Fassung. Zuerst genau diese Adresse (mit Versionsangabe),
+      // sonst dieselbe Datei aus der vorinstallierten Fassung.
+      const cached = (await cache.match(key)) || (await cache.match(req, { ignoreSearch: true }));
       if (cached) return cached;
       throw err;
     }

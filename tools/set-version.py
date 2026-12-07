@@ -48,6 +48,8 @@ def main():
             changed += 1
 
     rewrite("js/app.js", [(r"const VERSION = '[^']*';", "const VERSION = '%s';" % version)])
+    rewrite("js/mic.js", [(r"const VERSION = '[^']*';", "const VERSION = '%s';" % version)])
+    rewrite("js/onset-worklet.js", [(r"version: '[^']*'", "version: '%s'" % version)])
     rewrite("sw.js", [(r"const CACHE = 'rhythmus-puzzle-[^']*';", "const CACHE = 'rhythmus-puzzle-%s';" % version)])
     rewrite("index.html", [
         (r'(<meta name="rp-version" content=")[^"]*(")', r"\g<1>%s\g<2>" % version),

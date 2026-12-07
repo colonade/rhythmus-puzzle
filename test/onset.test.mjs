@@ -3,10 +3,11 @@
 // E-Basses (test/fixtures, siehe LIESMICH.txt dort), die zu Tonfolgen zusammengesetzt
 // werden; die Töne der App, Rauschen und Klatschen sind künstlich erzeugt. Das ersetzt
 // keinen Test mit dem eigenen Instrument im eigenen Raum.
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { SENSITIVITY as SENS } from '../public/js/sensitivity.js';
 
 const FS = 48000;
 const source = readFileSync(new URL('../public/js/onset-worklet.js', import.meta.url), 'utf8');
@@ -14,22 +15,25 @@ const source = readFileSync(new URL('../public/js/onset-worklet.js', import.meta
 let lastInfo = []; // Zusatzmeldungen des letzten Laufs
 let lastLevels = []; // Pegel der Anschläge des letzten Laufs
 
-// Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
-// Dieselben Stufen wie in public/js/mic.js.
-const SENS = {
-  bass: { niedrig: { threshold: 0.002, fluxMin: 9, breadthMin: 6 }, mittel: { threshold: 0.0007, fluxMin: 6.5, breadthMin: 5 }, hoch: { threshold: 0.0003, fluxMin: 5, breadthMin: 4 } },
-  hell: { mittel: { threshold: 0.012 } },
-};
+let lastPending = []; // vorläufige Meldungen des letzten Laufs
 
+// Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
 // reference: Lautstärke der Töne des Spielers, wie sie die App aus der Kalibrierung mitgibt.
-function detect(signal, kind, sens = 'mittel', reference = 0) {
+// rate: Abtastrate des Signals.
+function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS) {
   const onsets = [];
   const levels = [];
+  const pending = [];
   const info = []; // erkannt, aber nicht gewertet: Abdämpfen, zu schwache Ansätze
+  const post = (m) => {
+    if (m.t !== undefined) { onsets.push(m.t); levels.push(m.level); }
+    else if (m.pending !== undefined) pending.push(m.pending);
+    else info.push(m);
+  };
   const sandbox = {
-    sampleRate: FS,
+    sampleRate: rate,
     currentTime: 0,
-    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: (m) => (m.t !== undefined ? (onsets.push(m.t), levels.push(m.level)) : info.push(m)), onmessage: null }; } },
+    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: post, onmessage: null }; } },
     registerProcessor: (name, cls) => { sandbox.Processor = cls; },
     Math,
   };
@@ -37,17 +41,20 @@ function detect(signal, kind, sens = 'mittel', reference = 0) {
   vm.runInContext(source, sandbox);
   const proc = new sandbox.Processor({ processorOptions: { kind, ...SENS[kind][sens], reference } });
   for (let i = 0; i + 128 <= signal.length; i += 128) {
-    sandbox.currentTime = i / FS;
+    sandbox.currentTime = i / rate;
     proc.process([[signal.subarray(i, i + 128)]]);
   }
   lastInfo = info;
   lastLevels = levels;
+  lastPending = pending;
   return onsets;
 }
 
 // ---------- künstliche Klänge ----------
 
 let seed = 12345;
+// Jeder Test beginnt mit demselben Zufall, egal in welcher Reihenfolge die Tests laufen.
+beforeEach(() => { seed = 12345; });
 function rand() { // fester Zufall, damit die Tests immer gleich laufen
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 4294967296 * 2 - 1;
@@ -164,11 +171,13 @@ function fixture(name) {
 // Setzt Aufnahmen zu einer Folge zusammen. Ein neuer Ton stoppt den vorigen 15 ms vorher,
 // wie der Finger, der die Saite zum Zupfen berührt. { daempfen } stoppt den Ton und legt
 // das aufgenommene Geräusch der abgedämpften Saite darüber.
+// { ton, klingt: true } lässt den vorigen Ton weiterklingen (andere Saite, nicht abgedämpft);
+// { ton, stopp: true } stoppt ihn erst im Moment des neuen Anschlags.
 function folge(events, seconds, gain = 0.5) {
   const out = silence(seconds, 0.0005);
   const voices = [];
   for (const e of events) {
-    for (const v of voices) if (v.end === Infinity) v.end = e.ton ? e.t - 0.015 : e.t;
+    if (!e.klingt) for (const v of voices) if (v.end === Infinity) v.end = e.ton && !e.stopp ? e.t - 0.015 : e.t;
     voices.push({ s: fixture(e.ton || e.daempfen), start: Math.floor(e.t * FS), end: Infinity });
   }
   for (const v of voices) {
@@ -184,6 +193,30 @@ function folge(events, seconds, gain = 0.5) {
     }
   }
   return out;
+}
+
+// Rechnet ein Signal auf eine andere Abtastrate um (lineare Zwischenwerte; für die tiefen Töne,
+// auf die es hier ankommt, genau genug).
+function resample(s, rate) {
+  const n = Math.floor((s.length * rate) / FS);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * FS) / rate;
+    const j = Math.floor(x);
+    const f = x - j;
+    out[i] = (s[j] || 0) * (1 - f) + (s[j + 1] || 0) * f;
+  }
+  return out;
+}
+
+const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+
+// Zeitfehler jedes erkannten Tons in ms (erkannt − gespielt)
+function errors(onsets, played) {
+  return played.map((p) => {
+    const o = onsets.find((x) => Math.abs(x - p) < 0.06);
+    return o === undefined ? null : (o - p) * 1000;
+  }).filter((e) => e !== null);
 }
 
 // Der Takt aus der Diagnose: 51 BPM, 1100 0000 1100 0000. Zweimal derselbe Ton im
@@ -224,14 +257,100 @@ test('Bass: dasselbe 18 dB leiser, und mit hoher Empfindlichkeit noch einmal 12 
   assert.ok(r.spread < 0.008, 'Streuung ' + Math.round(r.spread * 1000) + ' ms');
 });
 
-test('Bass: tiefes E in Sechzehnteln bei 120 BPM (echte Aufnahme)', () => {
+test('Bass: tiefes E in Sechzehnteln bei 120 BPM, bei sechs verschiedenen Rauschmustern (echte Aufnahme)', () => {
   const step = 60 / 120 / 4;
   const played = Array.from({ length: 12 }, (_, i) => 0.6 + i * step);
-  const signal = folge(played.map((t, i) => ({ t, ton: i % 2 ? 'e-2' : 'e-1' })), 0.6 + 12 * step + 0.8);
-  const r = compare(detect(signal, 'bass'), played);
-  assert.equal(r.found, played.length);
-  assert.equal(r.extra, 0);
-  assert.ok(r.spread < 0.008, 'Streuung ' + Math.round(r.spread * 1000) + ' ms');
+  for (const s0 of [1, 2, 3, 4, 5, 6]) {
+    seed = s0;
+    const signal = folge(played.map((t, i) => ({ t, ton: i % 2 ? 'e-2' : 'e-1' })), 0.6 + 12 * step + 0.8);
+    for (const sens of ['mittel', 'hoch']) {
+      const r = compare(detect(signal, 'bass', sens), played);
+      assert.equal(r.found, played.length, 'Rauschmuster ' + s0 + ', ' + sens);
+      assert.equal(r.extra, 0, 'Rauschmuster ' + s0 + ', ' + sens);
+      assert.ok(r.spread < 0.008, 'Streuung ' + Math.round(r.spread * 1000) + ' ms');
+    }
+  }
+});
+
+test('Bass: schnell wiederholte tiefe Töne nach der Kalibrierung gelten nicht als zu leise', () => {
+  // Kalibrierung wie in der App: 16 Viertel bei 72 BPM, Bezug = Median der Lautstärken
+  const bd = 60 / 72;
+  const cal = Array.from({ length: 16 }, (_, i) => 0.6 + i * bd);
+  detect(folge(cal.map((t, i) => ({ t, ton: i % 2 ? 'e-2' : 'e-1' })), 0.6 + 16 * bd + 0.8), 'bass');
+  assert.equal(lastLevels.length, 16);
+  const reference = median(lastLevels);
+  for (const bpm of [60, 80, 100, 120]) {
+    const step = 60 / bpm / 4;
+    const played = Array.from({ length: 16 }, (_, i) => 0.6 + i * step);
+    const signal = folge(played.map((t, i) => ({ t, ton: i % 2 ? 'e-2' : 'e-1' })), 0.6 + 16 * step + 0.8);
+    for (const sens of ['mittel', 'hoch']) {
+      const r = compare(detect(signal, 'bass', sens, reference), played);
+      assert.equal(r.found, played.length, bpm + ' BPM, ' + sens + ': ' + lastInfo.filter((m) => m.why === 'leise').length + '× zu leise');
+    }
+  }
+});
+
+test('Bass: genaue Zeit, wenn der vorige Ton erst im Moment des neuen Anschlags endet', () => {
+  // A und E abwechselnd; die alte Saite klingt bis zum neuen Anschlag. Ihr Pulsieren sah für das
+  // alte Verfahren (bis 0.20) wie ein Anschlag aus: 26 % der Töne lagen mehr als 5 ms daneben.
+  const played = [];
+  let t = 0.6;
+  for (let i = 0; i < 120; i++) { played.push(t); t += 0.3 + (rand() + 1) * 0.05; }
+  const names = ['a-1', 'e-1', 'a-2', 'e-2'];
+  const signal = folge(played.map((p, i) => ({ t: p, ton: names[i % 4], stopp: true })), t + 1, 0.3);
+  const e = errors(detect(signal, 'bass'), played);
+  assert.ok(e.length >= 118, 'nur ' + e.length + ' von 120 erkannt');
+  const off5 = e.filter((x) => Math.abs(x) > 5).length;
+  assert.ok(off5 <= 0.15 * e.length, off5 + ' von ' + e.length + ' Tönen mehr als 5 ms daneben');
+  assert.ok(Math.abs(median(e)) < 3, 'im Mittel ' + median(e).toFixed(1) + ' ms daneben');
+});
+
+test('Bass: Zeit bleibt im Mittel richtig, wenn alle Saiten weiterklingen', () => {
+  // Schwerster Fall: kein Ton wird abgedämpft. Einzelne Töne liegen hier noch deutlich daneben.
+  const played = [];
+  let t = 0.6;
+  for (let i = 0; i < 120; i++) { played.push(t); t += 0.3 + (rand() + 1) * 0.05; }
+  const names = ['a-1', 'e-1', 'a-2', 'e-2'];
+  const signal = folge(played.map((p, i) => ({ t: p, ton: names[i % 4], klingt: true })), t + 1, 0.3);
+  const e = errors(detect(signal, 'bass'), played);
+  assert.ok(e.length >= 116, 'nur ' + e.length + ' von 120 erkannt');
+  assert.ok(Math.abs(median(e)) < 3, 'im Mittel ' + median(e).toFixed(1) + ' ms daneben');
+  const off20 = e.filter((x) => Math.abs(x) > 20).length;
+  assert.ok(off20 <= 0.12 * e.length, off20 + ' von ' + e.length + ' Tönen mehr als 20 ms daneben');
+});
+
+test('Bass: vor jedem gewerteten Ton kommt eine vorläufige Meldung', () => {
+  const { signal, played } = paare(0.5);
+  const onsets = detect(signal, 'bass');
+  assert.equal(compare(onsets, played).found, played.length);
+  for (const o of onsets) assert.ok(lastPending.some((p) => Math.abs(p - o) < 0.04), 'keine vorläufige Meldung zu ' + o.toFixed(3));
+});
+
+test('Bass: arbeitet bei 44,1, 96 und 192 kHz wie bei 48 kHz', () => {
+  const { signal, played } = paare(0.5);
+  const step = 60 / 120 / 4;
+  const fast = Array.from({ length: 12 }, (_, i) => 0.6 + i * step);
+  const fastSignal = folge(fast.map((t, i) => ({ t, ton: i % 2 ? 'e-2' : 'e-1' })), 0.6 + 12 * step + 0.8);
+  for (const rate of [44100, 96000, 192000]) {
+    for (const [s, p] of [[signal, played], [fastSignal, fast]]) {
+      const r = compare(detect(resample(s, rate), 'bass', 'mittel', 0, rate), p);
+      assert.equal(r.found, p.length, rate + ' Hz');
+      assert.ok(r.extra <= 1, rate + ' Hz: ' + r.extra + ' zu viel');
+      assert.ok(r.spread < 0.008, rate + ' Hz: Streuung ' + Math.round(r.spread * 1000) + ' ms');
+    }
+  }
+});
+
+test('Bass und Klatschen: ein ungültiger Abtastwert legt die Erkennung nicht lahm', () => {
+  const { signal, played } = paare(0.5);
+  signal[Math.floor(1.0 * FS)] = NaN;
+  signal[Math.floor(2.0 * FS)] = Infinity;
+  assert.equal(compare(detect(signal, 'bass'), played).found, played.length);
+  const claps = Array.from({ length: 8 }, (_, i) => 0.5 + i * 0.25);
+  const s = silence(3);
+  claps.forEach((p) => clap(s, p, 0.5));
+  s[Math.floor(0.3 * FS)] = NaN;
+  assert.equal(compare(detect(s, 'hell'), claps).found, claps.length);
 });
 
 test('Bass: gespielte Töne werden trotz lauter App-Töne aus dem Lautsprecher richtig erkannt', () => {

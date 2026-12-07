@@ -1,32 +1,25 @@
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-// Was die Empfindlichkeit einstellt.
-// Bass: threshold ist der leiseste Pegel, der überhaupt zählen darf; fluxMin und breadthMin legen
-// fest, wie deutlich ein Anschlag sein muss (wie viel Neues im Klang, in wie vielen Teilen des
-// Frequenzbands). Höhere Empfindlichkeit wertet auch sehr leise gezupfte Töne, löst aber eher
-// einmal mitten in einem klingenden Ton aus.
-// Klatschen: nur der Mindestpegel.
-export const SENSITIVITY = {
-  bass: {
-    niedrig: { threshold: 0.002, fluxMin: 9, breadthMin: 6 },
-    mittel: { threshold: 0.0007, fluxMin: 6.5, breadthMin: 5 },
-    hoch: { threshold: 0.0003, fluxMin: 5, breadthMin: 4 },
-  },
-  hell: {
-    niedrig: { threshold: 0.03 },
-    mittel: { threshold: 0.012 },
-    hoch: { threshold: 0.005 },
-  },
-};
+import { SENSITIVITY } from './sensitivity.js?v=0.21';
+import { audioSession } from './audio.js?v=0.21';
 
-import { audioSession } from './audio.js?v=0.20';
+export { SENSITIVITY };
 
 let moduleLoaded = false;
 
-// onOnset(t, einzelheiten) für jeden Anschlag; onInfo(meldung) für alles, was erkannt, aber
-// nicht gewertet wurde (Abdämpfen, zu schwache Ansätze). Das dient nur der Diagnose.
+// Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
+// über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
+// bekäme sonst eine neue Erkennung zu altem Programm.
+const VERSION = '0.21';
+
+// Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
+//   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
+//   onPending(t)              vorläufig: um t herum kam etwas, noch nicht geprüft (nur Hörweise Bass)
+//   onInfo(meldung)           erkannt, aber nicht gewertet (Abdämpfen, zu leise); nur für die Diagnose
+//   onStale(fassung)          das Worklet gehört zu einer anderen Fassung der App
+// sens: Empfindlichkeit, kind: 'bass' oder 'hell'
 // reference: wie laut die Töne des Spielers sind, aus der Kalibrierung (nur Hörweise Bass).
-export async function startMic(ctx, onOnset, sens, kind, onInfo, reference) {
+export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, sens, kind, reference }) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Dieser Browser gibt das Mikrofon nicht frei (HTTPS nötig).');
   }
@@ -35,7 +28,8 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo, reference) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      // Alle Klangverbesserer aus: Sie verändern Lautstärke und Einsatz der Töne. Ein Kanal reicht.
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } },
     });
   } catch (err) {
     audioSession('playback');
@@ -51,7 +45,7 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo, reference) {
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.20', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.21', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -66,8 +60,11 @@ export async function startMic(ctx, onOnset, sens, kind, onInfo, reference) {
     });
     // Zeit des Anschlags auf der Audio-Uhr. Den Versatz misst die Kalibrierung.
     node.port.onmessage = (e) => {
-      if (e.data.t !== undefined) onOnset(e.data.t, e.data);
-      else if (onInfo) onInfo(e.data);
+      const m = e.data || {};
+      if (m.t !== undefined) onOnset(m.t, m);
+      else if (m.pending !== undefined) { if (onPending) onPending(m.pending); }
+      else if (m.ready) { if (m.version !== VERSION && onStale) onStale(m.version || 'alt'); }
+      else if (onInfo) onInfo(m);
     };
     src.connect(node);
   } catch (err) {

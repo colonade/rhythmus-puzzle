@@ -79,6 +79,19 @@ export class LiveJudge {
     this.taps.splice(i, 0, t);
   }
 
+  // Wie weit läge ein Schlag zur Zeit t neben dem nächsten offenen Soll-Schlag? Ändert nichts
+  // (für eine vorläufige Anzeige). null, wenn kein Soll-Schlag in Reichweite ist.
+  near(t) {
+    if (!(t >= this.from)) return null;
+    let best = null;
+    for (const tg of this.targets) {
+      if (t < tg.t - tg.before) break;
+      if (t > tg.t + tg.after) continue;
+      if (!best || Math.abs(t - tg.t) < Math.abs(t - best.t)) best = tg;
+    }
+    return best ? t - best.t : null;
+  }
+
   // Sofort-Rückmeldung für einen eben gespielten Schlag: zu welchem offenen Soll-Schlag
   // gehört er, und wie weit liegt er daneben? Vorläufig; endgültig entscheidet advance().
   // Liefert { target, dev, ok } oder null, wenn kein Soll-Schlag in Reichweite ist oder

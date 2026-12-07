@@ -1,7 +1,7 @@
 // Aufruf: node --test test/judge.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { median, mean, spread, score, targetWindows, phaseOffsets, LiveJudge, MAX_WINDOW } from '../public/js/judge.js';
 import { ALL, P4, P3, REST, BEATS, onsets, isPiece, isSlot, singleBar, gridOf } from '../public/js/pieces.js';
 import { sanitize, defaults } from '../public/js/store.js';
@@ -281,8 +281,29 @@ test('Version: in allen Dateien dieselbe Nummer (sonst tools/set-version.py ausf
   const html = read('index.html');
   assert.ok(html.includes('name="rp-version" content="' + v + '"'), 'index.html meta');
   for (const ref of ['css/app.css', 'js/app.js', 'js/boot.js']) assert.ok(html.includes(ref + '?v=' + v + '"'), ref);
-  for (const f of ['app.js', 'store.js', 'mic.js']) {
+  for (const f of ['app.js', 'store.js', 'mic.js', 'calib.js']) {
     const stamps = [...read('js/' + f).matchAll(/\.js\?v=([^']+)'/g)].map((m) => m[1]);
     assert.ok(stamps.length > 0 && stamps.every((x) => x === v), f);
   }
+  assert.ok(read('js/mic.js').includes("const VERSION = '" + v + "'"), 'mic.js VERSION');
+  assert.ok(read('js/onset-worklet.js').includes("version: '" + v + "'"), 'onset-worklet.js version');
+});
+
+test('Offline: der Service Worker hält genau die Dateien der App bereit', () => {
+  const root = new URL('../public/', import.meta.url);
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  const listed = [...sw.slice(sw.indexOf('const ASSETS'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  // Was es gibt: alle Dateien unter public außer sw.js selbst und Hilfsdateien des Servers
+  const files = [];
+  const walk = (dir, rel) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(new URL(e.name + '/', dir), rel + e.name + '/');
+      else files.push(rel + e.name);
+    }
+  };
+  walk(root, '');
+  const skip = (f) => f === 'sw.js' || f.startsWith('.') || f.endsWith('.txt') || f.endsWith('.md') || f.endsWith('.bak') || f.includes('/LIESMICH') || f.includes('/OFL');
+  const wanted = files.filter((f) => !skip(f)).sort();
+  const have = listed.filter((f) => f !== './').sort();
+  assert.deepEqual(have, wanted, 'ASSETS in sw.js passt nicht zu den Dateien in public/');
 });

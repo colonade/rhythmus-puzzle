@@ -11,23 +11,34 @@
 //           ist laut genug, gemessen an den Tönen des Spielers (reference) und an einem
 //           festen Mindestpegel (threshold); und er klingt weiter. Bricht der Klang danach
 //           ab, war es das Abdämpfen einer Saite.
+//           Die genaue Zeit steht erst fest, wenn gut eine Zehntelsekunde Klang danach
+//           vorliegt (refine). Damit die Anzeige trotzdem schnell reagiert, kommt vorher
+//           eine vorläufige Meldung mit der groben Zeit.
 //           Ausgemessen an Aufnahmen eines echten E-Basses und an einer Testaufnahme
 //           aus der App (Bass über Lautsprecher im Raum, Töne der App im Hintergrund).
 //   'hell'  achtet auf den hellen Einschwingvorgang (Klatschen, Schlagwerk). Hier
 //           braucht es Kopfhörer, weil Klick und Hi-Hat genauso hell sind.
 //
+// Alle Zeiten sind Zeiten der Audio-Uhr (currentTime) und auf den Abtastwert genau
+// gerechnet. Die Größen in Abtastwerten wachsen mit der Abtastrate mit, damit die
+// Erkennung bei 44,1, 48, 96 oder 192 kHz dieselben Zeitspannen betrachtet.
+//
 // Meldungen an die App:
-//   { t, flux, level, kept }            gewerteter Anschlag
+//   { t, flux, level, kept, hi }        gewerteter Anschlag (level: wie viel lauter als davor)
+//   { pending, flux }                   vorläufig: ein Anschlag um diese Zeit, noch nicht geprüft
 //   { damped, kept }                    als Abdämpfen verworfen
 //   { weak, flux, level, why, gate }    gehört, aber nicht gewertet: 'leise', 'schwach' oder 'unruhig'
 
-const N = 2048; // Fensterlänge für das Frequenzbild (43 ms bei 48 kHz): trennt die Obertöne benachbarter Töne
-const HOP = 256; // alle 256 Abtastwerte ein neues Bild (gut 5 ms bei 48 kHz)
+// 1 bei 44,1 und 48 kHz, 2 bei 88,2 und 96 kHz, 4 bei 192 kHz, 1/2 bei 22,05 und 24 kHz
+const SCALE = 2 ** Math.max(-2, Math.min(2, Math.round(Math.log2(sampleRate / 48000))));
+const N = 2048 * SCALE; // Fensterlänge für das Frequenzbild (43 ms): trennt die Obertöne benachbarter Töne
+const HOP = 256 * SCALE; // alle gut 5 ms ein neues Bild
 const BAND = [90, 1300]; // Hz
 
 // Zuwachs im Frequenzbild
 const LAG = 6; // verglichen wird mit dem Stand von vor sechs Bildern (gut 30 ms): So zählt der ganze Anstieg, nicht nur sein letzter Schritt
 const LOOKBACK = 3; // und zwar mit dem Höchstwert aus drei Bildern dort, damit das Schwanken eines klingenden Tons nichts auslöst
+const DEPTH = LAG + LOOKBACK - 1; // so viele frühere Bilder werden aufgehoben
 const PART = 4; // das Band wird in Abschnitte von vier Frequenzstellen geteilt (knapp 100 Hz)
 const PART_MIN = 0.3; // ab diesem Zuwachs zählt ein Abschnitt als beteiligt
 const RELATIVE_FLOOR = 0.04; // Frequenzanteile unter 4 % des lautesten der letzten Zeit zählen kaum
@@ -38,9 +49,9 @@ const BREADTH_MIN = 5; // in so vielen Abschnitten des Bands muss etwas dazukomm
 const FLUX_RATIO = 4; // der Zuwachs muss so viel größer sein als das übliche Maß der letzten Bilder
 const USUAL = 36; // so viele Bilder zurück reicht „üblich" (190 ms)
 const RELATIVE_GATE = 0.08; // schon beim Einsetzen mindestens 8 % so laut wie das Lauteste der letzten Zeit
-const CONFIRM = 4; // so viele Bilder abwarten, bis ein Gipfel feststeht und genug Signal danach vorliegt
+const CONFIRM = 4; // so viele Bilder abwarten, bis ein Gipfel feststeht
 const REFRACTORY = 0.06; // Sekunden Sperrzeit nach einem Anschlag
-const ECHO = 0.12; // bis hierhin nach einem Anschlag zählt nur, was ähnlich stark ist ...
+const ECHO = 0.14; // bis hierhin nach einem Anschlag (gemessen an der groben Zeit) zählt nur, was ähnlich stark ist ...
 const ECHO_RATIO = 0.4; // ... nämlich mindestens 40 % seiner Stärke
 const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst
 const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
@@ -52,11 +63,22 @@ const WEAK_MIN = 3; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für d
 // Zeit des Anschlags
 const NEAR = 6; // grobe Zeit: Zuwachs gegenüber dem Höchstwert der sechs Bilder unmittelbar davor ...
 const RECENT = 16; // ... und davon der Gipfel in den letzten 16 Bildern (85 ms)
-const BLOCK = 64; // Abtastwerte je Energie-Block für die genaue Zeit (gut 1 ms)
-const SEARCH = [0.025, 0.015]; // die genaue Zeit liegt höchstens so weit vor und nach der groben
-const QUIET = 0.008; // ein Sprung zählt gegen den Höchstwert der 8 ms davor
-const JUMP = 4; // und muss ihn um das Vierfache übertreffen
-const SIDE = 9; // Ersatzweg: Blöcke davor und danach, die verglichen werden (12 ms)
+const COARSE_LATE = 0.015; // die grobe Zeit liegt im Mittel so viel nach dem Anschlag (nur für die vorläufige Meldung)
+const BLOCK = 64 * SCALE; // Abtastwerte je Energie-Block für die genaue Zeit (gut 1 ms)
+const ENERGY_SPAN = 0.4; // so viele Sekunden Energie-Blöcke werden aufgehoben
+const PERIOD = 0.026; // Energie wird über so lange Abschnitte verglichen: eine Schwingung des tiefen E (24 ms) passt hinein
+const FINE_SPAN = 0.04; // die genaue Zeit liegt höchstens so weit vor oder nach der groben
+const FINE_PEAK = 0.8; // der früheste Gipfel des Verhältnisses, der mindestens 80 % des höchsten erreicht
+const FINE_BACK = 0.026; // bis zu einer Periode davor wird nach einem Sprung aus der Stille gesucht
+const FINE_AFTER = 0.012; // ... und bis kurz danach: Beginnt der Ton aus der Stille, liegt der Gipfel oft etwas zu früh
+const FINE_REL = 0.15; // der Sprung muss mindestens 15 % des Lautesten in der Nähe erreichen ...
+const FINE_JUMP = 10; // ... das Zehnfache der 8 ms davor ...
+const FINE_RATIO = 0.3; // ... und an seiner Stelle ein Verhältnis von mindestens 30 % des Gipfels haben
+const SILENT = 0.01; // vor dem Suchbereich weniger als 1 % der Energie des Tons: Er kommt aus der Stille
+const FINE_NEW = 1.5; // erst ab so viel mehr Energie als eine Schwingung davor gilt das als neuer Ton
+const JUMP_SEARCH = [0.025, 0.015]; // sonst: erster Sprung in diesem Bereich um die grobe Zeit
+const QUIET = 0.008; // „davor" heißt: der Höchstwert der 8 ms davor
+const LATE = 0.13; // so lange nach der groben Zeit liegt genug Klang für genaue Zeit und Abdämpf-Prüfung vor
 
 // Abdämpfen einer klingenden Saite macht ein Geräusch, ist aber kein Anschlag. Der Unterschied:
 // Nach einem Anschlag klingt ein Ton, nach dem Abdämpfen ist es still. Verglichen wird die
@@ -64,6 +86,9 @@ const SIDE = 9; // Ersatzweg: Blöcke davor und danach, die verglichen werden (1
 const BEFORE = [0.045, 0.008]; // Sekunden vor dem Ereignis: von, bis
 const AFTER = [0.06, 0.1]; // Sekunden nach dem Ereignis: von, bis
 const DAMP = 0.25; // bleibt weniger als ein Viertel der Energie, war es ein Abdämpfen
+
+// Ein einzelner ungültiger Abtastwert (NaN, unendlich) würde die Filter für immer vergiften.
+const LIMIT = 8;
 
 // Tiefpass 2. Ordnung; vier hintereinander halten die hohen Töne der App aus der Energie heraus,
 // an der die genaue Zeit und das Abdämpfen abgelesen werden.
@@ -102,6 +127,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       if (e.data && e.data.stop) this.alive = false;
     };
+    // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
+    this.port.postMessage({ ready: true, version: '0.21' });
     if (this.kind === 'bass') this.setupBass();
     else this.setupHell();
   }
@@ -117,6 +144,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     for (let i = 0; i < N; i++) this.hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
     this.kLo = Math.max(1, Math.round((BAND[0] * N) / sampleRate));
     this.kHi = Math.round((BAND[1] * N) / sampleRate);
+    this.kApp = Math.round((APP_FROM * N) / sampleRate);
+    const bins = this.kHi - this.kLo + 1;
     // Tabellen für die schnelle Fourier-Transformation
     this.re = new Float32Array(N);
     this.im = new Float32Array(N);
@@ -133,26 +162,40 @@ class OnsetDetector extends AudioWorkletProcessor {
       this.twCos[i] = Math.cos((2 * Math.PI * i) / N);
       this.twSin[i] = Math.sin((2 * Math.PI * i) / N);
     }
-    this.history = []; // die letzten Frequenzbilder (logarithmische Beträge)
-    this.kApp = Math.round((APP_FROM * N) / sampleRate);
-    this.his = []; // Lautstärke oberhalb von 2 kHz in den letzten Bildern
-    this.ampHistory = []; // dieselben Bilder mit den Amplituden selbst
-    this.before = new Float32Array(this.kHi - this.kLo + 1);
-    this.fluxes = []; // die letzten Fluss-Werte, für das übliche Maß
+    // Alles, was laufend gebraucht wird, liegt fest bereit: Im Audio-Thread wird kein Speicher
+    // angelegt, sonst könnte das Aufräumen des Browsers dort Aussetzer verursachen.
+    this.mags = []; // die letzten Frequenzbilder, logarithmisch, im Kreis
+    this.amps = []; // dieselben mit den Amplituden selbst
+    for (let h = 0; h <= DEPTH; h++) {
+      this.mags.push(new Float32Array(bins));
+      this.amps.push(new Float32Array(bins));
+    }
+    this.row = 0; // Platz des neuesten Bilds
+    this.frames = 0; // wie viele Bilder es schon gab
+    this.before = new Float32Array(bins); // Stand vor einem möglichen Anschlag
+    this.fluxes = new Float32Array(USUAL); // die letzten Fluss-Werte, für das übliche Maß
+    this.sorted = new Float32Array(USUAL);
+    this.fluxCount = 0;
+    this.fluxPos = 0;
+    this.recentT = new Float64Array(RECENT); // Zeit und scharfer Zuwachs der letzten Bilder, für die grobe Zeit
+    this.recentS = new Float32Array(RECENT);
+    this.recentCount = 0;
+    this.his = new Float32Array(RECENT); // Lautstärke oberhalb von 2 kHz in den letzten Bildern
+    this.parts = new Float32Array(Math.ceil(bins / PART)); // Zuwachs je Abschnitt des Bands
     this.pending = null; // möglicher Anschlag, wartet auf Bestätigung als Gipfel
     this.lastFlux = 0; // Stärke des letzten Anschlags
-    this.recent = []; // [Zeit, scharfer Zuwachs] der letzten Bilder, für die grobe Zeit
-    this.parts = new Float32Array(Math.ceil((this.kHi - this.kLo + 1) / PART)); // Zuwachs je Abschnitt des Bands
-    this.waiting = []; // zeitlich bestimmte Anschläge, die noch auf den Klang danach warten
+    this.waiting = []; // Anschläge, die noch auf den Klang danach warten
     this.weak = null; // stärkster Zuwachs, der nicht für einen Anschlag gereicht hat
     this.peak = 0; // lautester Frequenzanteil der letzten Zeit
     // Für die genaue Zeit: Energie des tiefpassgefilterten Signals in kurzen Blöcken
     this.lp = [lowpass(900), lowpass(900), lowpass(900), lowpass(900)];
     this.acc = 0;
     this.accCount = 0;
-    this.energy = new Float32Array(256); // gut 340 ms
-    this.energyEnd = new Float64Array(256); // Endzeit jedes Blocks
+    const blocks = Math.ceil((ENERGY_SPAN * sampleRate) / BLOCK);
+    this.energy = new Float32Array(blocks);
+    this.energyEnd = new Float64Array(blocks); // Endzeit jedes Blocks
     this.ePos = 0;
+    this.ratio = new Float64Array(2 * Math.ceil((FINE_SPAN * sampleRate) / BLOCK) + 2);
   }
 
   bassFrame(tEnd) {
@@ -182,8 +225,10 @@ class OnsetDetector extends AudioWorkletProcessor {
       }
     }
     const bins = this.kHi - this.kLo + 1;
-    const mags = new Float32Array(bins);
-    const amps = new Float32Array(bins);
+    const rows = DEPTH + 1;
+    const cur = (this.row + 1) % rows; // hierhin kommt das neue Bild; dort lag das älteste
+    const mags = this.mags[cur];
+    const amps = this.amps[cur];
     // Unter dieser Größe zählt ein Frequenzanteil kaum: So lösen Rauschen und schwache Reste
     // anderer Klänge nichts aus. Die Grenze wächst mit der Lautstärke des Instruments.
     const floor = Math.max(this.threshold, this.peak) * RELATIVE_FLOOR;
@@ -191,7 +236,7 @@ class OnsetDetector extends AudioWorkletProcessor {
     for (let b = 0; b < bins; b++) {
       const k = this.kLo + b;
       const amp = (Math.sqrt(re[k] * re[k] + im[k] * im[k]) * 4) / N; // etwa die Amplitude dieses Anteils
-      level = Math.max(level, amp);
+      if (amp > level) level = amp;
       amps[b] = amp;
       mags[b] = Math.log1p(amp / floor);
     }
@@ -201,82 +246,96 @@ class OnsetDetector extends AudioWorkletProcessor {
     let hi = 0;
     for (let k = this.kApp; k < N / 2; k++) hi += re[k] * re[k] + im[k] * im[k];
     hi = (Math.sqrt(hi) * 4) / N;
-    this.his.push(hi);
-    if (this.his.length > RECENT) this.his.shift();
-    for (const c of this.waiting) {
-      c.rise = Math.max(c.rise, this.riseOver(amps, c.base)); // wie viel lauter als vor dem Anschlag
-      if (hi > c.hi) c.hi = hi; // und das Lauteste, was die App um den Anschlag herum gespielt hat
-    }
-    if (this.pending) this.pending.rise = Math.max(this.pending.rise, this.riseOver(amps, this.pending.base));
-    // Zuwachs je Frequenzanteil gegenüber dem Höchstwert der letzten Bilder. Ein klingender Ton
+    this.his[this.frames % RECENT] = hi;
+    // Die früheren Bilder, vom ältesten zum neuesten: Platz (cur + 1 + h) % rows für h = 0 … DEPTH − 1
+    const ready = this.frames >= DEPTH;
+    // Stand vor einem möglichen Anschlag: je Frequenzanteil das Leiseste der früheren Bilder. Wird
+    // dieselbe Saite neu gezupft, sinkt der alte Ton kurz davor ab; gegen diesen Tiefpunkt gemessen
+    // ist der neue Ton so laut, wie er klingt. Gegen den Höchststand gemessen wäre er viel zu leise.
+    const before = this.before;
+    // Zuwachs je Frequenzanteil gegenüber dem Höchstwert der alten Bilder. Ein klingender Ton
     // schwankt im Frequenzbild leicht; der Höchstwert fängt das ab, nur wirklich Neues zählt.
     let flux = 0;
     // Daneben der Zuwachs gegenüber den unmittelbar letzten Bildern: Er ist klein, aber sein Gipfel
     // sitzt näher am Anschlag und dient als grobe Zeit.
     let sharp = 0;
     this.parts.fill(0);
-    const depth = LAG + LOOKBACK - 1;
-    // Der Stand vor einem möglichen Anschlag: je Frequenzanteil das Lauteste aus denselben alten Bildern
-    const before = this.before;
-    before.fill(0);
-    if (this.history.length === depth) {
+    if (ready) {
       for (let b = 0; b < bins; b++) {
         let top = 0;
-        for (let h = 0; h < LOOKBACK; h++) {
-          if (this.history[h][b] > top) top = this.history[h][b];
-          if (this.ampHistory[h][b] > before[b]) before[b] = this.ampHistory[h][b];
+        let low = Infinity;
+        let near = 0;
+        for (let h = 0; h < DEPTH; h++) {
+          const r = (cur + 1 + h) % rows;
+          const m = this.mags[r][b];
+          if (h < LOOKBACK && m > top) top = m;
+          if (h >= DEPTH - NEAR && m > near) near = m;
+          if (this.amps[r][b] < low) low = this.amps[r][b];
         }
+        before[b] = low;
         if (mags[b] > top) {
           flux += mags[b] - top;
           this.parts[Math.floor(b / PART)] += mags[b] - top;
         }
-        let near = 0;
-        for (let h = depth - NEAR; h < depth; h++) if (this.history[h][b] > near) near = this.history[h][b];
         if (mags[b] > near) sharp += mags[b] - near;
       }
+    } else {
+      before.fill(0);
     }
-    this.history.push(mags);
-    if (this.history.length > depth) this.history.shift();
-    this.ampHistory.push(amps);
-    if (this.ampHistory.length > depth) this.ampHistory.shift();
+    this.row = cur;
+    this.frames++;
+    for (const c of this.waiting) {
+      const rise = this.riseOver(amps, c.base);
+      if (rise > c.rise) c.rise = rise; // wie viel lauter als vor dem Anschlag
+      if (hi > c.hi) c.hi = hi; // und das Lauteste, was die App um den Anschlag herum gespielt hat
+    }
+    if (this.pending) {
+      const rise = this.riseOver(amps, this.pending.base);
+      if (rise > this.pending.rise) this.pending.rise = rise;
+    }
     // In wie vielen Abschnitten des Bands kam etwas dazu? Ein Anschlag regt viele Obertöne zugleich an.
     let breadth = 0;
-    for (const v of this.parts) if (v > PART_MIN) breadth++;
+    for (let i = 0; i < this.parts.length; i++) if (this.parts[i] > PART_MIN) breadth++;
 
     // Das untere Viertel der letzten Werte: Es bleibt unten, auch wenn schnelle Töne dicht folgen
     // und jeder davon den Zuwachs für etliche Bilder hochzieht.
-    const sorted = [...this.fluxes].sort((a, x) => a - x);
-    const usual = sorted.length ? sorted[Math.floor(sorted.length / 4)] : 0;
-    this.fluxes.push(flux);
-    if (this.fluxes.length > USUAL) this.fluxes.shift();
+    const usual = this.lowerQuartile();
+    this.fluxes[this.fluxPos] = flux;
+    this.fluxPos = (this.fluxPos + 1) % USUAL;
+    if (this.fluxCount < USUAL) this.fluxCount++;
 
     // Ein Anschlag ist der Gipfel des Zuwachses. Das Frequenzbild sagt, dass etwas Neues kam,
-    // aber nur auf etwa 20 ms genau wann. Die genaue Zeit liefert danach refine().
+    // aber nur auf etwa 20 ms genau wann. Die genaue Zeit liefert später refine().
     const t = tEnd - N / 2 / sampleRate;
-    this.recent.push([t, sharp]);
-    if (this.recent.length > RECENT) this.recent.shift();
+    const slot = this.recentCount % RECENT;
+    this.recentT[slot] = t;
+    this.recentS[slot] = sharp;
+    this.recentCount++;
     if (this.pending) {
       if (flux > this.pending.flux) {
         this.pending.flux = flux;
         this.pending.waited = 0;
       } else if (++this.pending.waited >= CONFIRM) {
         // grobe Zeit: der schärfste Zuwachs in den Bildern rund um den Gipfel
-        let coarse = this.recent[0];
-        for (const r of this.recent) if (r[1] > coarse[1]) coarse = r;
-        const at = this.refine(coarse[0]);
+        const n = Math.min(this.recentCount, RECENT);
+        let best = -1;
+        let coarse = t;
+        for (let i = 0; i < n; i++) if (this.recentS[i] > best) { best = this.recentS[i]; coarse = this.recentT[i]; }
         // Ein tiefer Ton baut sich über Zehntelsekunden auf; das sieht wie ein zweiter, schwacher
         // Anschlag aus. Kurz nach einem Anschlag zählt deshalb nur, was ähnlich stark ist.
-        const echo = at - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
-        const hiNow = Math.max(...this.his);
+        const echo = coarse - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
+        let hiNow = 0;
+        for (let i = 0; i < RECENT; i++) if (this.his[i] > hiNow) hiNow = this.his[i];
         const need = this.needed(hiNow);
         if (this.pending.rise <= EARLY * need) {
           // Schon jetzt klar zu leise (Rest eines App-Tons, Griffgeräusch): gleich verwerfen, ohne
           // die Sperrzeit auszulösen. Sonst ginge ein Ton verloren, der kurz danach gespielt wird.
-          this.port.postMessage({ weak: at, flux: this.pending.flux, level: this.pending.rise, why: 'leise', gate: need });
-        } else if (at - this.last >= REFRACTORY && !echo) {
-          this.last = at;
+          this.port.postMessage({ weak: coarse - COARSE_LATE, flux: this.pending.flux, level: this.pending.rise, why: 'leise', gate: need });
+        } else if (coarse - this.last >= REFRACTORY && !echo) {
+          this.last = coarse;
           this.lastFlux = this.pending.flux;
-          this.waiting.push({ t: at, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
+          this.waiting.push({ coarse, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
+          this.port.postMessage({ pending: coarse - COARSE_LATE, flux: this.pending.flux });
         }
         this.pending = null;
       }
@@ -301,46 +360,145 @@ class OnsetDetector extends AudioWorkletProcessor {
     }
   }
 
-  // Genaue Zeit des Anschlags. Das Frequenzbild trifft sie nur auf etwa 20 ms. Gesucht wird
-  // deshalb in der Energie selbst: die erste Stelle, an der sie deutlich über alles steigt, was
-  // in den Millisekunden davor war. Tiefe Töne kommen als Folge von Stößen im Abstand ihrer
-  // Periode an; der Anschlag ist der erste Stoß, nicht der stärkste.
+  // Unteres Viertel der gespeicherten Fluss-Werte, ohne neuen Speicher (Einfügesortieren, 36 Werte).
+  lowerQuartile() {
+    const n = this.fluxCount;
+    if (!n) return 0;
+    const s = this.sorted;
+    for (let i = 0; i < n; i++) {
+      const v = this.fluxes[i];
+      let j = i - 1;
+      while (j >= 0 && s[j] > v) { s[j + 1] = s[j]; j--; }
+      s[j + 1] = v;
+    }
+    return s[Math.floor(n / 4)];
+  }
+
+  // Genaue Zeit des Anschlags. Das Frequenzbild trifft sie nur auf etwa 20 ms; gesucht wird in der
+  // Energie unter 900 Hz in Blöcken von gut 1 ms. Ein klingender tiefer Ton kommt dort als Folge
+  // von Stößen im Abstand seiner Schwingung an, mit Stille dazwischen. Jeder Stoß sieht für sich
+  // wie ein Anschlag aus. Deshalb zwei Schritte:
+  //  1. Verglichen wird die Energie einer ganzen Schwingung ab einer Stelle mit der Schwingung davor.
+  //     Das Pulsieren hebt sich dabei auf; das Verhältnis ist dort am größten, wo Neues beginnt.
+  //     Genommen wird der früheste Gipfel, der an den höchsten heranreicht.
+  //  2. Wurde die alte Saite vorher abgedämpft, beginnt der neue Ton aus der Stille, und sein erster
+  //     Stoß ist oft schwächer als die späteren. Dann liegt der Gipfel aus Schritt 1 eine Schwingung
+  //     zu spät; bei einem Ton nach längerer Stille dagegen etwas zu früh. Gibt es von einer
+  //     Schwingung davor bis kurz danach einen klaren Sprung aus der Stille, gilt der früheste.
+  // Ausgemessen an Folgen echter Basstöne (abgedämpft, weiterklingend, abwechselnde Saiten): in
+  // 94 % der Fälle auf 5 ms genau (das alte Verfahren: 81 %).
   refine(coarse) {
+    const blocks = this.blocksAround(coarse);
+    if (!blocks) return coarse;
+    const { E, startOf, ahead, blockDur } = blocks;
+    const P = Math.max(2, Math.round(PERIOD / blockDur));
+    const span = Math.round(FINE_SPAN / blockDur);
+    const lo = -span;
+    const hi = Math.min(span, ahead - P);
+    if (hi <= lo) return coarse;
+    const tiny = Math.max((this.threshold * 0.05) ** 2 * BLOCK, 1e-20) * P;
+    // Kommt der Ton aus der Stille (vorher nur Rauschen), sagt der erste Sprung am meisten. Das
+    // Verhältnis wäre dort unzuverlässig: Gegen Rauschen gerechnet macht schon ein Griffgeräusch
+    // vor dem Ton einen großen Ausschlag.
+    let pre = 0;
+    for (let k = lo - P; k < lo; k++) pre = Math.max(pre, E(k));
+    let near = 0;
+    for (let k = lo; k <= hi + P; k++) near = Math.max(near, E(k));
+    if (pre < SILENT * near) return this.firstJump(coarse);
+    // 1. Verhältnis der Energie einer Schwingung ab k zur Schwingung davor (laufende Summen)
+    const ratio = this.ratio;
+    let a = 0;
+    let b = 0;
+    for (let q = 0; q < P; q++) { a += E(lo + q); b += E(lo - 1 - q); }
+    let best = 0;
+    let bestK = lo;
+    for (let k = lo; k <= hi; k++) {
+      const r = (Math.max(a, 0) + tiny) / (Math.max(b, 0) + tiny);
+      ratio[k - lo] = r;
+      if (r > best) { best = r; bestK = k; }
+      a += E(k + P) - E(k);
+      b += E(k) - E(k - P);
+    }
+    if (best < FINE_NEW) return this.firstJump(coarse);
+    let peakK = bestK;
+    for (let k = lo + 1; k < hi; k++) {
+      const r = ratio[k - lo];
+      if (r >= FINE_PEAK * best && r >= ratio[k - lo - 1] && r >= ratio[k - lo + 1]) { peakK = k; break; }
+    }
+    const peakR = ratio[peakK - lo];
+    // 2. ein klarer Sprung aus der Stille bis eine Schwingung vor dem Gipfel?
+    let top = 0;
+    for (let k = peakK - span; k <= peakK + Math.round(0.03 / blockDur); k++) top = Math.max(top, E(k));
+    const quiet = Math.round(QUIET / blockDur);
+    const from = peakK - Math.round(FINE_BACK / blockDur);
+    const to = peakK + Math.round(FINE_AFTER / blockDur);
+    for (let k = from; k <= to; k++) {
+      const here = Math.max(E(k), E(k + 1));
+      if (here < top * FINE_REL) continue;
+      let prior = 0;
+      for (let q = 1; q <= quiet; q++) prior = Math.max(prior, E(k - q));
+      if (here <= FINE_JUMP * (prior + top * 1e-4)) continue;
+      let a2 = 0;
+      let b2 = 0;
+      for (let q = 0; q < P; q++) { a2 += E(k + q); b2 += E(k - 1 - q); }
+      if ((a2 + tiny) / (b2 + tiny) >= FINE_RATIO * peakR) return startOf(k);
+    }
+    return startOf(peakK);
+  }
+
+  // Zugriff auf die Energie-Blöcke relativ zu dem Block, in dem t liegt (k = 0). Blöcke, die noch
+  // nicht oder nicht mehr vorliegen, zählen als 0.
+  blocksAround(t) {
     const size = this.energy.length;
     const blockDur = BLOCK / sampleRate;
-    const lo = Math.round(SEARCH[0] / blockDur);
-    const hi = Math.round(SEARCH[1] / blockDur);
-    const quiet = Math.round(QUIET / blockDur);
-    // Block, in dem die grobe Zeit liegt
     let c = -1;
+    let ahead = 0;
     for (let back = 1; back < size; back++) {
       const i = (this.ePos - back + size) % size;
-      if (this.energyEnd[i] - blockDur <= coarse) { c = i; break; }
+      if (this.energyEnd[i] - blockDur <= t) { c = i; ahead = back - 1; break; }
     }
-    if (c < 0) return coarse;
-    const at = (k) => this.energy[(c + k + size * 4) % size];
-    const startOf = (k) => this.energyEnd[(c + k + size * 4) % size] - blockDur;
+    if (c < 0) return null;
+    const behind = size - 1 - ahead;
+    return {
+      E: (k) => (k > ahead || k < -behind ? 0 : this.energy[(c + k + size) % size]),
+      startOf: (k) => this.energyEnd[c] - blockDur + k * blockDur,
+      ahead,
+      blockDur,
+    };
+  }
+
+  // Kommt kaum neue Energie dazu (Abdämpfen, Griffgeräusch), gibt es keinen neuen Ton, an dem sich
+  // das Verfahren oben festmachen kann. Dann gilt die erste Stelle um die grobe Zeit, an der die
+  // Energie deutlich über alles steigt, was in den 8 ms davor war.
+  firstJump(coarse) {
+    const blocks = this.blocksAround(coarse);
+    if (!blocks) return coarse;
+    const { E, startOf, blockDur } = blocks;
+    const lo = Math.round(JUMP_SEARCH[0] / blockDur);
+    const hi = Math.round(JUMP_SEARCH[1] / blockDur);
+    const quiet = Math.round(QUIET / blockDur);
     const tiny = (this.threshold * 0.05) ** 2 * BLOCK;
     let top = 0;
-    for (let k = -lo; k <= hi + SIDE; k++) top = Math.max(top, at(k));
+    for (let k = -lo; k <= hi + quiet; k++) top = Math.max(top, E(k));
     for (let k = -lo; k <= hi; k++) {
-      const here = Math.max(at(k), at(k + 1));
+      const here = Math.max(E(k), E(k + 1));
       if (here < top * 0.05) continue;
       let prior = 0;
-      for (let q = 1; q <= quiet; q++) prior = Math.max(prior, at(k - q));
-      if (here > JUMP * (prior + tiny)) return startOf(k);
+      for (let q = 1; q <= quiet; q++) prior = Math.max(prior, E(k - q));
+      if (here > 4 * (prior + tiny)) return startOf(k);
     }
-    // Kein klarer Sprung (der alte Ton klingt gleich laut weiter): die Stelle des stärksten Anstiegs.
-    let best = coarse;
+    // Kein klarer Sprung: die Stelle des stärksten Anstiegs (12 ms danach gegen 12 ms davor)
+    const side = Math.round(0.012 / blockDur);
+    let best = 0;
     let bestRatio = 0;
     for (let k = -lo; k <= hi; k++) {
       let after = 0;
       let before = 0;
-      for (let q = 0; q < SIDE; q++) { after += at(k + q); before += at(k - 1 - q); }
-      const ratio = (after + tiny * SIDE) / (before + tiny * SIDE);
-      if (ratio > bestRatio) { bestRatio = ratio; best = startOf(k); }
+      for (let q = 0; q < side; q++) { after += E(k + q); before += E(k - 1 - q); }
+      const ratio = (after + tiny * side) / (before + tiny * side);
+      if (ratio > bestRatio) { bestRatio = ratio; best = k; }
     }
-    return best;
+    return startOf(best);
   }
 
   // Mittlere Energie der Blöcke, die zwischen t0 und t1 enden.
@@ -357,6 +515,13 @@ class OnsetDetector extends AudioWorkletProcessor {
     return n ? sum / n : 0;
   }
 
+  // Energie kurz nach t im Verhältnis zu kurz davor
+  keptAt(t) {
+    const before = this.meanEnergy(t - BEFORE[0], t - BEFORE[1]);
+    const after = this.meanEnergy(t + AFTER[0], t + AFTER[1]);
+    return after / (before + 1e-12);
+  }
+
   // Wie laut ein Anschlag ist: der größte Zuwachs eines Frequenzanteils gegenüber dem Stand davor.
   // Der bloße Pegel taugt dafür nicht, denn klingt noch ein Ton, wäre jedes leise Geräusch „laut".
   riseOver(amps, base) {
@@ -371,21 +536,23 @@ class OnsetDetector extends AudioWorkletProcessor {
     return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate);
   }
 
-  // Meldet wartende Anschläge, sobald genug Klang danach vorliegt, und sortiert das Abdämpfen aus.
+  // Meldet wartende Anschläge, sobald genug Klang danach vorliegt: genaue Zeit, Lautstärke,
+  // und ob es nur das Abdämpfen war.
   release(now) {
-    while (this.waiting.length && now >= this.waiting[0].t + AFTER[1]) {
+    while (this.waiting.length && now >= this.waiting[0].coarse + LATE) {
       const c = this.waiting.shift();
-      const before = this.meanEnergy(c.t - BEFORE[0], c.t - BEFORE[1]);
-      const after = this.meanEnergy(c.t + AFTER[0], c.t + AFTER[1]);
-      const kept = after / (before + 1e-12);
+      const t = this.refine(c.coarse);
+      // Ob danach Klang bleibt, wird am ersten Sprung gemessen: Daran ist die Grenze DAMP
+      // ausgemessen, und beim Abdämpfen gibt es keinen neuen Ton, an dem sich refine() festmacht.
+      const kept = this.keptAt(this.firstJump(c.coarse));
       const gate = this.needed(c.hi);
       if (c.rise <= gate) {
-        this.port.postMessage({ weak: c.t, flux: c.flux, level: c.rise, why: 'leise', gate });
+        this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'leise', gate });
       } else if (kept < DAMP) {
-        this.port.postMessage({ damped: c.t, kept });
+        this.port.postMessage({ damped: t, kept });
       } else {
         if (c.rise > this.ref) this.ref = c.rise;
-        this.port.postMessage({ t: c.t, flux: c.flux, level: c.rise, kept, hi: c.hi });
+        this.port.postMessage({ t, flux: c.flux, level: c.rise, kept, hi: c.hi });
       }
     }
   }
@@ -423,28 +590,35 @@ class OnsetDetector extends AudioWorkletProcessor {
     if (!this.alive) return false; // gibt den Prozessor frei
     const x = inputs[0] && inputs[0][0];
     if (!x) return true;
+    const t0 = currentTime;
+    const rate = sampleRate;
     if (this.kind === 'hell') {
-      for (let i = 0; i < x.length; i++) this.hellSample(x[i], currentTime + i / sampleRate);
+      for (let i = 0; i < x.length; i++) {
+        const v = x[i];
+        this.hellSample(v > -LIMIT && v < LIMIT ? v : 0, t0 + i / rate);
+      }
       return true;
     }
     for (let i = 0; i < x.length; i++) {
-      let y = x[i];
-      for (const f of this.lp) y = run(f, y);
+      const v = x[i] > -LIMIT && x[i] < LIMIT ? x[i] : 0;
+      let y = v;
+      for (let f = 0; f < 4; f++) y = run(this.lp[f], y);
       this.acc += y * y;
       if (++this.accCount === BLOCK) {
+        const end = t0 + (i + 1) / rate;
         this.energy[this.ePos] = this.acc;
-        this.energyEnd[this.ePos] = currentTime + (i + 1) / sampleRate;
+        this.energyEnd[this.ePos] = end;
         this.ePos = (this.ePos + 1) % this.energy.length;
         this.acc = 0;
         this.accCount = 0;
-        if (this.waiting.length) this.release(currentTime + (i + 1) / sampleRate);
+        if (this.waiting.length) this.release(end);
       }
-      this.ring[this.pos] = x[i];
+      this.ring[this.pos] = v;
       this.pos = (this.pos + 1) % N;
       if (this.filled < N) this.filled++;
       if (++this.sinceHop >= HOP && this.filled === N) {
         this.sinceHop = 0;
-        this.bassFrame(currentTime + (i + 1) / sampleRate);
+        this.bassFrame(t0 + (i + 1) / rate);
       }
     }
     return true;

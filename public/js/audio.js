@@ -13,10 +13,15 @@ const live = new Set();
 // Millisekunden. Direkt nach einem Sprung stimmt es; dazwischen bleibt es stehen.
 // Die Differenz zur Systemuhr, über die letzte Sekunde nach oben begrenzt, ergibt
 // deshalb eine glatte Uhr, egal wie grob die Blöcke sind.
+// Fällt die Audio-Uhr einmal zurück (Aussetzer: ein Block geht verloren), wäre dieser Höchstwert
+// eine Sekunde lang zu groß. Deshalb gilt: Liegt alles aus der letzten Viertelsekunde deutlich
+// unter dem Höchstwert, werden die älteren Messpunkte verworfen.
 const WINDOW_MS = 1000;
+const RECENT_MS = 250;
 let samples = []; // [Systemzeit in ms, currentTime minus Systemzeit in s]
 let base = 0;
 let raster = 0;
+let resets = 0; // wie oft die Uhr nach einem Aussetzer neu aufgesetzt wurde (für die Diagnose)
 
 // iPhone und iPad behandeln den Ton einer Webseite als Nebengeräusch: Der Stummschalter an der
 // Seite schaltet ihn ab. Mit dieser Angabe gilt er als Wiedergabe wie bei einer Musik-App.
@@ -67,9 +72,27 @@ export function sync() {
   samples.push([p, d]);
   let max = -Infinity;
   let min = Infinity;
+  let recentMax = -Infinity;
+  let recentMin = Infinity;
+  let recentN = 0;
   for (const s of samples) {
     if (s[1] > max) max = s[1];
     if (s[1] < min) min = s[1];
+    if (p - s[0] <= RECENT_MS) {
+      recentN++;
+      if (s[1] > recentMax) recentMax = s[1];
+      if (s[1] < recentMin) recentMin = s[1];
+    }
+  }
+  // Aussetzer: Die letzte Viertelsekunde liegt geschlossen tiefer als der Höchstwert, und zwar um
+  // fast so viel wie das übliche Springen der Uhr (90 % davon, mindestens 3 ms). In einer Simulation
+  // mit Blöcken von 3 bis 43 ms setzte das ohne Aussetzer höchstens einmal in zwei Minuten falsch an,
+  // und nach einem Aussetzer lag die Uhr nur noch ein Viertel so lange daneben wie vorher.
+  if (recentN >= 6 && max - recentMax > Math.max(0.003, 0.9 * (recentMax - recentMin)) && samples[0][0] < p - RECENT_MS) {
+    samples = samples.filter((s) => p - s[0] <= RECENT_MS);
+    max = recentMax;
+    min = recentMin;
+    resets++;
   }
   base = max;
   raster = max - min;
@@ -82,10 +105,28 @@ export function now() {
 }
 
 // Audio-Uhr zum Zeitpunkt eines Eingabe-Ereignisses (event.timeStamp).
+// Der Zeitstempel des Browsers ist genauer als der Moment, in dem das Programm drankommt. Er muss
+// aber auf derselben Uhr laufen wie performance.now(). In Safari weichen die beiden nach längerer
+// Zeit (Gerät im Ruhezustand) teils auseinander. Deshalb wird geprüft, wie weit die Stempel der
+// letzten Tipps hinter „jetzt" lagen: normal sind 0 bis 10 ms. Liegen sie alle weiter weg oder in
+// der Zukunft, gilt für diese Sitzung der Moment, in dem das Programm drankommt.
+const STAMP_KEEP = 20;
+const STAMP_MAX_MS = 40;
+let stampLags = []; // performance.now() minus timeStamp der letzten Tipps, ms
+let stampSource = 'Browser';
 export function at(stamp) {
   sync();
   const p = performance.now();
-  const usable = stamp > 0 && stamp <= p + 5 && p - stamp < 1000;
+  const lag = p - stamp;
+  if (stamp > 0 && Number.isFinite(lag)) {
+    stampLags.push(lag);
+    if (stampLags.length > STAMP_KEEP) stampLags.shift();
+  }
+  // Schon ein einzelner passender Stempel zeigt, dass beide Uhren zusammenpassen.
+  const best = stampLags.reduce((m, v) => (Math.abs(v) < Math.abs(m) ? v : m), Infinity);
+  const trusted = stampLags.length < 3 || (best >= -2 && best <= STAMP_MAX_MS);
+  stampSource = trusted ? 'Browser' : 'Programm (Zeitstempel des Browsers unbrauchbar)';
+  const usable = trusted && stamp > 0 && lag >= -2 && lag < 150;
   return (usable ? stamp : p) / 1000 + base;
 }
 
@@ -96,7 +137,7 @@ export function outputLatency() {
 // Angaben des Browsers, nur für die Diagnose.
 export function info() {
   if (!ctx) return null;
-  const out = { state: ctx.state, sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, raster };
+  const out = { state: ctx.state, sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, raster, resets, stampSource };
   try {
     const o = ctx.getOutputTimestamp();
     if (o && o.performanceTime > 0) out.positionBehind = ctx.currentTime - (o.contextTime + (performance.now() - o.performanceTime) / 1000);
@@ -114,6 +155,7 @@ export function setHigh(on) {
 
 // Anstieg in Form einer halben Kosinuswelle
 const RISE = Float32Array.from({ length: 33 }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / 32));
+const SOFT_LEAD = 0.004;
 
 function blip(t, freq, dur, vol, type, soft) {
   const o = ctx.createOscillator();
@@ -122,6 +164,8 @@ function blip(t, freq, dur, vol, type, soft) {
   o.frequency.value = freq;
   if (soft) {
     // 8 ms weicher Anstieg: Ein hart einsetzender Ton knackt, und das Knacken reicht bis in die Tiefen.
+    // Er beginnt 4 ms früher, damit die halbe Lautstärke (der Einsatz, den man hört) auf t liegt.
+    t -= SOFT_LEAD;
     g.gain.setValueCurveAtTime(RISE.map((x) => x * vol), t, 0.008);
   } else {
     g.gain.setValueAtTime(vol, t);

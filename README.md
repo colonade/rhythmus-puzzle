@@ -20,7 +20,7 @@ Drei Wege, je nach Wunsch:
 | --- | --- |
 | `sudo bash install.sh --domain rhythmus.example.de` | eigener VirtualHost für die Domain, mit HTTPS, wenn ein Zertifikat da ist |
 | `sudo bash install.sh --alias /rhythmus` | Unterpfad `/rhythmus/` auf allen vorhandenen Seiten des Servers |
-| `sudo bash install.sh --dir /pfad/im/docroot` | kopiert nur die Dateien, Apache bleibt unverändert |
+| `sudo bash install.sh --dir /var/www/html/rhythmus` | kopiert nur die Dateien in einen eigenen Ordner, Apache bleibt unverändert |
 
 Weitere Schalter: `--cert DATEI` und `--key DATEI` nennen Zertifikat und Schlüssel für `--domain`,
 `--dir PFAD` ändert das Zielverzeichnis (Standard `/var/www/rhythmus-puzzle`),
@@ -28,8 +28,11 @@ Weitere Schalter: `--cert DATEI` und `--key DATEI` nennen Zertifikat und Schlüs
 
 Das Skript kopiert die Dateien, schreibt eine Apache-Konfiguration, aktiviert sie,
 prüft sie mit `apache2ctl configtest` und lädt Apache neu. Schlägt die Prüfung fehl,
-deaktiviert es die eigene Konfiguration wieder. Es löscht nichts im Zielverzeichnis;
-erneutes Ausführen aktualisiert die App.
+stellt es die vorherige Konfiguration wieder her oder deaktiviert die eigene. Es löscht nichts im
+Zielverzeichnis und macht nur die eigenen Dateien lesbar; erneutes Ausführen aktualisiert die App.
+Das Zielverzeichnis muss leer oder neu sein oder von einer früheren Installation stammen; Systemordner
+und ein Webroot selbst (`/var/www/html`) werden abgelehnt. Hat certbot schon eine eigene
+HTTPS-Konfiguration angelegt, bleibt sie zuständig, und das Skript behält die Umleitung von HTTP bei.
 
 **HTTPS ist nötig** für Mikrofon, Installation als App und Offline-Betrieb.
 
@@ -79,7 +82,7 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   und bewertet dann jeden Schlag, solange die Schleife läuft.
   Die Anzeige unter dem Takt zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
   rechts zu spät, im hellen Feld genau. Im Takt steht unter jedem Schlag das Ergebnis vom letzten Durchgang
-  in Worten („genau", „93 ms früh", „1 fehlt"). Blau heißt genau, Orange daneben; der dunkle Rahmen markiert
+  in Worten („genau", „93 ms früh", „1 fehlt"). Blau heißt genau, Orange daneben; der weiße Rahmen markiert
   den gerade laufenden Schlag. Darunter stehen Trefferquote und Schnitt seit dem Start.
   Jeder gespielte Schlag gehört zum nächstgelegenen Soll-Schlag. Ein Schlag zu viel (auch in einer Pause)
   zählt wie ein nicht gespielter. Am Rechner zählt auch die Leertaste als Schlag.
@@ -88,14 +91,20 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   das Tippfeld über die ganze freie Höhe, unten Stopp und Tempo. Nach dem Stopp steht das Ergebnis direkt
   unter dem Takt.
 - **Einstellungen:** Oben führt „Zurück" in den Bereich, aus dem man gekommen ist.
-- **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Vier Takte lang (16 Schläge) jeden Schlag
-  genau auf den Klick, immer bei 72 BPM; mindestens zehn Schläge müssen ankommen. Die App misst, wie stark das Gerät Ton und Eingabe verzögert, und zieht das beim Bewerten ab,
-  getrennt für Tippen und Mikrofon. Nach einem Wechsel des Ausgabegeräts (Kopfhörer, Lautsprecher) neu kalibrieren.
+- **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Acht Takte lang (32 Schläge) jeden Schlag
+  genau auf den Klick, immer bei 72 BPM; mindestens 20 Schläge müssen ankommen, und sie dürfen im Mittel
+  höchstens ±35 ms streuen (ab ±20 ms gilt das Ergebnis als ungenau). Die App misst, wie stark das Gerät Ton
+  und Eingabe verzögert, und zieht das beim Bewerten ab, getrennt für Tippen und Mikrofon. Neben dem Versatz
+  steht, auf wie viele Millisekunden genau er gemessen ist (95 %): Je gleichmäßiger die Schläge, desto genauer.
+  Die App merkt sich dabei den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon). Hat er
+  sich beim Start einer Runde deutlich geändert (Kopfhörer, Bluetooth), weist sie darauf hin.
   Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
   gilt laid back später als genau. Zwei Wege daran vorbei:
   - **Mikrofon ohne Spielen messen:** Die App spielt zwölf kurze Töne und hört sie über das Mikrofon
-    selbst. Zu jedem Ton zählt das Erste, was danach ankommt (der direkte Schall, nicht der Nachhall).
-    Das ergibt die Verzögerung von Ausgabe und Eingabe ohne Spieler. Geht nur über Lautsprecher und in
+    selbst. Nach dem ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt,
+    bis zu einer Sekunde (Bluetooth). Bei den weiteren Tönen zählt das Erste, was um diese Verzögerung
+    herum ankommt (der direkte Schall, nicht der Nachhall). Das ergibt die Verzögerung von Ausgabe und
+    Eingabe ohne Spieler. Geht nur über Lautsprecher und in
     stiller Umgebung. In der Hörweise „Bass" lernt die App die Lautstärke des Spielers dann in der
     ersten Runde mit Mikrofon.
   - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt. Kleinerer Versatz
@@ -103,7 +112,7 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     Verzögerung des Touchscreens ohne Spieler nicht messen lässt.
 - **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
-    den vorgespielten Takt hoch (über 2,5 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
+    den vorgespielten Takt hoch (über 2 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
     sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
@@ -111,14 +120,19 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     diese Lautstärke noch nicht und sortiert deshalb am Ende aus, was nicht mindestens ein Viertel so laut
     war wie die lauten Töne; außerdem muss ein Ton dort mindestens 1 % so laut sein wie die Töne, die die
     App gerade spielt, denn ein Rest davon kommt über Lautsprecher und Mikrofon auch in den Tiefen an.
-    Als Lautstärke eines Anschlags gilt, um wie viel ein Frequenzanteil gegenüber dem Stand davor wächst.
-    So zählt ein leises Geräusch nicht deshalb als laut, weil gerade noch ein Ton klingt. Was schon kurz
+    Als Lautstärke eines Anschlags gilt, um wie viel ein Frequenzanteil gegenüber dem leisesten Stand
+    kurz davor wächst. So zählt ein leises Geräusch nicht deshalb als laut, weil gerade noch ein Ton
+    klingt, und ein neu angeschlagener Ton auf derselben Saite (die kurz davor einbricht) so laut, wie er klingt. Was schon kurz
     nach dem Einsetzen klar zu leise ist (etwa ein Rest der Hi-Hat), wird sofort verworfen und sperrt
     einen Ton, der gleich danach gespielt wird, nicht aus.
     Der feste Mindestpegel liegt bewusst niedrig, weil Browser und Mikrofone sehr unterschiedlich laut
     aufnehmen. Das Geräusch beim
     Abdämpfen einer klingenden Saite sortiert die App zusätzlich daran aus, dass danach kein Ton klingt.
-    Dafür wartet sie nach jedem Anschlag eine Zehntelsekunde, die Anzeige kommt entsprechend später.
+    Die genaue Zeit bestimmt sie an der Energie unter 900 Hz: über eine ganze Schwingung des tiefen E
+    gemittelt, damit das Pulsieren eines noch klingenden Tons nicht wie ein Anschlag aussieht, und an
+    einem klaren Sprung aus der Stille, wenn die Saite vorher abgedämpft war. Beides steht gut 0,15 s nach
+    dem Anschlag fest. Bis dahin zeigt die Anzeige als Ring, ungefähr wo der Schlag lag.
+    Die Erkennung rechnet bei jeder Abtastrate (44,1 bis 192 kHz) mit denselben Zeitspannen.
   - **Mikrofon-Empfindlichkeit** (Hörweise Bass): „hoch" wertet auch sehr leise gezupfte Töne, löst aber
     eher einmal mitten in einem klingenden Ton aus; „niedrig" verlangt deutliche Anschläge.
   - Kommen beim Kalibrieren zu wenige Schläge an, nennt die App den Grund: wie viele Ansätze sie gehört,
@@ -172,13 +186,18 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   mit; für eine gültige Kalibrierung müssten sie aber zehnmal im Takt liegen.
 - Das Abdämpfen wird nicht immer aussortiert: Ist der Ton schon fast verklungen, wirkt das Geräusch wie ein
   leiser neuer Anschlag. Umgekehrt kann ein sehr leiser Ton direkt nach einem lauten als Abdämpfen gelten.
-- Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. Wird derselbe tiefe Ton
-  ohne Pause neu angeschlagen (Plektrum), kann sie um eine Schwingung des Tons danebenliegen (bis etwa 30 ms).
+- Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. In Folgen echter
+  Basstöne (abgedämpft, im Moment des Anschlags gestoppt, auf zwei Saiten abwechselnd) lagen 6 bis 7 % der
+  Töne mehr als 5 ms daneben (bis 0.20: 17 bis 20 %). Klingen alle Saiten ungedämpft weiter, sind es noch gut
+  20 %, einzelne bis etwa 30 ms; das beste Mittel dagegen ist Abdämpfen.
 - Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge, wenn sie ähnlich laut sind wie
   das Instrument. Sehr laute App-Töne neben einem leisen Bass stören.
 - Das Messen ohne Spielen ist nur mit Tondateien als Mikrofon geprüft, nicht mit echtem Lautsprecher
   und Mikrofon. Lässt der Browser die Echo-Unterdrückung an, nimmt er den Messton womöglich weg; die
   Meldung nach der Messung zeigt die Einstellung.
+- Das Mikrofon wird bei jedem Start einer Runde neu geöffnet und danach wieder geschlossen. In Chromium-Browsern
+  kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
+  „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.
@@ -204,6 +223,8 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       js/audio.js               Klick und Töne, auf der Audio-Uhr vorausgeplant
       js/judge.js               Bewertung: ordnet gespielte Schläge den Soll-Schlägen zu
       js/mic.js                 Mikrofon-Eingang
+      js/sensitivity.js         Stufen der Mikrofon-Empfindlichkeit
+      js/calib.js               Auswertung der Kalibrierung (ohne Oberfläche, getestet)
       js/onset-worklet.js       Anschlag-Erkennung im Audio-Thread, Hörweisen „Bass" und „Klatschen"
       js/store.js               Speichern im Browser (localStorage)
       js/app.js                 Oberfläche und Ablauf
@@ -212,6 +233,7 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       favicon.ico, favicon.svg  Symbol im Browser-Tab
       fonts/                    Schrift Atkinson Hyperlegible (Next und Mono), SIL Open Font License
     test/judge.test.mjs         Tests für Katalog und Bewertung
+    test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung
     test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
     tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
@@ -224,11 +246,15 @@ nachzufragen. Nach einem Update mischt er dann alte und neue Dateien, und die Ap
 Dagegen ist dreifach vorgesorgt:
 
 - `install.sh` setzt für alle Dateien `Cache-Control: no-cache`: Der Browser muss vor jeder Nutzung nachfragen.
-- Jede Datei wird unter einer Adresse mit `?v=<Version>` geladen. Eine neue Version hat neue Adressen.
+- Jede Programmdatei (HTML-Verweise, CSS, JavaScript, Erkennung) wird unter einer Adresse mit `?v=<Version>`
+  geladen. Eine neue Version hat neue Adressen. Schriften, Symbole und das Manifest nicht; sie ändern sich kaum.
+- Die Erkennung meldet beim Start ihre Fassung. Passt sie nicht zum Programm (Seite blieb über ein Update
+  offen), hält die App an und bietet „Neu laden" an.
 - Die App prüft beim Start, ob Seite und Programm dieselbe Version haben, und lädt sonst einmal neu.
 
 Tritt trotzdem ein Fehler auf, erscheint oben ein dunkler Balken mit der Meldung und dem Knopf „Neu laden".
-Er leert den Cache der App und lädt neu; Takt, Einstellungen und Fortschritt bleiben erhalten.
+Er leert den Cache der App und lädt neu; Takt, Einstellungen und Fortschritt bleiben erhalten. Caches und
+Service Worker anderer Apps auf derselben Domain bleiben unberührt.
 
 Wer selbst am Programm ändert, erhöht danach die Version:
 
@@ -239,4 +265,4 @@ Content-Security-Policy: Die App lädt nur eigene Dateien.
 
 ## Tests
 
-    node --test test/judge.test.mjs test/onset.test.mjs
+    node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs

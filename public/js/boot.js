@@ -10,14 +10,16 @@
   function recover() {
     var jobs = [];
     try {
+      // Nur die eigenen Caches und der eigene Service Worker: Andere Apps auf derselben Domain
+      // (etwa die App unter /rhythmus/ neben einer anderen) bleiben unberührt.
       if (window.caches) {
         jobs.push(caches.keys().then(function (keys) {
-          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          return Promise.all(keys.filter(function (k) { return k.indexOf('rhythmus-puzzle-') === 0; }).map(function (k) { return caches.delete(k); }));
         }));
       }
       if (navigator.serviceWorker) {
-        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
-          return Promise.all(regs.map(function (r) { return r.unregister(); }));
+        jobs.push(navigator.serviceWorker.getRegistration().then(function (reg) {
+          return reg ? reg.unregister() : false;
         }));
       }
     } catch (err) { /* dann eben nur neu laden */ }

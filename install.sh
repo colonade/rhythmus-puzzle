@@ -14,7 +14,9 @@
 # Ohne --cert/--key sucht das Skript ein Let's-Encrypt-Zertifikat unter
 # /etc/letsencrypt/live/<domain>/. Mit Zertifikat richtet es HTTPS ein und
 # leitet HTTP dorthin um. Das Skript kopiert nur hinzu und löscht nichts im
-# Zielverzeichnis. Erneutes Ausführen aktualisiert Dateien und Konfiguration.
+# Zielverzeichnis. Ein Zielverzeichnis, das schon andere Dateien enthält (und
+# nicht von einer früheren Installation stammt), lehnt es ab. Erneutes Ausführen
+# aktualisiert Dateien und Konfiguration.
 
 set -euo pipefail
 
@@ -60,8 +62,14 @@ if [ -n "$ALIAS" ]; then
 fi
 [[ "$DIR" = /* ]] || die "--dir muss ein absoluter Pfad sein: $DIR"
 [[ "$DIR" =~ ^[A-Za-z0-9/._-]+$ ]] || die "--dir enthält unzulässige Zeichen: $DIR"
-DIR="${DIR%/}"
-[ -n "$DIR" ] || die "--dir darf nicht / sein"
+# Auf die eigentliche Form bringen (// und /./ und /../ auflösen), dann prüfen: Systemordner und
+# Ordner direkt unter / sind ausgeschlossen, ebenso ein Webroot selbst.
+DIR="$(realpath -m -- "$DIR")"
+case "$DIR" in
+  /|/bin|/boot|/dev|/etc|/home|/lib|/lib32|/lib64|/media|/mnt|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/var/www|/var/www/html|/etc/*|/usr/*|/proc/*|/sys/*|/dev/*|/boot/*|/bin/*|/sbin/*|/lib/*|/lib64/*)
+    die "--dir darf kein Systemordner und kein Webroot selbst sein: $DIR (Beispiel: /var/www/html/rhythmus)" ;;
+esac
+[[ "$DIR" =~ ^/[^/]+/[^/]+ ]] || die "--dir muss mindestens zwei Ebenen tief liegen: $DIR"
 
 # Zertifikat: nur zusammen mit --domain sinnvoll
 if [ -n "$CERT" ] || [ -n "$KEY" ]; then
@@ -92,10 +100,25 @@ fi
 
 # ---------- 1. Dateien kopieren ----------
 
+# Ein Ordner mit fremden Dateien wird nicht angefasst: Das Skript würde dort sonst Dateien wie
+# index.html oder .htaccess überschreiben. Eine frühere Installation erkennt es an der Marke.
+MARK="$DIR/.rhythmus-puzzle-installiert"
+# Installationen vor dieser Marke erkennt es an der eigenen index.html.
+if [ -d "$DIR" ] && [ ! -e "$MARK" ] && ! grep -qs 'name="rp-version"' "$DIR/index.html" && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
+  die "$DIR enthält schon andere Dateien. Bitte einen leeren oder neuen Ordner angeben."
+fi
+
 info "Kopiere die App nach $DIR"
 run mkdir -p "$DIR"
-run cp -a "$SRC/." "$DIR/"
-run chmod -R a+rX "$DIR"
+# Eigentümer nicht übernehmen: Die Dateien gehören dann root, nicht dem, der das Archiv entpackt hat.
+run cp -R --preserve=timestamps --no-preserve=ownership "$SRC/." "$DIR/"
+# Lesbar machen nur, was eben kopiert wurde
+if [ "$DRY" = 1 ]; then
+  echo "+ chmod a+rX (nur die kopierten Dateien)"
+else
+  (cd "$SRC" && find . -print0) | (cd "$DIR" && xargs -0 chmod a+rX)
+  printf 'Rhythmus-Puzzle, installiert von install.sh\n' > "$MARK"
+fi
 
 if [ -z "$DOMAIN" ] && [ -z "$ALIAS" ]; then
   info "Fertig. Es wurden nur Dateien kopiert, Apache wurde nicht verändert."
@@ -128,9 +151,11 @@ if [ -n "$DOMAIN" ]; then
   CONF_DIR="/etc/apache2/sites-available"
   # Hat certbot schon eine eigene HTTPS-Konfiguration für diese Seite angelegt,
   # bleibt sie zuständig und wird hier nicht verdoppelt.
-  if [ -n "$CERT" ] && [ -e "/etc/apache2/sites-enabled/$NAME-le-ssl.conf" ]; then
+  LE_SITE=0
+  if [ -e "/etc/apache2/sites-enabled/$NAME-le-ssl.conf" ]; then
     info "HTTPS-Konfiguration von certbot gefunden ($NAME-le-ssl.conf), lege keine zweite an."
     CERT=""
+    LE_SITE=1
   fi
   if [ -n "$CERT" ]; then
     SSL=1
@@ -156,6 +181,18 @@ $LOGS
     SSLEngine on
     SSLCertificateFile $CERT
     SSLCertificateKeyFile $KEY$LE_OPTIONS
+$LOGS
+</VirtualHost>"
+  elif [ "$LE_SITE" = 1 ]; then
+    # HTTPS liefert die Konfiguration von certbot; hier bleibt nur die Umleitung von HTTP.
+    CONF_BODY="# Rhythmus-Puzzle, erzeugt von install.sh (HTTPS: $NAME-le-ssl.conf von certbot)
+$DIRECTORY_BLOCK
+
+# HTTP leitet auf HTTPS um. Ausgenommen ist die Zertifikats-Erneuerung.
+<VirtualHost *:80>
+    ServerName $DOMAIN
+    DocumentRoot $DIR
+    RedirectMatch permanent \"^/(?!\\.well-known/acme-challenge/)(.*)\" \"https://$DOMAIN/\$1\"
 $LOGS
 </VirtualHost>"
   else
@@ -187,11 +224,15 @@ if [ ! -d "$CONF_DIR" ] || ! command -v "a2en$KIND" >/dev/null 2>&1; then
 fi
 
 info "Schreibe $CONF"
+BACKUP=""
+WAS_ENABLED=0
+[ -e "/etc/apache2/${KIND}s-enabled/$NAME.conf" ] && WAS_ENABLED=1
 if [ "$DRY" = 1 ]; then
   printf '%s\n' "$CONF_BODY" | sed 's/^/    | /'
 else
   if [ -f "$CONF" ] && ! printf '%s\n' "$CONF_BODY" | cmp -s - "$CONF"; then
     cp -a "$CONF" "$CONF.bak"
+    BACKUP="$CONF.bak"
     echo "    Vorherige Fassung gesichert als $CONF.bak"
   fi
   printf '%s\n' "$CONF_BODY" > "$CONF"
@@ -207,6 +248,11 @@ info "Prüfe die Apache-Konfiguration"
 if [ "$DRY" = 1 ]; then
   echo "+ apache2ctl configtest"
 elif ! apache2ctl configtest; then
+  # Zurück zum Stand vorher: alte Konfiguration wiederherstellen, sonst deaktivieren
+  if [ -n "$BACKUP" ] && [ "$WAS_ENABLED" = 1 ]; then
+    cp -a "$BACKUP" "$CONF"
+    die "Apache meldet einen Konfigurationsfehler. Die vorherige Konfiguration ist wiederhergestellt, Apache läuft unverändert weiter."
+  fi
   "a2dis$KIND" -q "$NAME" || true
   die "Apache meldet einen Konfigurationsfehler. $NAME wurde wieder deaktiviert, Apache läuft unverändert weiter."
 fi
@@ -225,7 +271,7 @@ fi
 
 echo
 info "Fertig."
-if [ "$SSL" = 1 ]; then
+if [ "$SSL" = 1 ] || [ "${LE_SITE:-0}" = 1 ]; then
   echo "    Die App ist erreichbar unter https://$DOMAIN/"
   echo "    HTTP wird dorthin umgeleitet."
 elif [ -n "$DOMAIN" ]; then

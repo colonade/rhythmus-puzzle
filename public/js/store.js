@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.20';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.21';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -21,7 +21,9 @@ export function defaults() {
     micAuto: false, // Mikrofon-Versatz ohne Spielen gemessen (die App hört ihren eigenen Klick)
     calHand: { tap: 0, mic: 0 }, // was vom Versatz von Hand nachgestellt ist, in ms
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
-    stats: {}, // je Teil: { total, ok, n, sumAbs, best, last }
+    calUnc: { tap: null, mic: null }, // wie genau der Versatz gemessen ist (± ms, 95 %)
+    calRoute: { tap: null, mic: null }, // Tonweg beim Kalibrieren: { rate, base, out, mic }
+    stats: {}, // je Teil: { total, ok, n, sumAbs, best }
     // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
     quiz: { pool: 'alle', pick: ['1000', '1010', '1100', '1111'], len: 1 },
     heard: {}, // je Teil beim Erkennen: { total, ok }
@@ -31,6 +33,19 @@ export function defaults() {
 }
 
 const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+const count = (v) => Math.max(0, Math.min(1e9, Math.round(num(v, 0)))); // ganze Anzahl, nie negativ
+
+// Tonweg beim Kalibrieren; nur plausible Werte
+function cleanRoute(r) {
+  if (!r || typeof r !== 'object') return null;
+  const out = {};
+  const ms = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 5000 ? Math.round(v) : undefined);
+  if (typeof r.rate === 'number' && r.rate >= 8000 && r.rate <= 384000) out.rate = Math.round(r.rate);
+  if (ms(r.base) !== undefined) out.base = ms(r.base);
+  if (ms(r.out) !== undefined) out.out = ms(r.out);
+  if (typeof r.mic === 'string' && r.mic) out.mic = r.mic.slice(0, 40);
+  return Object.keys(out).length ? out : null;
+}
 
 // Nimmt gespeicherte Daten nur an, soweit sie plausibel sind.
 export function sanitize(raw) {
@@ -49,27 +64,30 @@ export function sanitize(raw) {
   s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;
   s.micRise = s.micKind === 'bass' && Number(raw.micRise) > 0 && Number(raw.micRise) < 2 ? Number(raw.micRise) : null;
   for (const mode of ['tap', 'mic']) {
-    const v = raw.cal ? raw.cal[mode] : null;
+    const v = raw.cal ? raw.cal[mode] : null; // nur eine echte Zahl; '' oder false wären sonst 0 ms
     // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.
     // Ohne gewählte Hörweise gibt es auch keine gültige Mikrofon-Kalibrierung, und in der Hörweise
     // Bass keine ohne die dabei gemessene Lautstärke (bis 0.17 gab es sie nicht oder anders gemessen),
     // es sei denn, der Versatz ist ohne Spielen gemessen: Dann lernt die App die Lautstärke beim Üben.
-    const unset = v === null || v === undefined || !Number.isFinite(Number(v)) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micRise === null && raw.micAuto !== true)));
-    s.cal[mode] = unset ? null : Math.max(-500, Math.min(1000, Math.round(Number(v))));
-    const hand = raw.calHand ? Number(raw.calHand[mode]) : 0;
-    s.calHand = { ...s.calHand, [mode]: s.cal[mode] !== null && Number.isFinite(hand) ? Math.max(-1500, Math.min(1500, Math.round(hand))) : 0 };
+    const unset = typeof v !== 'number' || !Number.isFinite(v) || raw.format !== FORMAT || (mode === 'mic' && (!s.micKind || (s.micKind === 'bass' && s.micRise === null && raw.micAuto !== true)));
+    s.cal[mode] = unset ? null : Math.max(-500, Math.min(1000, Math.round(v)));
+    const hand = raw.calHand ? raw.calHand[mode] : 0;
+    s.calHand = { ...s.calHand, [mode]: s.cal[mode] !== null && typeof hand === 'number' && Number.isFinite(hand) ? Math.max(-1500, Math.min(1500, Math.round(hand))) : 0 };
+    const unc = raw.calUnc ? raw.calUnc[mode] : null;
+    s.calUnc = { ...s.calUnc, [mode]: s.cal[mode] !== null && typeof unc === 'number' && unc >= 1 && unc <= 500 ? Math.round(unc) : null };
+    s.calRoute = { ...s.calRoute, [mode]: s.cal[mode] !== null ? cleanRoute(raw.calRoute && raw.calRoute[mode]) : null };
   }
   s.micAuto = raw.micAuto === true && s.cal.mic !== null;
   if (raw.stats && typeof raw.stats === 'object') {
     for (const [code, st] of Object.entries(raw.stats)) {
       if (!isSlot(code) || !st || typeof st !== 'object') continue;
+      const total = count(st.total);
       s.stats[code] = {
-        total: Math.max(0, num(st.total, 0)),
-        ok: Math.max(0, num(st.ok, 0)),
-        n: Math.max(0, num(st.n, 0)),
+        total,
+        ok: Math.min(total, count(st.ok)), // nie mehr Treffer als Schläge
+        n: Math.min(total, count(st.n)),
         sumAbs: Math.max(0, num(st.sumAbs, 0)),
-        best: Math.max(0, num(st.best, 0)),
-        last: typeof st.last === 'string' ? st.last.slice(0, 10) : null,
+        best: Math.min(200, count(st.best)), // Tempo in BPM
       };
     }
   }
@@ -82,8 +100,8 @@ export function sanitize(raw) {
   if (raw.heard && typeof raw.heard === 'object') {
     for (const [code, h] of Object.entries(raw.heard)) {
       if (!isPiece(code) || !h || typeof h !== 'object') continue;
-      const total = Math.max(0, num(h.total, 0));
-      s.heard[code] = { total, ok: Math.min(total, Math.max(0, num(h.ok, 0))) };
+      const total = count(h.total);
+      s.heard[code] = { total, ok: Math.min(total, count(h.ok)) };
     }
   }
   if (Array.isArray(raw.mix)) {
