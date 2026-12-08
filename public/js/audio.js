@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.28';
+import { makeChirp } from './loopback.js?v=0.29';
 
 let ctx = null;
 const live = new Set();
@@ -35,16 +35,36 @@ export function audioSession(type) {
   } catch (err) { /* dann bleibt es bei der Vorgabe des Browsers */ }
 }
 
+// Tonpuffer. Vorgabe 'playback': Mit 'interactive' und 'balanced' riss der Ton auf einem
+// Android-Handy ab und knackte. 'playback' schickt den Ton auf Android aber über den Energiespar-Weg
+// (rund 200 ms mehr). Zum Ausprobieren lässt sich der Puffer über die Adresse einstellen, etwa
+// ?puffer=0.05 (Sekunden) oder ?puffer=balanced; die Wahl bleibt gespeichert, auch für die
+// installierte App. ?puffer=standard nimmt sie zurück. Zahlen bleiben in Chrome auf dem schnellen Weg.
+const PUFFER_KEY = 'rhythmus-puzzle.puffer';
+const HINTS = ['interactive', 'balanced', 'playback'];
+function readHint(v) {
+  if (HINTS.includes(v)) return v;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0.003 && n <= 0.5 ? n : null;
+}
+export const LATENCY_HINT = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('puffer');
+    if (q === 'standard') localStorage.removeItem(PUFFER_KEY);
+    else if (q !== null && readHint(q) !== null) localStorage.setItem(PUFFER_KEY, q);
+    const stored = readHint(localStorage.getItem(PUFFER_KEY));
+    if (stored !== null) return stored;
+  } catch (err) { /* ohne Speicher: Vorgabe */ }
+  return 'playback';
+})();
+
 export function getCtx() {
   if (!ctx) {
     audioSession('playback');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Web Audio wird von diesem Browser nicht unterstützt.');
-    // Großer Puffer: Mit 'interactive' und auch mit 'balanced' riss der Ton auf einem Android-Handy
-    // ab, sobald das Gerät kurz beschäftigt war, und knackte; nach jedem Aussetzer war außerdem die
-    // Verzögerung eine andere. Die Verzögerung selbst misst die App und rechnet sie heraus; Töne
-    // werden 0,3 s im Voraus geplant, das reicht auch für einen großen Puffer.
-    ctx = new AC({ latencyHint: 'playback' });
+    ctx = new AC({ latencyHint: LATENCY_HINT });
+    prerender(); // Klänge einmal fertig berechnen, siehe unten
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => { /* startet beim nächsten Klick */ });
   return ctx;
@@ -174,7 +194,32 @@ export function info() {
     const o = ctx.getOutputTimestamp();
     if (o && o.performanceTime > 0) out.positionBehind = ctx.currentTime - (o.contextTime + (performance.now() - o.performanceTime) / 1000);
   } catch (err) { /* nicht verfügbar */ }
+  out.hint = LATENCY_HINT;
+  out.prerendered = bank !== null;
+  out.stats = playbackStats();
   return out;
+}
+
+// Aussetzer, wie Chrome sie selbst zählt (AudioContext.playbackStats, seit Chrome 146; andere
+// Browser: null). Zeiten in Sekunden. Ob Chrome Sekunden oder Millisekunden liefert, ist nicht
+// sicher dokumentiert: Eine Gesamtdauer, die länger wäre als die Seite offen ist, waren Millisekunden.
+export function playbackStats() {
+  try {
+    const p = ctx && (ctx.playbackStats || ctx.playoutStats);
+    if (!p || typeof p.underrunEvents !== 'number') return null;
+    const scale = p.totalDuration > performance.now() / 1000 + 5 ? 0.001 : 1;
+    const sec = (v) => (typeof v === 'number' ? v * scale : null);
+    return {
+      events: p.underrunEvents,
+      underrun: sec(p.underrunDuration),
+      total: sec(p.totalDuration),
+      avg: sec(p.averageLatency),
+      min: sec(p.minimumLatency),
+      max: sec(p.maximumLatency),
+    };
+  } catch (err) {
+    return null;
+  }
 }
 
 // In der Mikrofon-Hörweise "Bass" spielt die App alle eigenen Töne oberhalb von 2 kHz
@@ -189,9 +234,13 @@ export function setHigh(on) {
 const RISE = Float32Array.from({ length: 33 }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / 32));
 const SOFT_LEAD = 0.004;
 
-function blip(t, freq, dur, vol, type, soft) {
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
+// Die Klänge werden einmal in einem OfflineAudioContext berechnet (prerender) und dann je Note
+// als ein einziger Knoten abgespielt. Vorher entstanden je Note zwei bis vier neue Knoten; das
+// belastet den Audio-Thread und die Speicherbereinigung, eine Ursache für Aussetzer.
+// blip und burst bauen den Klang in einem beliebigen Kontext c auf, in das Ziel dest.
+function blip(t, freq, dur, vol, type, soft, c = ctx, dest = c.destination) {
+  const o = c.createOscillator();
+  const g = c.createGain();
   o.type = type;
   o.frequency.value = freq;
   if (soft) {
@@ -204,14 +253,75 @@ function blip(t, freq, dur, vol, type, soft) {
   }
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g);
-  g.connect(ctx.destination);
-  o.onended = () => { live.delete(o); g.disconnect(); };
-  live.add(o);
+  g.connect(dest);
+  if (c === ctx) {
+    o.onended = () => { live.delete(o); g.disconnect(); };
+    live.add(o);
+  }
   o.start(t);
   o.stop(t + dur + 0.02);
 }
 
+// Fertig berechnete Klänge: Name → AudioBuffer (bei Hi-Hat und Snare mehrere Fassungen, damit
+// das Rauschen nicht maschinell gleich klingt). Jeder beginnt LEAD Sekunden nach Pufferbeginn;
+// weiche Klänge setzen 4 ms davor ein (SOFT_LEAD), wie beim direkten Abspielen.
+const LEAD = 0.005;
+const VARIANTS = 4;
+let bank = null;
+let out = null; // ein fester Ausgang für alle fertigen Klänge
+
+const RECIPES = {
+  'click-a-l': (c, d) => blip(LEAD, 2000, 0.03, 0.2, 'sine', false, c, d),
+  'click-n-l': (c, d) => blip(LEAD, 1500, 0.03, 0.2, 'sine', false, c, d),
+  'click-a-h': (c, d) => blip(LEAD, 3951, 0.04, 0.2, 'sine', true, c, d),
+  'click-n-h': (c, d) => blip(LEAD, 3136, 0.04, 0.2, 'sine', true, c, d),
+  'tone-l': (c, d) => { blip(LEAD, 1047, 0.035, 0.32, 'sine', false, c, d); blip(LEAD, 2794, 0.018, 0.14, 'sine', false, c, d); },
+  'tone-h': (c, d) => { blip(LEAD, 2349, 0.035, 0.3, 'sine', true, c, d); blip(LEAD, 3729, 0.02, 0.12, 'sine', true, c, d); },
+  'hat-a': (c, d) => burst(LEAD, 0.05, 0.3, 7000, c, d),
+  'hat-n': (c, d) => burst(LEAD, 0.03, 0.14, 7000, c, d),
+  'snare-h': (c, d) => burst(LEAD, 0.14, 0.45, 3000, c, d),
+  'snare-l': (c, d) => { burst(LEAD, 0.14, 0.45, 1500, c, d); blip(LEAD, 190, 0.09, 0.4, 'triangle', false, c, d); },
+};
+const NOISY = new Set(['hat-a', 'hat-n', 'snare-h', 'snare-l']);
+
+async function prerender() {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return; // dann eben direkt
+  const rate = ctx.sampleRate;
+  try {
+    const made = new Map();
+    for (const [name, build] of Object.entries(RECIPES)) {
+      const list = [];
+      for (let v = 0; v < (NOISY.has(name) ? VARIANTS : 1); v++) {
+        const oc = new OAC(1, Math.ceil(0.2 * rate), rate);
+        build(oc, oc.destination);
+        list.push(await oc.startRendering());
+      }
+      made.set(name, list);
+    }
+    out = ctx.createGain();
+    out.connect(ctx.destination);
+    bank = made;
+  } catch (err) {
+    bank = null; // dann eben direkt
+  }
+}
+
+// Einen fertigen Klang abspielen; false, wenn es ihn (noch) nicht gibt.
+function play(name, t) {
+  if (!bank || !bank.has(name)) return false;
+  const list = bank.get(name);
+  const src = ctx.createBufferSource();
+  src.buffer = list[(Math.random() * list.length) | 0];
+  src.connect(out);
+  src.onended = () => { live.delete(src); src.disconnect(); };
+  live.add(src);
+  src.start(Math.max(0, t - LEAD));
+  return true;
+}
+
 export function click(t, accent) {
+  if (play('click-' + (accent ? 'a' : 'n') + '-' + (high ? 'h' : 'l'), t)) return;
   if (high) blip(t, accent ? 3951 : 3136, 0.04, 0.2, 'sine', true);
   else blip(t, accent ? 2000 : 1500, 0.03, 0.2, 'sine');
 }
@@ -221,6 +331,7 @@ export function click(t, accent) {
 // verschobenen Anker; mit ihm wurde ungenauer gespielt. Zwei Teiltöne in nicht harmonischem
 // Verhältnis klingen nach Holz und unterscheiden sich vom Klick (ein reiner Sinus).
 export function tone(t) {
+  if (play(high ? 'tone-h' : 'tone-l', t)) return;
   if (high) {
     // Hörweise Bass: alles über 2 kHz, damit das Mikrofon es nicht für einen Basston hält.
     // Der weiche Einsatz (halbe Lautstärke auf t) verhindert ein Knacken bis in die Tiefen.
@@ -257,24 +368,25 @@ export function chirp(t, band, vol = 0.6) {
 }
 
 // Rauschen als Grundlage für Hi-Hat und Snare
-let noise = null;
-function noiseBuffer() {
-  if (!noise) {
-    const n = Math.floor(ctx.sampleRate * 0.5);
-    noise = ctx.createBuffer(1, n, ctx.sampleRate);
-    const data = noise.getChannelData(0);
+const noises = new WeakMap();
+function noiseBuffer(c) {
+  if (!noises.has(c)) {
+    const n = Math.floor(c.sampleRate * 0.5);
+    const b = c.createBuffer(1, n, c.sampleRate);
+    const data = b.getChannelData(0);
     for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+    noises.set(c, b);
   }
-  return noise;
+  return noises.get(c);
 }
 
 // Rauschen oberhalb von freq. Zwei Hochpässe hintereinander, damit darunter fast nichts übrig bleibt.
-function burst(t, dur, vol, freq) {
-  const src = ctx.createBufferSource();
-  const f1 = ctx.createBiquadFilter();
-  const f2 = ctx.createBiquadFilter();
-  const g = ctx.createGain();
-  src.buffer = noiseBuffer();
+function burst(t, dur, vol, freq, c = ctx, dest = c.destination) {
+  const src = c.createBufferSource();
+  const f1 = c.createBiquadFilter();
+  const f2 = c.createBiquadFilter();
+  const g = c.createGain();
+  src.buffer = noiseBuffer(c);
   f1.type = 'highpass';
   f2.type = 'highpass';
   f1.frequency.value = freq;
@@ -286,20 +398,24 @@ function burst(t, dur, vol, freq) {
   src.connect(f1);
   f1.connect(f2);
   f2.connect(g);
-  g.connect(ctx.destination);
-  src.onended = () => { live.delete(src); g.disconnect(); };
-  live.add(src);
+  g.connect(dest);
+  if (c === ctx) {
+    src.onended = () => { live.delete(src); g.disconnect(); };
+    live.add(src);
+  }
   // jedes Mal ein anderer Ausschnitt, damit es nicht maschinell klingt
   src.start(t, Math.random() * 0.3, dur + 0.02);
 }
 
 // Hi-Hat: kurzes, helles Rauschen. accent markiert die Zählzeit.
 export function hat(t, accent) {
+  if (play(accent ? 'hat-a' : 'hat-n', t)) return;
   burst(t, accent ? 0.05 : 0.03, accent ? 0.3 : 0.14, 7000);
 }
 
 // Snare: Rauschen plus kurzer Kessel-Ton. In der hohen Klangfarbe ohne den tiefen Kessel-Ton.
 export function snare(t) {
+  if (play(high ? 'snare-h' : 'snare-l', t)) return;
   if (high) {
     burst(t, 0.14, 0.45, 3000);
   } else {
@@ -314,4 +430,22 @@ export function stopAll() {
     try { o.stop(); } catch (err) { /* schon beendet */ }
   }
   live.clear();
+}
+
+// Für die Prüfung: wo jeder fertige Klang einsetzt (erster Wert über 1 % des Höchstwerts) und
+// wo er die halbe Höhe erreicht, in Sekunden ab Pufferbeginn.
+export function bankInfo() {
+  if (!bank) return null;
+  const res = {};
+  for (const [name, list] of bank) {
+    const d = list[0].getChannelData(0);
+    let peak = 0;
+    for (const v of d) peak = Math.max(peak, Math.abs(v));
+    const first = d.findIndex((v) => Math.abs(v) > 0.01 * peak);
+    let half = first;
+    let run = 0;
+    for (let i = first; i < d.length; i++) { run = Math.max(run, Math.abs(d[i])); if (run >= 0.5 * peak) { half = i; break; } }
+    res[name] = { n: list.length, first: first / ctx.sampleRate, half: half / ctx.sampleRate, peak: Math.round(peak * 1000) / 1000 };
+  }
+  return res;
 }

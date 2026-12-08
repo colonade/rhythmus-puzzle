@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.28';
-import * as audio from './audio.js?v=0.28';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.28';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.28';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.28';
-import { startMic, SENSITIVITY } from './mic.js?v=0.28';
-import { load, save, MIX_MAX } from './store.js?v=0.28';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.29';
+import * as audio from './audio.js?v=0.29';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.29';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.29';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.29';
+import { startMic, SENSITIVITY } from './mic.js?v=0.29';
+import { load, save, MIX_MAX } from './store.js?v=0.29';
 
-const VERSION = '0.28';
+const VERSION = '0.29';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -443,14 +443,17 @@ function diagText() {
   const lines = ['Rhythmus-Puzzle ' + VERSION, 'Browser: ' + navigator.userAgent];
   const a = audio.info();
   lines.push(a
-    ? 'Audio: ' + a.sampleRate + ' Hz · baseLatency ' + ms(a.baseLatency) + ' · outputLatency ' + ms(a.outputLatency) + ' · Ausgabe-Rückstand ' + ms(a.positionBehind) + ' · Uhr-Raster ' + ms(a.raster) + ' · Uhr nach Aussetzer neu: ' + a.resets + '× · Tipp-Zeit vom ' + a.stampSource
+    ? 'Audio: ' + a.sampleRate + ' Hz · Puffer ' + a.hint + ' · baseLatency ' + ms(a.baseLatency) + ' · outputLatency ' + ms(a.outputLatency) + ' · Ausgabe-Rückstand ' + ms(a.positionBehind) + ' · Uhr-Raster ' + ms(a.raster) + ' · Uhr nach Aussetzer neu: ' + a.resets + '× · Tipp-Zeit vom ' + a.stampSource + ' · Klänge ' + (a.prerendered ? 'vorberechnet' : 'direkt')
     : 'Audio: noch nicht gestartet');
+  if (a && a.stats) lines.push('Aussetzer laut Browser: ' + a.stats.events + '× (' + ms(a.stats.underrun) + ') in ' + Math.round(a.stats.total || 0) + ' s · Latenz Ø ' + ms(a.stats.avg) + ', min ' + ms(a.stats.min) + ', max ' + ms(a.stats.max));
+  else if (a) lines.push('Aussetzer laut Browser: nicht verfügbar');
   lines.push('Versatz: ' + calText('tap') + ' · ' + calText('mic') + ' · Toleranz ±' + S.tol + ' ms');
   const d = ui.diag;
   if (!d) {
     lines.push('Noch keine bewertete Runde in dieser Sitzung.');
   } else {
     lines.push('Letzte Runde: ' + MODE_NAME[d.mode] + ' · ' + d.bpm + ' BPM · ' + d.bar + ' · Stützklick ' + CLICK_NAME[d.clickMode] + ' · Vorspielen ' + (d.tone ? 'an' : 'aus'));
+    if (d.dropouts) lines.push('Aussetzer in dieser Runde laut Browser: ' + d.dropouts.events + '× (' + ms(d.dropouts.underrun) + ')');
     lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null) + ' · Median ' + fmtMs(d.totals.devs && d.totals.devs.length ? median(d.totals.devs) : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
@@ -712,6 +715,7 @@ async function startLoop() {
         chirps: null, // Zeiten der Messtöne beim Einzählen
         center: (S.cal.mic - (S.calHand.mic || 0)) / 1000, // gespeicherte Verzögerung ohne persönlichen Nullpunkt
         roundLoop: null, // Ergebnis der Selbstmessung
+        stats0: audio.playbackStats(), // Aussetzer laut Browser zu Beginn der Runde
         echo: null, // so lange nach dem Klick hört das Mikrofon den Klick der App (s)
         mic: null,
       };
@@ -826,7 +830,7 @@ function stopLoop() {
     learnLoudness(session);
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t) } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null, roundLoop: session.roundLoop };
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null, roundLoop: session.roundLoop, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
     renderBars();
@@ -896,6 +900,13 @@ function roundLoopDone() {
     s.lag = Math.max(s.cal, 0) + (S.micKind === 'bass' ? SETTLE_BASS : SETTLE);
   }
   renderEval();
+}
+
+// Aussetzer seit einem früheren Stand von audio.playbackStats(); null, wenn der Browser nicht zählt
+function dropoutsSince(s0) {
+  const s1 = audio.playbackStats();
+  if (!s0 || !s1) return null;
+  return { events: s1.events - s0.events, underrun: (s1.underrun || 0) - (s0.underrun || 0) };
 }
 
 function roundLoopText(r) {

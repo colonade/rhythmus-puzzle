@@ -241,10 +241,18 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
   „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
 - Ton: Die App fordert seit 0.26 den großen Puffer an (`latencyHint: 'playback'`). Mit dem kleinsten
-  (bis 0.24) und dem mittleren (0.25) riss der Ton auf einem Android-Handy ab, wenn das Gerät kurz beschäftigt
-  war, und knackte (in der Diagnose: „Uhr nach Aussetzer neu"); nach einem Aussetzer war außerdem die
-  Verzögerung eine andere (in einer Messung 117, dann 130 ms). Die größere Verzögerung misst und rechnet die
-  App heraus; nach dem Update deshalb einmal „Tippen messen".
+  (bis 0.24) und dem mittleren (0.25) riss der Ton auf einem Android-Handy ab und knackte (Diagnose: „Uhr nach
+  Aussetzer neu"). 'playback' schickt den Ton in Chrome auf Android aber über den Energiespar-Weg von Android:
+  rund 240 ms Tonverzögerung statt 20 bis 40 ms. Zum Ausprobieren lässt sich der Puffer seit 0.29 über die
+  Adresse einstellen, etwa `?puffer=0.05` (Sekunden; Zahlen bleiben auf dem schnellen Weg) oder
+  `?puffer=balanced`. Die Wahl bleibt gespeichert, auch für die installierte App; `?puffer=standard` nimmt sie
+  zurück. Die Diagnose zeigt den Puffer und, wo der Browser sie zählt (`AudioContext.playbackStats`, Chrome ab
+  146), die Aussetzer insgesamt und in der letzten Runde. Nach einem Wechsel des Puffers neu messen.
+- Klänge: Seit 0.29 werden Klick, Hi-Hat, Snare und Vorspiel-Ton beim Start einmal in einem
+  `OfflineAudioContext` fertig berechnet (Hi-Hat und Snare in vier Fassungen) und je Note als ein einziger
+  Knoten abgespielt. Vorher entstanden je Note zwei bis vier neue Knoten, eine Last für den Audio-Thread und
+  die Speicherbereinigung. Zeitlich ändert sich nichts: Jeder Klang beginnt im Puffer 5 ms nach dessen Anfang
+  und wird 5 ms früher gestartet.
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.
