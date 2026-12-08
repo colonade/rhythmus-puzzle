@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.30';
-import * as audio from './audio.js?v=0.30';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.30';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.30';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.30';
-import { startMic, SENSITIVITY } from './mic.js?v=0.30';
-import { load, save, MIX_MAX } from './store.js?v=0.30';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.31';
+import * as audio from './audio.js?v=0.31';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.31';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.31';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.31';
+import { startMic, SENSITIVITY } from './mic.js?v=0.31';
+import { load, save, MIX_MAX } from './store.js?v=0.31';
 
-const VERSION = '0.30';
+const VERSION = '0.31';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -210,6 +210,7 @@ function renderControls() {
   $('#play').classList.toggle('playing', playing);
   $('#play').setAttribute('aria-label', loop.timer ? 'Stopp' : playing ? 'Start abbrechen' : 'Abspielen');
   $('#tone-toggle').setAttribute('aria-pressed', String(S.tone));
+  $('#cover-toggle').setAttribute('aria-pressed', String(S.cover));
   $$('#click-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.click === S.clickMode)));
 }
 
@@ -268,6 +269,7 @@ function renderEval() {
   $('#cal-warn').hidden = mode === 'off' || S.cal[mode] !== null;
   document.body.classList.toggle('tapping', !!session && session.mode === 'tap');
   document.body.classList.toggle('judging', !!session); // die Ansicht schaltet auf „nur was beim Spielen zählt"
+  document.body.classList.toggle('covered', !!session && S.cover); // Takt verdeckt: aus dem Kopf spielen
   $('#eval-panel').classList.toggle('fresh', !session && !ui.summary);
   $('#record').hidden = mode !== 'mic';
 
@@ -480,7 +482,7 @@ function currentRoute(mic, mode) {
   const a = audio.info();
   if (!a) return null;
   const ms = (v) => (typeof v === 'number' && v > 0 ? Math.round(v * 1000) : undefined);
-  const route = { rate: a.sampleRate, base: ms(a.baseLatency), out: ms(a.outputLatency) };
+  const route = { rate: a.sampleRate, base: ms(a.baseLatency), out: ms(a.outputLatency), hint: audio.LATENCY_HINT };
   if (mode === 'tap' && a.stampOk !== null) route.stamp = a.stampOk ? 'b' : 'p'; // erst nach ein paar Tipps bekannt
   const id = mic && mic.settings ? mic.settings.deviceId || mic.settings.groupId : '';
   if (id) route.mic = String(id).slice(0, 40);
@@ -510,6 +512,8 @@ function calLabel(mode) {
   if (mode === 'tap' && S.tapAuto) notes.push('mit dem Mikrofon gemessen');
   if (S.calHand[mode]) notes.push('davon ' + fmtMs(S.calHand[mode]) + (measured(mode) ? ' persönlicher Nullpunkt' : ' von Hand'));
   if (!measured(mode)) notes.push('mitgespielt, mit Spielgefühl; neu messen');
+  const r = S.calRoute[mode];
+  if (r && r.hint !== undefined && r.hint !== audio.LATENCY_HINT) notes.push('gemessen mit Puffer ' + hintName(r.hint) + ', jetzt ' + hintName(audio.LATENCY_HINT) + ': neu messen');
   const unc = S.calUnc[mode] ? ' ±' + S.calUnc[mode] + ' ms' : '';
   return fmtMs(S.cal[mode]) + unc + ' Versatz' + (notes.length ? ' (' + notes.join(', ') + ')' : '');
 }
@@ -1645,6 +1649,11 @@ function pressKey(handler) {
 }
 
 $('#bar').addEventListener('click', (e) => {
+  // Beim Bewerten: ein Tipp auf den Takt deckt ihn auf oder zu
+  if (session) {
+    toggleCover();
+    return;
+  }
   const slot = e.target.closest('.slot');
   if (!slot || S.single) return;
   ui.active = Number(slot.dataset.slot);
@@ -1679,6 +1688,15 @@ $('#shuffle').addEventListener('click', () => {
 });
 
 $('#tone-toggle').addEventListener('click', () => { S.tone = !S.tone; save(S); renderControls(); });
+// Verdecken: Beim Bewerten sind die Teile im Takt nicht zu sehen, nur wo man gerade ist und wie es lief.
+// Auch mitten in der Runde umschaltbar, etwa um kurz nachzusehen.
+function toggleCover() {
+  S.cover = !S.cover;
+  save(S);
+  renderControls();
+  document.body.classList.toggle('covered', !!session && S.cover);
+}
+$('#cover-toggle').addEventListener('click', toggleCover);
 
 $$('#click-mode button').forEach((b) => b.addEventListener('click', () => {
   S.clickMode = b.dataset.click;

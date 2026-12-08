@@ -77,6 +77,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Seit 0.25 ist der Vorspiel-Ton kurz und perkussiv (wie ein Holzblock, 1047 und 2794 Hz, 35 ms; in der
   Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
   Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
+  „Takt verdecken" (unter „Bewerten"): Während einer bewerteten Runde sind die Teile im Takt verdeckt; zu
+  sehen sind nur die Nummern, der laufende Schlag und der Befund je Schlag. So spielt man aus dem Kopf. Ein
+  Tipp auf den Takt deckt ihn während der Runde auf oder wieder zu.
 - **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
@@ -255,7 +258,10 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   `?puffer=playback`; die Wahl bleibt gespeichert, auch für die installierte App, und `?puffer=standard`
   nimmt sie zurück. Die Diagnose zeigt den Puffer und, wo der Browser sie zählt (`AudioContext.playbackStats`,
   Chrome ab 146), die Aussetzer insgesamt und in der letzten Runde. Nach einem Wechsel des Puffers neu
-  messen; die App weist darauf hin, weil sich die gemeldete Tonverzögerung ändert.
+  messen: Seit 0.31 merkt sich jede Messung die Puffer-Einstellung. Weicht sie ab, steht neben dem Versatz
+  „gemessen mit Puffer …, jetzt …: neu messen", und beim Start einer Runde weist die App darauf hin. Bei
+  älteren Messungen ohne diese Angabe warnt sie nur, wenn sich die gemeldete Tonverzögerung um mehr als 25 ms
+  oder der Puffer um mehr als 10 ms ändert.
 - Klänge: Seit 0.29 werden Klick, Hi-Hat, Snare und Vorspiel-Ton beim Start einmal in einem
   `OfflineAudioContext` fertig berechnet (Hi-Hat und Snare in vier Fassungen) und je Note als ein einziger
   Knoten abgespielt. Vorher entstanden je Note zwei bis vier neue Knoten, eine Last für den Audio-Thread und

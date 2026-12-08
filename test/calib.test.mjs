@@ -154,3 +154,15 @@ test('Mitgehörter Klick der App: auf die Millisekunde gleich, Klatschen und gut
   // früh in der Runde: vier Klicks reichen
   assert.ok(lockedCluster(offs.filter((o) => o.k < 4), 4));
 });
+
+test('Tonweg: Wechsel der Puffer-Einstellung wird gemeldet und gespeichert', () => {
+  assert.match(routeChanged({ rate: 48000, hint: 'playback' }, { rate: 48000, hint: 0.03 }), /Puffer playback → 0,03 s/);
+  assert.equal(routeChanged({ rate: 48000, hint: 0.03 }, { rate: 48000, hint: 0.03 }), null);
+  assert.equal(routeChanged({ rate: 48000 }, { rate: 48000, hint: 0.03 }), null, 'ältere Messung ohne Angabe');
+  const s = sanitize({ format: 3, micKind: 'bass', cal: { tap: 50, mic: 120 }, micAuto: true, calRoute: { tap: { rate: 48000, hint: 0.03 }, mic: { rate: 48000, hint: 'playback' } } });
+  assert.equal(s.calRoute.tap.hint, 0.03);
+  assert.equal(s.calRoute.mic.hint, 'playback');
+  assert.equal(sanitize({ format: 3, cal: { tap: 50 }, calRoute: { tap: { rate: 48000, hint: 'schnell' } } }).calRoute.tap.hint, undefined);
+  assert.equal(sanitize({ format: 3, cover: true }).cover, true);
+  assert.equal(sanitize({ format: 3 }).cover, false);
+});

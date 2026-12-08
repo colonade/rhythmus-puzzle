@@ -385,3 +385,9 @@ body.judging .transport { margin-top: auto; }
   .tabs { border-radius: 18px 18px 0 0; }
 }
 #cal-pad, #cal-status { scroll-margin-bottom: 96px; } /* über der Navigationsleiste unten */
+
+/* Verdecken: beim Bewerten nur Nummer, Lage und Befund je Schlag, nicht das Teil selbst */
+body.covered .slot .cells,
+body.covered .slot .code { visibility: hidden; }
+body.covered .slot { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.04) 8px 16px); }
+.eval .btn.toggle { flex: 1; }

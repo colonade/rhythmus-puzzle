@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Auswertung der Messungen (Tippen, Tonweg, mitgehörter Klick). Reine Rechnungen ohne Oberfläche
 // und ohne Audio, damit sie sich außerhalb des Browsers prüfen lassen (test/calib.test.mjs).
-import { median, spread } from './judge.js?v=0.30';
+import { median, spread } from './judge.js?v=0.31';
 
 export const CAL_REL = 0.25; // Hörweise Bass: Was nicht mindestens ein Viertel so laut ist wie die lauten Töne, war kein Ton
 
@@ -33,12 +33,18 @@ export function learnedLoudness(levels) {
 // gespeicherte Versatz vermutlich nicht mehr.
 export function routeChanged(saved, now) {
   if (!saved || !now) return null;
+  if (saved.hint !== undefined && now.hint !== undefined && saved.hint !== now.hint) return 'Puffer ' + hintName(saved.hint) + ' → ' + hintName(now.hint);
   if (saved.rate && now.rate && saved.rate !== now.rate) return 'Abtastrate ' + saved.rate + ' → ' + now.rate + ' Hz';
   if (saved.out !== undefined && now.out !== undefined && Math.abs(saved.out - now.out) > 25) return 'Tonverzögerung laut Browser ' + saved.out + ' → ' + now.out + ' ms';
   if (saved.base !== undefined && now.base !== undefined && Math.abs(saved.base - now.base) > 10) return 'Puffer des Browsers ' + saved.base + ' → ' + now.base + ' ms';
   if (saved.mic && now.mic && saved.mic !== now.mic) return 'anderes Mikrofon';
   if (saved.stamp && now.stamp && saved.stamp !== now.stamp) return now.stamp === 'p' ? 'Zeitstempel der Tipps unbrauchbar, die Zeit kommt jetzt vom Programm' : 'Zeitstempel der Tipps wieder vom Browser';
   return null;
+}
+
+// Puffer-Einstellung in Worten: Zahlen in Sekunden, die Stufen beim Namen
+export function hintName(h) {
+  return typeof h === 'number' ? String(h).replace('.', ',') + ' s' : String(h);
 }
 
 // ---------- Tippen messen: Das Mikrofon hört das Klopfen des Fingers ----------

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.30';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.31';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -14,6 +14,7 @@ export function defaults() {
     bpm: 50,
     clickMode: 'beat', // Stützklick: 'off', 'beat' (Viertel) oder 'sub' (Hi-Hat auf der Unterteilung, Snare auf der 1)
     tone: true, // Takt vorspielen
+    cover: false, // beim Bewerten den Takt verdecken
     evalMode: 'off', // Bewerten beim Üben: 'off', 'tap' oder 'mic'
     tol: 45, // Toleranz in ms
     sens: 'mittel', // Mikrofon-Empfindlichkeit
@@ -48,6 +49,8 @@ function cleanRoute(r) {
   if (typeof r.mic === 'string' && r.mic) out.mic = r.mic.slice(0, 40);
   if (r.stamp === 'b' || r.stamp === 'p') out.stamp = r.stamp; // Tipp-Zeit vom Browser oder vom Programm
   if (typeof r.bpm === 'number' && r.bpm >= 30 && r.bpm <= 300) out.bpm = Math.round(r.bpm); // Tempo der Kalibrierung
+  // Puffer-Einstellung beim Messen ('interactive', 'balanced', 'playback' oder Sekunden)
+  if (['interactive', 'balanced', 'playback'].includes(r.hint) || (typeof r.hint === 'number' && r.hint >= 0.003 && r.hint <= 0.5)) out.hint = r.hint;
   return Object.keys(out).length ? out : null;
 }
 
@@ -62,6 +65,7 @@ export function sanitize(raw) {
   if (['off', 'beat', 'sub'].includes(raw.clickMode)) s.clickMode = raw.clickMode;
   else if (raw.click === false) s.clickMode = 'off';
   s.tone = raw.tone !== false;
+  s.cover = raw.cover === true;
   s.evalMode = ['off', 'tap', 'mic'].includes(raw.evalMode) ? raw.evalMode : d.evalMode;
   s.tol = [30, 45, 70].includes(Number(raw.tol)) ? Number(raw.tol) : d.tol;
   s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
