@@ -22,19 +22,29 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Tests
         run: node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs
       - name: Pages einrichten
         uses: actions/configure-pages@v5
       - name: Ordner public/ hochladen
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: public
+      # GitHub findet das eben hochgeladene Paket manchmal nicht sofort („No artifacts named
+      # github-pages"); ein zweiter Versuch kurz danach klappte bisher immer.
       - name: Bereitstellen
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Kurz warten
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - name: Bereitstellen, zweiter Versuch
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
