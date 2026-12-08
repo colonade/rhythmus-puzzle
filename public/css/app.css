@@ -310,6 +310,7 @@ body.judging .transport { margin-top: auto; }
   touch-action: none; user-select: none; -webkit-user-select: none; /* auch kein Zoomen mit zwei Fingern */
 }
 .pad:active, .pad.hit { background: #D5DCF7; }
+.pad.waiting { opacity: 0.45; }
 
 /* Erkennen */
 .quiz-slots { justify-content: center; }
@@ -383,3 +384,4 @@ body.judging .transport { margin-top: auto; }
 @media (min-width: 680px) {
   .tabs { border-radius: 18px 18px 0 0; }
 }
+#cal-pad, #cal-status { scroll-margin-bottom: 96px; } /* über der Navigationsleiste unten */
