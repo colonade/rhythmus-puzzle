@@ -240,10 +240,11 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - Das Mikrofon wird bei jedem Start einer Runde neu geöffnet und danach wieder geschlossen. In Chromium-Browsern
   kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
   „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
-- Ton: Die App fordert seit 0.25 einen mittelgroßen Puffer an (`latencyHint: 'balanced'`) statt des kleinsten.
-  Mit dem kleinsten riss der Ton auf einem Android-Handy ab, wenn das Gerät kurz beschäftigt war, und knackte
-  (in der Diagnose: „Uhr nach Aussetzer neu"). Die größere Verzögerung misst und rechnet die App heraus;
-  nach dem Update deshalb einmal neu messen.
+- Ton: Die App fordert seit 0.26 den großen Puffer an (`latencyHint: 'playback'`). Mit dem kleinsten
+  (bis 0.24) und dem mittleren (0.25) riss der Ton auf einem Android-Handy ab, wenn das Gerät kurz beschäftigt
+  war, und knackte (in der Diagnose: „Uhr nach Aussetzer neu"); nach einem Aussetzer war außerdem die
+  Verzögerung eine andere (in einer Messung 117, dann 130 ms). Die größere Verzögerung misst und rechnet die
+  App heraus; nach dem Update deshalb einmal „Tippen messen".
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.

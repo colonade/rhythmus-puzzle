@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.25';
+import { makeChirp } from './loopback.js?v=0.26';
 
 let ctx = null;
 const live = new Set();
@@ -40,10 +40,11 @@ export function getCtx() {
     audioSession('playback');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Web Audio wird von diesem Browser nicht unterstützt.');
-    // Etwas größerer Puffer als der kleinstmögliche: Mit 'interactive' reißt der Ton auf manchen
-    // Android-Geräten ab, sobald das Gerät kurz beschäftigt ist, und knackt. Die Verzögerung selbst
-    // misst die App ohnehin und rechnet sie heraus.
-    ctx = new AC({ latencyHint: 'balanced' });
+    // Großer Puffer: Mit 'interactive' und auch mit 'balanced' riss der Ton auf einem Android-Handy
+    // ab, sobald das Gerät kurz beschäftigt war, und knackte; nach jedem Aussetzer war außerdem die
+    // Verzögerung eine andere. Die Verzögerung selbst misst die App und rechnet sie heraus; Töne
+    // werden 0,3 s im Voraus geplant, das reicht auch für einen großen Puffer.
+    ctx = new AC({ latencyHint: 'playback' });
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => { /* startet beim nächsten Klick */ });
   return ctx;
