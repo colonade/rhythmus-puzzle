@@ -379,6 +379,12 @@ body.judging .transport { margin-top: auto; }
 .meter i { display: block; height: 100%; background: var(--blue); }
 .meter.k3 i { background: var(--teal); }
 .meter.heard i { background: var(--ink); }
+.runs { display: flex; flex-direction: column; }
+.run { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.run-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.run-title { font-weight: 700; }
+.run-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.run .text { font-size: 14px; color: var(--muted); font-family: var(--mono); }
 
 /* Leiste unten: dunkle Gerätefläche, der aktive Bereich als helles Feld */
 .tabs {

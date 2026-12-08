@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.34">
+<meta name="rp-version" content="0.35">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.34">
+<link rel="stylesheet" href="css/app.css?v=0.35">
 </head>
 <body>
 <div class="app">
@@ -131,9 +131,10 @@
 <section id="view-erkennen" class="view" aria-labelledby="tab-erkennen" hidden>
 <div class="eval">
 <span class="eval-label" id="quiz-pool-label">Teile</span>
-<div class="seg" id="quiz-pool" role="group" aria-labelledby="quiz-pool-label">
-<button type="button" data-pool="alle" aria-pressed="true">Alle (Zufall)</button>
-<button type="button" data-pool="auswahl" aria-pressed="false">Eigene Auswahl</button>
+<div class="seg three" id="quiz-pool" role="group" aria-labelledby="quiz-pool-label">
+<button type="button" data-pool="alle" aria-pressed="true">Zufall</button>
+<button type="button" data-pool="durchgang" aria-pressed="false">Alle einmal</button>
+<button type="button" data-pool="auswahl" aria-pressed="false">Auswahl</button>
 </div>
 </div>
 
@@ -199,6 +200,14 @@
 <section id="view-fortschritt" class="view" aria-labelledby="tab-fortschritt" hidden>
 <div class="card">
 <div class="card-head">
+<h2>Durchgänge beim Erkennen</h2>
+</div>
+<p class="hint">Unter „Erkennen“ mit „Alle einmal“: Jedes der 22 Teile kommt genau einmal dran, in zufälliger Reihenfolge.</p>
+<div id="runs" class="runs"></div>
+</div>
+
+<div class="card">
+<div class="card-head">
 <h2>Fortschritt je Teil</h2>
 <button type="button" id="reset-stats" class="link">Zurücksetzen</button>
 </div>
@@ -206,6 +215,7 @@
 <p class="hint" id="stats-sum"></p>
 <div id="stats" class="stats"></div>
 </div>
+
 </section>
 
 <section id="view-einstellungen" class="view" aria-labelledby="tab-einstellungen" hidden>
@@ -300,7 +310,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.34"></script>
-<script src="js/boot.js?v=0.34"></script>
+<script type="module" src="js/app.js?v=0.35"></script>
+<script src="js/boot.js?v=0.35"></script>
 </body>
 </html>

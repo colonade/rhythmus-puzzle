@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.34';
-import * as audio from './audio.js?v=0.34';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.34';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.34';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.34';
-import { startMic, SENSITIVITY } from './mic.js?v=0.34';
-import { load, save, MIX_MAX } from './store.js?v=0.34';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.35';
+import * as audio from './audio.js?v=0.35';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.35';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.35';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.35';
+import { startMic, SENSITIVITY } from './mic.js?v=0.35';
+import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.35';
 
-const VERSION = '0.34';
+const VERSION = '0.35';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -374,6 +374,35 @@ function statPart(name, value, pct, cls, detail) {
   return part;
 }
 
+const DAY = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function runRow(title, ok, total, wrong, pct) {
+  const row = el('div', 'run');
+  const head = el('div', 'run-head');
+  head.append(el('span', 'run-title', title), el('span', 'run-val', ok + ' von ' + total + ' richtig'));
+  row.append(head);
+  const meter = el('div', 'meter heard');
+  const fill = el('i');
+  fill.style.width = pct + '%';
+  meter.append(fill);
+  row.append(meter);
+  if (wrong.length) row.append(el('div', 'text', 'falsch: ' + wrong.join(', ')));
+  return row;
+}
+
+function renderRuns() {
+  const rows = [];
+  const r = S.run;
+  if (r && r.pos > 0) {
+    rows.push(runRow('Läuft: ' + r.pos + ' von ' + r.order.length + ' gehört', r.ok, r.pos, r.wrong, Math.round((100 * r.ok) / r.pos)));
+  }
+  for (const d of S.runs) {
+    rows.push(runRow(d.end ? DAY.format(new Date(d.end)) : 'Durchgang', d.ok, d.total, d.wrong, Math.round((100 * d.ok) / d.total)));
+  }
+  if (!rows.length) rows.push(el('p', 'muted', 'Noch kein Durchgang.'));
+  $('#runs').replaceChildren(...rows);
+}
+
 function renderStats() {
   // Überblick übers Erkennen
   let asked = 0;
@@ -390,6 +419,7 @@ function renderStats() {
     ? 'Erkennen insgesamt: ' + right + ' von ' + answers + ' Antworten richtig, ' + asked + ' von ' + ALL.length + ' Teilen kamen schon dran.'
     : 'Beim Erkennen ist noch nichts gezählt.';
 
+  renderRuns();
   $('#stats').replaceChildren(...ALL.map((code) => {
     const row = el('div', 'stat');
     const id = el('div', 'id');
@@ -1170,6 +1200,51 @@ function quizPool() {
   return S.quiz.pool === 'auswahl' ? ALL.filter((c) => S.quiz.pick.includes(c)) : ALL;
 }
 
+// „Alle einmal": alle Teile in zufälliger Reihenfolge, jedes genau einmal. Der Durchgang bleibt
+// gespeichert, auch wenn man zwischendurch etwas anderes macht oder die App schließt.
+function shuffled(a) {
+  const r = a.slice();
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [r[i], r[j]] = [r[j], r[i]];
+  }
+  return r;
+}
+
+function runChunk() {
+  if (!S.run || S.run.pos >= S.run.order.length) {
+    S.run = { order: shuffled(ALL), pos: 0, ok: 0, start: Date.now(), wrong: [] };
+    quiz.runDone = null;
+    save(S);
+  }
+  return S.run.order.slice(S.run.pos, S.run.pos + S.quiz.len);
+}
+
+// Nach dem Auflösen: Stand des Durchgangs weiterzählen, am Ende in den Fortschritt eintragen.
+function runAnswered() {
+  const r = S.run;
+  if (!r || S.quiz.pool !== 'durchgang') return;
+  const n = quiz.target.length;
+  if (r.order.slice(r.pos, r.pos + n).join() !== quiz.target.join()) return;
+  quiz.target.forEach((c, i) => {
+    if (quiz.answer[i] === c) r.ok++;
+    else r.wrong.push(c);
+  });
+  r.pos += n;
+  if (r.pos < r.order.length) return;
+  const done = { start: r.start, end: Date.now(), ok: r.ok, total: r.order.length, wrong: r.wrong };
+  S.runs.unshift(done);
+  if (S.runs.length > RUNS_MAX) S.runs.length = RUNS_MAX;
+  S.run = null;
+  quiz.runDone = done;
+}
+
+function runScore() {
+  if (quiz.runDone) return 'Durchgang fertig';
+  if (!S.run) return '';
+  return S.run.pos + ' von ' + S.run.order.length + ' · ' + S.run.ok + ' richtig';
+}
+
 // So klingt eine Aufgabe als ganzer Takt.
 function quizBar(target) {
   if (target.length === 1) return singleBar(target[0]);
@@ -1183,6 +1258,12 @@ function newQuiz() {
   quiz.checked = false;
   quiz.plays = 0;
   quiz.error = null;
+  if (S.quiz.pool === 'durchgang') {
+    if (quiz.runDone) quiz.runDone = null; // „Neuer Durchgang" gedrückt
+    quiz.target = runChunk();
+    quiz.answer = Array(quiz.target.length).fill(null);
+    return;
+  }
   quiz.answer = Array(S.quiz.len).fill(null);
   if (p.length < 2) {
     quiz.target = null;
@@ -1203,7 +1284,9 @@ function quizStatus() {
   if (quiz.checked) {
     // bleibt auch stehen, wenn die Lösung noch einmal vorgespielt wird
     const right = quiz.target.every((c, i) => quiz.answer[i] === c);
-    return right ? 'Richtig!' : 'Nicht ganz. Richtig ist: ' + quiz.target.join(' ');
+    const text = right ? 'Richtig!' : 'Nicht ganz. Richtig ist: ' + quiz.target.join(' ');
+    const d = quiz.runDone;
+    return d ? text + (right ? ' ' : '. ') + 'Durchgang fertig: ' + d.ok + ' von ' + d.total + ' richtig.' : text;
   }
   if (quiz.playing) {
     const pos = (heardNow() - quiz.playing.t0) / quiz.playing.beatDur;
@@ -1211,7 +1294,7 @@ function quizStatus() {
   }
   if (starting) return 'Startet …';
   if (!quiz.plays) return 'Abspielen drücken und zuhören.';
-  const what = S.quiz.len === 1 ? 'Welches Teil war das?' : 'Welche Teile waren das, der Reihe nach?';
+  const what = quiz.target.length === 1 ? 'Welches Teil war das?' : 'Welche Teile waren das, der Reihe nach?';
   return what + ' Unten antippen.';
 }
 
@@ -1229,7 +1312,7 @@ function renderQuizStatus() {
   $('#quiz-play').setAttribute('aria-label', playing ? 'Stopp' : quiz.plays ? 'Noch einmal vorspielen' : 'Vorspielen');
   $('#quiz-play').disabled = !quiz.target;
   const next = $('#quiz-next');
-  next.textContent = quiz.checked ? 'Weiter' : 'Auflösen';
+  next.textContent = !quiz.checked ? 'Auflösen' : quiz.runDone ? 'Neuer Durchgang' : 'Weiter';
   next.classList.toggle('primary', quiz.checked);
   next.disabled = !quiz.target || starting || (!quiz.checked && !quiz.plays);
 }
@@ -1247,10 +1330,11 @@ function renderQuiz() {
   $('#quiz-pick-quick').hidden = !quiz.editing;
   $('#quiz-card').hidden = quiz.editing;
   $('#quiz-transport').hidden = quiz.editing;
-  $('#quiz-score').textContent = quiz.score.total ? quiz.score.ok + ' von ' + quiz.score.total + ' richtig' : '';
+  $('#quiz-score').textContent = S.quiz.pool === 'durchgang' ? runScore()
+    : quiz.score.total ? quiz.score.ok + ' von ' + quiz.score.total + ' richtig' : '';
 
   const slots = $('#quiz-slots');
-  slots.dataset.len = String(S.quiz.len);
+  slots.dataset.len = String(quiz.answer.length);
   slots.replaceChildren(...quiz.answer.map((a, i) => {
     const b = el('button', 'slot');
     b.type = 'button';
@@ -1374,6 +1458,7 @@ function checkQuiz() {
     if (quiz.answer[i] === c) h.ok++;
     else noteMix(c, quiz.answer[i]);
   });
+  runAnswered();
   save(S);
   renderQuiz();
 }
@@ -2077,10 +2162,13 @@ $('#tol').addEventListener('change', (e) => { S.tol = Number(e.target.value); sa
 $('#sens').addEventListener('change', (e) => { S.sens = e.target.value; save(S); });
 
 $('#reset-stats').addEventListener('click', () => {
-  if (!window.confirm('Fortschritt für alle Teile löschen, auch die Liste der falsch erkannten?')) return;
+  if (!window.confirm('Fortschritt löschen: alle Teile, die Durchgänge und die Liste der falsch erkannten?')) return;
   S.stats = {};
   S.heard = {};
   S.mix = [];
+  S.run = null;
+  S.runs = [];
+  quiz.runDone = null;
   save(S);
   renderStats();
 });

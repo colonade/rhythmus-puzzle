@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.34';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.35';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
+export const RUNS_MAX = 30; // so viele fertige Durchgänge beim Erkennen bleiben im Fortschritt
 export const MIX_MAX = 40; // so viele Verwechslungen merkt sich die App höchstens
 
 export function defaults() {
@@ -28,11 +29,14 @@ export function defaults() {
     calUnc: { tap: null, mic: null }, // wie genau der Versatz gemessen ist (± ms, 95 %)
     calRoute: { tap: null, mic: null }, // Tonweg beim Kalibrieren: { rate, base, out, mic, stamp, bpm }
     stats: {}, // je Teil: { total, ok, n, sumAbs, best }
-    // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
+    // Erkennen: Vorrat ('alle' = Zufall, 'durchgang' = alle einmal, 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
     quiz: { pool: 'alle', pick: ['1000', '1010', '1100', '1111'], len: 1 },
     heard: {}, // je Teil beim Erkennen: { total, ok }
     // Beim Erkennen verwechselt: { right, wrong, n }, neueste zuerst. wrong ist null, wenn nichts geantwortet wurde.
     mix: [],
+    // Erkennen, „Alle einmal": laufender Durchgang { order, pos, ok, start, wrong } oder null
+    run: null,
+    runs: [], // fertige Durchgänge, neueste zuerst: { start, end, ok, total, wrong }
   };
 }
 
@@ -112,7 +116,7 @@ export function sanitize(raw) {
   }
   const q = raw.quiz && typeof raw.quiz === 'object' ? raw.quiz : {};
   s.quiz = {
-    pool: q.pool === 'auswahl' ? 'auswahl' : 'alle',
+    pool: ['auswahl', 'durchgang'].includes(q.pool) ? q.pool : 'alle',
     pick: Array.isArray(q.pick) ? [...new Set(q.pick.filter(isPiece))] : d.quiz.pick.slice(),
     len: [1, 2, 4].includes(Number(q.len)) ? Number(q.len) : 1,
   };
@@ -133,6 +137,34 @@ export function sanitize(raw) {
       if (seen.has(key) || s.mix.length >= MIX_MAX) continue;
       seen.add(key);
       s.mix.push({ right: m.right, wrong, n: Math.max(1, Math.round(num(m.n, 1))) });
+    }
+  }
+  const r = raw.run;
+  if (r && typeof r === 'object' && Array.isArray(r.order) && r.order.length > 0 && r.order.every(isPiece)
+      && new Set(r.order).size === r.order.length) {
+    const pos = Math.min(r.order.length, count(r.pos));
+    if (pos < r.order.length) {
+      s.run = {
+        order: r.order.slice(),
+        pos,
+        ok: Math.min(pos, count(r.ok)),
+        start: num(r.start, Date.now()),
+        wrong: Array.isArray(r.wrong) ? r.wrong.filter(isPiece) : [],
+      };
+    }
+  }
+  if (Array.isArray(raw.runs)) {
+    for (const x of raw.runs) {
+      if (!x || typeof x !== 'object' || s.runs.length >= RUNS_MAX) continue;
+      const total = count(x.total);
+      if (!total) continue;
+      s.runs.push({
+        start: num(x.start, 0),
+        end: num(x.end, 0),
+        ok: Math.min(total, count(x.ok)),
+        total,
+        wrong: Array.isArray(x.wrong) ? x.wrong.filter(isPiece) : [],
+      });
     }
   }
   return s;

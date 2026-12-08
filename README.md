@@ -201,8 +201,12 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Kalibrierung mit Mikrofon: jedes gehörte Ereignis mit Lage zum Klick, Pegel und was daraus wurde.
 - **Erkennen:** Der umgekehrte Weg. Die App spielt Teile vor, du tippst an, welche es waren. Nach einem Takt
   Einzählen läuft die Aufgabe einmal mit Viertel-Klick; sie lässt sich beliebig oft wiederholen.
-  - **Teile:** „Alle (Zufall)" zieht aus allen 22 Teilen, „Eigene Auswahl" nur aus den selbst gewählten
-    (mindestens zwei). Zum Antippen stehen dann auch nur diese bereit.
+  - **Teile:** „Zufall" zieht aus allen 22 Teilen, „Auswahl" nur aus den selbst gewählten (mindestens
+    zwei); zum Antippen stehen dann auch nur diese bereit. „Alle einmal" (seit 0.35) ist ein Durchgang:
+    Jedes der 22 Teile kommt genau einmal dran, in zufälliger Reihenfolge, je Aufgabe so viele wie unter
+    „Anzahl" (bei 4 Teilen hat die letzte Aufgabe nur 2). Oben rechts steht der Stand (8 von 22, davon
+    richtig). Der Durchgang bleibt gespeichert, auch beim Wechsel zu „Zufall" oder nach dem Schließen der
+    App. Am Ende wird er im Fortschritt eingetragen; „Neuer Durchgang" mischt neu.
   - **Anzahl:** 1 Teil (klingt als Teil, Pause, Teil, Pause), 2 Teile (zweimal hintereinander) oder
     4 Teile (ein ganzer Takt).
   - „Auflösen" zeigt die Lösung und zählt als falsch. Das Tempo ist dasselbe wie beim Üben.
@@ -213,7 +217,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Farben:** Sechzehntel-Teile sind blau, Triolen grün, die Pause grau.
 - **Fortschritt:** Je Teil zwei Angaben mit Balken. „Gespielt": Trefferquote, mittlere Abweichung und höchstes
   sauber gespieltes Tempo. „Erkannt": wie oft das Teil beim Erkennen richtig benannt wurde und womit es
-  verwechselt wurde. Darüber steht die Summe über alle Antworten beim Erkennen.
+  verwechselt wurde. Darüber steht die Summe über alle Antworten beim Erkennen. Ganz oben stehen die
+  Durchgänge aus „Alle einmal" (Datum, richtig von 22, welche Teile falsch waren; die letzten 30) und ein
+  laufender Durchgang. „Zurücksetzen" löscht auch diese.
 
 ## Bekannte Grenzen
 
