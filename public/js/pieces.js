@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Katalog der 22 Rhythmus-Puzzleteile.
 // 1 = Anschlag, 0 = Pause. Jedes Teil füllt genau einen Schlag:
 // vier Stellen = Sechzehntel, drei Stellen = Triole.

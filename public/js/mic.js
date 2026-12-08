@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.22';
-import { audioSession } from './audio.js?v=0.22';
+import { SENSITIVITY } from './sensitivity.js?v=0.23';
+import { audioSession } from './audio.js?v=0.23';
 
 export { SENSITIVITY };
 
@@ -10,16 +11,17 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.22';
+const VERSION = '0.23';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
 //   onPending(t)              vorläufig: um t herum kam etwas, noch nicht geprüft (nur Hörweise Bass)
 //   onInfo(meldung)           erkannt, aber nicht gewertet (Abdämpfen, zu leise); nur für die Diagnose
 //   onStale(fassung)          das Worklet gehört zu einer anderen Fassung der App
-// sens: Empfindlichkeit, kind: 'bass' oder 'hell'
+//   onCapture(werte, ab)      nur kind 'capture': ein Stück der Aufnahme, ab = Zeit des ersten Werts
+// sens: Empfindlichkeit, kind: 'bass', 'hell' oder 'capture' (keine Erkennung, nur Aufnahme)
 // reference: wie laut die Töne des Spielers sind, aus der Kalibrierung (nur Hörweise Bass).
-export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, sens, kind, reference }) {
+export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCapture, sens, kind, reference }) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Dieser Browser gibt das Mikrofon nicht frei (HTTPS nötig).');
   }
@@ -45,7 +47,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, sens,
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.22', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.23', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -61,7 +63,8 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, sens,
     // Zeit des Anschlags auf der Audio-Uhr. Den Versatz misst die Kalibrierung.
     node.port.onmessage = (e) => {
       const m = e.data || {};
-      if (m.t !== undefined) onOnset(m.t, m);
+      if (m.cap !== undefined) { if (onCapture) onCapture(m.cap, m.from); }
+      else if (m.t !== undefined) onOnset(m.t, m);
       else if (m.pending !== undefined) { if (onPending) onPending(m.pending); }
       else if (m.ready) { if (m.version !== VERSION && onStale) onStale(m.version || 'alt'); }
       else if (onInfo) onInfo(m);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Service Worker: macht die App offline nutzbar.
 // Mit Netz kommt immer die aktuelle Fassung vom Server (und landet im Cache),
 // ohne Netz die zuletzt geladene. Jede Fassung hat ihren eigenen Cache, damit
@@ -6,7 +7,7 @@
 // der Service Worker nur ihre eigenen Adressen und ihre eigenen Caches an.
 
 const PREFIX = 'rhythmus-puzzle-';
-const CACHE = 'rhythmus-puzzle-0.22';
+const CACHE = 'rhythmus-puzzle-0.23';
 const ASSETS = [
   './',
   'index.html',
@@ -17,6 +18,7 @@ const ASSETS = [
   'js/app.js',
   'js/audio.js',
   'js/calib.js',
+  'js/loopback.js',
   'js/judge.js',
   'js/mic.js',
   'js/onset-worklet.js',

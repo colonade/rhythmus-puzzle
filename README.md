@@ -108,19 +108,34 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr: Die
   Zeit eines Basstons wird seit 0.21 anders bestimmt, im Mittel rund 4 ms anders. Also einmal neu kalibrieren.
   Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
-  gilt laid back später als genau. Zwei Wege daran vorbei:
-  - **Mikrofon ohne Spielen messen:** Die App spielt zwölf kurze Töne und hört sie über das Mikrofon
-    selbst. Nach dem ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt,
-    bis zu einer Sekunde (Bluetooth). Bei den weiteren Tönen zählt das Erste, was um diese Verzögerung
-    herum ankommt (der direkte Schall, nicht der Nachhall). Das ergibt die Verzögerung von Ausgabe und
-    Eingabe ohne Spieler. Genau heißt danach: Der Ton kommt am Mikrofon gleichzeitig mit dem Klick an.
-    Ob die App einen Basston genauso früh erkennt wie den harten Messton, steckt darin nicht; liegen die
-    Töne dauerhaft etwas daneben, obwohl sie sich richtig anfühlen, von Hand nachstellen. Geht nur über Lautsprecher und in
-    stiller Umgebung. In der Hörweise „Bass" lernt die App die Lautstärke des Spielers dann in der
-    ersten Runde mit Mikrofon.
-  - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt. Kleinerer Versatz
-    heißt: Dieselben Schläge gelten als später. Für das Tippen gibt es keinen anderen Weg, weil sich die
+  gilt laid back später als genau (ein Profi kam je nach Spielweise auf −7 oder +24 ms). Beim Mikrofon
+  trennt die App deshalb seit 0.23 die Verzögerung des Geräts von der Spielweise:
+  - **Messen (ohne Spielen):** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in
+    unregelmäßigen Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem
+    ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer
+    Sekunde (Bluetooth), danach jeder Ton nur nahe dieser Verzögerung gesucht. Es zählt die erste
+    deutliche Spitze (der direkte Schall, nicht ein lauteres Echo von der Wand). Zu jedem Ton steht, wie
+    deutlich er herausragte (dB, verlässlich ab 15 dB); mindestens 8 der 12 müssen verlässlich sein, und
+    sie dürfen höchstens ±3 ms streuen (an Tondateien: unter 1 ms). Das ergibt die Verzögerung von Ausgabe
+    und Eingabe ohne Spieler. Genau heißt danach: Der Ton kommt am Mikrofon gleichzeitig mit dem Klick an.
+    Die Erkennung legt Bass- und Klatschtöne auf ihren tatsächlichen Einsatz (im Labor im Mittel 0 bzw.
+    0,2 ms daneben), deshalb passt die Messung zu beiden Hörweisen und bleibt beim Wechsel der Hörweise
+    erhalten. Geht nur über Lautsprecher und in stiller Umgebung.
+  - **Mitspielen:** acht Takte auf den Klick. Ist das Mikrofon schon gemessen (und der Tonweg derselbe),
+    überschreibt Mitspielen nichts, sondern zeigt die eigene **Tendenz**: wie weit man im Mittel vor oder
+    hinter dem Klick liegt. Wer will, übernimmt sie mit einem Knopf als **persönlichen Nullpunkt**; dann
+    gilt die eigene Spielweise als genau. Mehr als 80 ms Tendenz sind kein Spielgefühl, sondern ein
+    geänderter Aufbau (Kopfhörer, Bluetooth); das lässt sich nicht übernehmen. Ohne Messung (etwa mit
+    Kopfhörern) wird Mitspielen wie bisher selbst zum Versatz. In der Hörweise „Bass" lernt die App beim
+    Mitspielen außerdem, wie laut der Spieler spielt; sonst in der ersten Runde mit Mikrofon.
+  - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt; „auf 0" nimmt
+    alles Nachgestellte und einen persönlichen Nullpunkt zurück. Kleinerer Versatz heißt: Dieselben
+    Schläge gelten als später. Für das Tippen bleibt nur Mitspielen und Nachstellen, weil sich die
     Verzögerung des Touchscreens ohne Spieler nicht messen lässt.
+- **Auswertung einer Runde:** Neben den Treffern stehen getrennt die **Tendenz** (Median der Abweichungen:
+  wo man im Mittel liegt) und die **Gleichmäßigkeit** (robuste Standardabweichung, ±ms: wie stark man darum
+  streut). Wer gleichmäßig 20 ms hinter dem Klick spielt, hat ein Gefühl, keinen Wackler. Unterscheidet sich
+  die Tendenz je Lage im Schlag um 8 ms oder mehr (z. B. Zählzeit +2 ms, Und +15 ms), steht auch das da.
 - **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
@@ -210,9 +225,10 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Geprüft ist das an künstlich gemischten Folgen; eine echte Aufnahme dieses Falls fehlt noch.
 - Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge, wenn sie ähnlich laut sind wie
   das Instrument. Sehr laute App-Töne neben einem leisen Bass stören.
-- Das Messen ohne Spielen ist nur mit Tondateien als Mikrofon geprüft, nicht mit echtem Lautsprecher
-  und Mikrofon. Lässt der Browser die Echo-Unterdrückung an, nimmt er den Messton womöglich weg; die
-  Meldung nach der Messung zeigt die Einstellung.
+- Das Messen ohne Spielen ist nur mit Tondateien als Mikrofon und an nachgebauten Aufnahmen geprüft
+  (Verfärbung, Echos, Rauschen, 44,1 bis 192 kHz), nicht mit echtem Lautsprecher und Mikrofon. Lässt der
+  Browser die Echo-Unterdrückung an, nimmt er den Messton womöglich weg; die Meldung nach der Messung
+  zeigt die Einstellung.
 - Das Mikrofon wird bei jedem Start einer Runde neu geöffnet und danach wieder geschlossen. In Chromium-Browsern
   kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
   „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
@@ -243,6 +259,7 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       js/mic.js                 Mikrofon-Eingang
       js/sensitivity.js         Stufen der Mikrofon-Empfindlichkeit
       js/calib.js               Auswertung der Kalibrierung (ohne Oberfläche, getestet)
+      js/loopback.js            Messen ohne Spielen: Gleitton und Kreuzkorrelation (ohne Oberfläche, getestet)
       js/onset-worklet.js       Anschlag-Erkennung im Audio-Thread, Hörweisen „Bass" und „Klatschen"
       js/store.js               Speichern im Browser (localStorage)
       js/app.js                 Oberfläche und Ablauf
@@ -253,6 +270,7 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
     test/judge.test.mjs         Tests für Katalog und Bewertung
     test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung
+    test/loopback.test.mjs      Tests für das Messen ohne Spielen (nachgebaute Aufnahmen)
     test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
     tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
 
@@ -283,4 +301,13 @@ Content-Security-Policy: Die App lädt nur eigene Dateien.
 
 ## Tests
 
-    node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs
+    node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs
+
+## Lizenz
+
+Rhythmus-Puzzle ist freie Software: Du kannst es unter den Bedingungen der GNU General Public License,
+Version 3 oder (nach deiner Wahl) jeder späteren Version, wie von der Free Software Foundation
+veröffentlicht, weitergeben und/oder verändern (SPDX: `GPL-3.0-or-later`). Das Programm wird ohne jede
+Gewährleistung verbreitet. Den vollständigen Text enthält die Datei [LICENSE](LICENSE).
+
+Ausgenommen sind die Testaufnahmen in `test/fixtures/`; für sie gilt, was in `test/fixtures/LIESMICH.txt` steht.

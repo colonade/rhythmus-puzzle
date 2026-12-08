@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Bewertung: ordnet gespielte Schläge den Soll-Schlägen zu.
 // Reine Funktionen ohne Browser-Abhängigkeit, damit sie sich testen lassen.
 // Alle Zeiten in Sekunden.
@@ -13,6 +14,13 @@ export function median(a) {
   const s = [...a].sort((x, y) => x - y);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// Gleichmäßigkeit: robuste Standardabweichung (Median der Abstände zum Median × 1,4826). Einzelne
+// Ausreißer verschieben sie kaum; bei normal verteilten Werten ist sie die Standardabweichung.
+export function robustSd(a) {
+  const m = median(a);
+  return m === null ? null : 1.4826 * median(a.map((x) => Math.abs(x - m)));
 }
 
 // Streuung: mittlere absolute Abweichung vom Median.

@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAL_BARS, CAL_MIN, CAL_REJECT, LOOP_N, LOOP_MIN, loopPings, uncertainty, selectHits,
-  evaluatePlayed, evaluateLoop, learnedLoudness, routeChanged, calBpm,
+  CAL_BARS, CAL_MIN, CAL_REJECT, uncertainty, selectHits,
+  evaluatePlayed, learnedLoudness, routeChanged, calBpm,
 } from '../public/js/calib.js';
 import { sanitize } from '../public/js/store.js';
 
@@ -127,35 +127,6 @@ test('Kalibrierung Bass: leise Geräusche zwischen den Tönen zählen nicht', ()
   assert.equal(sel.dropped.length, 2);
   // Klatschen: nichts wird nach Lautstärke aussortiert
   assert.equal(selectHits(notes, T_RUN, T_RUN + 32 * BEAT, false).kept.length, 34);
-});
-
-test('Messen ohne Spielen: normale Verzögerung, mit Nachhall', () => {
-  const pings = loopPings();
-  assert.equal(pings.length, LOOP_N);
-  const heard = [];
-  for (const p of pings) heard.push(p + 0.137, p + 0.158, p + 0.197); // direkt, dann zwei Echos
-  const r = evaluateLoop(heard);
-  assert.equal(r.ok, true);
-  assert.equal(r.offset, 137);
-  assert.equal(r.n, LOOP_N);
-});
-
-test('Messen ohne Spielen: große Verzögerung (Bluetooth) wird nicht um einen Abstand verkürzt', () => {
-  for (const delay of [0.38, 0.5, 0.72, 0.95]) {
-    const heard = loopPings().map((p) => p + delay);
-    const r = evaluateLoop(heard);
-    assert.equal(r.ok, true, delay + ' s');
-    assert.equal(r.offset, Math.round(delay * 1000), delay + ' s');
-  }
-});
-
-test('Messen ohne Spielen: zu wenige gehörte Töne, nichts gehört, Störgeräusch vorher', () => {
-  const pings = loopPings();
-  assert.equal(evaluateLoop(pings.slice(0, LOOP_MIN - 1).map((p) => p + 0.1)).reason, 'wenige');
-  assert.equal(evaluateLoop([]).reason, 'nichts');
-  // ein Geräusch vor dem ersten Ton stört nicht
-  const heard = [-0.5, ...pings.map((p) => p + 0.12)];
-  assert.equal(evaluateLoop(heard).offset, 120);
 });
 
 test('Lautstärke lernen: aus genug Tönen, Geräusche fallen weg', () => {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Stufen der Mikrofon-Empfindlichkeit. Eigenes Modul ohne Abhängigkeiten, damit die Tests
 // dieselben Werte benutzen wie die App.
 

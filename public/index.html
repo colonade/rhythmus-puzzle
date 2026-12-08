@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.22">
+<meta name="rp-version" content="0.23">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.22">
+<link rel="stylesheet" href="css/app.css?v=0.23">
 </head>
 <body>
 <div class="app">
@@ -194,8 +194,8 @@
 <button type="button" id="settings-back" class="link back">‹ Zurück</button>
 <div class="card settings">
 <h2>Kalibrierung</h2>
-<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Beim Kalibrieren spielst du acht Takte lang jeden Schlag genau auf den Klick, im eingestellten Tempo (zwischen 50 und 100); die App misst den Versatz und zieht ihn beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren.</p>
-<p class="hint">Der Versatz enthält dabei auch deine Spielweise: Wer beim Kalibrieren laid back spielt, bei dem gilt laid back später als genau. Wer das nicht will, misst das Mikrofon ohne Spielen oder stellt den Versatz von Hand nach. Ohne Spielen gemessen gilt ein Ton als genau, wenn er am Mikrofon gleichzeitig mit dem Klick ankommt; ob die App einen Basston genauso früh erkennt wie den Klick, ist darin nicht enthalten. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
+<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Die App misst das und zieht es beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
+<p class="hint">Tippen: acht Takte lang genau auf den Klick tippen, im eingestellten Tempo (zwischen 50 und 100). Darin steckt auch, wie du tippst: Wer dabei laid back tippt, bei dem gilt laid back später als genau.</p>
 <div class="row">
 <span id="cal-tap-text">Tippen: nicht kalibriert</span>
 <button type="button" class="btn" data-cal="tap">Kalibrieren</button>
@@ -204,6 +204,7 @@
 <span>Tippen von Hand</span>
 <span class="nudge-buttons">
 <button type="button" class="btn" data-nudge="tap" data-step="-1">−5 ms</button>
+<button type="button" class="btn" data-nudge="tap" data-step="0">auf 0</button>
 <button type="button" class="btn" data-nudge="tap" data-step="1">+5 ms</button>
 </span>
 </div>
@@ -215,18 +216,23 @@
 </div>
 </div>
 <p class="hint" id="mic-kind-hint"></p>
+<p class="hint">Mikrofon: Am genauesten ist „Messen" über den Lautsprecher, ohne zu spielen; dann heißt genau, dass dein Ton am Mikrofon gleichzeitig mit dem Klick ankommt. „Mitspielen" zeigt danach deine Tendenz, also wie weit du vor oder hinter dem Klick liegst. Übernimmst du sie als persönlichen Nullpunkt, gilt deine Spielweise als genau. Mit Kopfhörern geht Messen nicht; dann wird Mitspielen selbst zum Versatz.</p>
 <div class="row">
 <span id="cal-mic-text">Mikrofon: nicht kalibriert</span>
-<button type="button" class="btn" data-cal="mic">Kalibrieren</button>
 </div>
 <div class="row">
-<span>Mikrofon ohne Spielen messen (nur über Lautsprecher)</span>
+<span>Ohne Spielen messen (über Lautsprecher)</span>
 <button type="button" class="btn" data-cal="loop">Messen</button>
+</div>
+<div class="row">
+<span>Acht Takte mitspielen</span>
+<button type="button" class="btn" data-cal="mic">Mitspielen</button>
 </div>
 <div class="row nudge" role="group" aria-label="Versatz für Mikrofon von Hand nachstellen">
 <span>Mikrofon von Hand</span>
 <span class="nudge-buttons">
 <button type="button" class="btn" data-nudge="mic" data-step="-1">−5 ms</button>
+<button type="button" class="btn" data-nudge="mic" data-step="0">auf 0</button>
 <button type="button" class="btn" data-nudge="mic" data-step="1">+5 ms</button>
 </span>
 </div>
@@ -234,6 +240,7 @@
 <div id="cal-big" class="result-big">–</div>
 <div id="cal-sub" class="result-sub"></div>
 </div>
+<button type="button" id="cal-adopt" class="btn" hidden>Tendenz als persönlichen Nullpunkt übernehmen</button>
 <button type="button" id="cal-pad" class="pad" hidden>Hier tippen oder Leertaste drücken</button>
 </div>
 
@@ -274,6 +281,7 @@
 </div>
 
 <p class="hint version" id="version"></p>
+<p class="hint version">Freie Software unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener" target="_blank">GNU GPL v3</a>, ohne Gewährleistung. <a href="https://github.com/colonade/rhythmus-puzzle" rel="noopener" target="_blank">Quelltext</a></p>
 </section>
 
 </main>
@@ -287,7 +295,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.22"></script>
-<script src="js/boot.js?v=0.22"></script>
+<script type="module" src="js/app.js?v=0.23"></script>
+<script src="js/boot.js?v=0.23"></script>
 </body>
 </html>

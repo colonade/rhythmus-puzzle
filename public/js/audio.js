@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Audio-Ausgabe über Web Audio. Töne werden auf der Audio-Uhr vorausgeplant,
 // nie per setTimeout ausgelöst.
 //
@@ -5,6 +6,8 @@
 // geglättete Audio-Uhr (now, at). Sie enthält bewusst keine vom Browser gemeldete
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
+
+import { makeChirp } from './loopback.js?v=0.23';
 
 let ctx = null;
 const live = new Set();
@@ -221,8 +224,23 @@ export function tone(t) {
 
 // Messton für die Kalibrierung ohne Spielen: setzt schlagartig ein, damit das Mikrofon
 // seinen Beginn auf die Millisekunde trifft, und ist lauter als der Klick.
-export function ping(t) {
-  blip(t, 2000, 0.03, 0.5, 'sine');
+// Messton für „Messen ohne Spielen": kurzer Gleitton, beginnt genau bei t (siehe loopback.js)
+let chirpBuf = null;
+export function chirp(t) {
+  if (!chirpBuf || chirpBuf.sampleRate !== ctx.sampleRate) {
+    const d = makeChirp(ctx.sampleRate);
+    chirpBuf = ctx.createBuffer(1, d.length, ctx.sampleRate);
+    chirpBuf.copyToChannel(d, 0);
+  }
+  const src = ctx.createBufferSource();
+  const g = ctx.createGain();
+  src.buffer = chirpBuf;
+  g.gain.value = 0.6;
+  src.connect(g);
+  g.connect(ctx.destination);
+  src.onended = () => { live.delete(src); g.disconnect(); };
+  live.add(src);
+  src.start(t);
 }
 
 // Rauschen als Grundlage für Hi-Hat und Snare

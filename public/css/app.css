@@ -336,6 +336,9 @@ body.judging .transport { margin-top: auto; }
 .settings .row > span:first-child { flex: 1 1 140px; }
 .nudge-buttons { display: flex; gap: 8px; }
 .nudge-buttons .btn { min-width: 76px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+#cal-adopt { display: block; width: 100%; margin-top: 10px; white-space: normal; min-height: 44px; }
+#cal-adopt[hidden] { display: none; }
+.nudge-buttons .btn[data-step="0"] { min-width: 60px; }
 .settings select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .settings .btn { border-color: var(--line); }
 .settings .seg { flex: 1 1 200px; border: 1px solid var(--line); }

@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Auswertung der Kalibrierung. Reine Rechnungen ohne Oberfläche und ohne Audio, damit sie sich
 // außerhalb des Browsers prüfen lassen (test/calib.test.mjs).
-import { median, spread } from './judge.js?v=0.22';
+import { median, spread } from './judge.js?v=0.23';
 
 export const CAL_BPM = 72; // Tempo der Kalibrierung, solange keins zum Üben eingestellt ist
 export const CAL_BPM_RANGE = [50, 100]; // gemessen wird im Übe-Tempo, aber nicht schneller oder langsamer als das
@@ -10,23 +11,7 @@ export const CAL_REJECT = 35; // streuen die Schläge mehr (ms, mittlere Abweich
 export const CAL_WARN = 20; // ab hier gilt das Ergebnis als ungenau
 export const CAL_REL = 0.25; // Hörweise Bass: Was nicht mindestens ein Viertel so laut ist wie die lauten Töne, war kein Ton
 
-// Messen ohne Spielen: erst ein einzelner Ton mit langer Stille danach. Daran wird die Verzögerung
-// grob bestimmt, bis zu einer Sekunde (Bluetooth). Danach weitere Töne, deren Echo jeweils nur
-// rund um diese grobe Verzögerung gesucht wird. So kann kein Echo dem falschen Ton zugeordnet werden.
-export const LOOP_FIRST_GAP = 1.2; // Sekunden Stille nach dem ersten Ton
-export const LOOP_MAX = 1.0; // so groß darf die Verzögerung höchstens sein
-export const LOOP_N = 12; // Messtöne insgesamt
-export const LOOP_GAP = 0.45; // Abstand der weiteren Messtöne
-export const LOOP_WINDOW = 0.06; // so weit um die grobe Verzögerung wird gesucht
-export const LOOP_MIN = 8; // so viele Töne muss das Mikrofon mindestens hören
-export const LOOP_REJECT = 12; // schwankt die Messung mehr (ms), wird nichts gespeichert
-
-// Zeiten der Messtöne relativ zum ersten
-export function loopPings() {
-  const out = [0];
-  for (let i = 1; i < LOOP_N; i++) out.push(LOOP_FIRST_GAP + (i - 1) * LOOP_GAP);
-  return out;
-}
+// Messen ohne Spielen: siehe loopback.js
 
 // Tempo der Kalibrierung: Wer bei 90 übt, spielt bei 90 anders auf den Klick als bei 72. Deshalb
 // wird im eingestellten Tempo gemessen, begrenzt auf einen Bereich, in dem jeder Schlag gut zu
@@ -138,26 +123,6 @@ export function evaluatePlayed(hits, tRun, beatDur, clicks = Infinity) {
   return { ...base, ok: true, offset: Math.round(median(devs)), warn: scatter > CAL_WARN };
 }
 
-// Ergebnis einer Messung ohne Spielen. heard: Zeiten, zu denen das Mikrofon etwas gehört hat
-// (relativ zum ersten Messton). Zurück: { ok, reason, offset, scatter, n, devs }
-export function evaluateLoop(heard) {
-  const pings = loopPings();
-  // grobe Verzögerung: das Erste nach dem ersten Ton, solange danach Stille ist
-  const first = heard.find((t) => t >= -0.02 && t < LOOP_MAX);
-  if (first === undefined) return { ok: false, reason: 'nichts', n: 0, devs: [] };
-  const coarse = first;
-  const devs = [];
-  for (const p of pings) {
-    const hit = heard.find((t) => t >= p + coarse - LOOP_WINDOW && t <= p + coarse + LOOP_WINDOW);
-    if (hit !== undefined) devs.push((hit - p) * 1000);
-  }
-  const n = devs.length;
-  const scatter = n ? Math.round(spread(devs)) : 0;
-  const base = { devs, n, scatter };
-  if (n < LOOP_MIN) return { ...base, ok: false, reason: 'wenige' };
-  if (scatter > LOOP_REJECT) return { ...base, ok: false, reason: 'streuung' };
-  return { ...base, ok: true, offset: Math.round(median(devs)) };
-}
 
 // Ist der Versatz ohne Spielen gemessen, kennt die App die Lautstärke des Spielers noch nicht.
 // Sie übernimmt sie aus der ersten Runde mit genug Tönen, nach derselben Regel wie beim Kalibrieren.

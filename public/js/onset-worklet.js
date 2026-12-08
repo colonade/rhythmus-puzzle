@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Anschlag-Erkennung im Audio-Thread.
 //
 // Zwei Hörweisen:
@@ -129,7 +130,8 @@ class OnsetDetector extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const o = (options && options.processorOptions) || {};
-    this.kind = o.kind === 'bass' ? 'bass' : 'hell';
+    // 'capture': keine Erkennung, nur die Aufnahme in Stücken weiterreichen (Messen ohne Spielen)
+    this.kind = o.kind === 'bass' || o.kind === 'capture' ? o.kind : 'hell';
     this.threshold = o.threshold || 0.012; // leisester Pegel, der überhaupt zählen darf
     this.fluxMin = o.fluxMin || FLUX_MIN; // wie viel Neues im Klang ein Anschlag bringen muss
     this.breadthMin = o.breadthMin || BREADTH_MIN; // und in wie vielen Teilen des Bands
@@ -146,9 +148,31 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.stop) this.alive = false;
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.22' });
+    this.port.postMessage({ ready: true, version: '0.23' });
     if (this.kind === 'bass') this.setupBass();
+    else if (this.kind === 'capture') this.setupCapture();
     else this.setupHell();
+  }
+
+  // ---------- Aufnahme für „Messen ohne Spielen" ----------
+
+  setupCapture() {
+    this.cap = new Float32Array(2048);
+    this.capN = 0;
+    this.capFrom = 0;
+  }
+
+  captureBlock(x, t0, rate) {
+    for (let i = 0; i < x.length; i++) {
+      if (this.capN === 0) this.capFrom = t0 + i / rate; // Zeit des ersten Abtastwerts im Stück
+      const v = x[i];
+      this.cap[this.capN++] = v > -LIMIT && v < LIMIT ? v : 0;
+      if (this.capN === this.cap.length) {
+        this.port.postMessage({ cap: this.cap, from: this.capFrom }, [this.cap.buffer]);
+        this.cap = new Float32Array(2048);
+        this.capN = 0;
+      }
+    }
   }
 
   // ---------- Bass: spektraler Fluss im tiefen und mittleren Bereich ----------
@@ -741,6 +765,10 @@ class OnsetDetector extends AudioWorkletProcessor {
     if (!x) return true;
     const t0 = currentTime;
     const rate = sampleRate;
+    if (this.kind === 'capture') {
+      this.captureBlock(x, t0, rate);
+      return true;
+    }
     if (this.kind === 'hell') {
       for (let i = 0; i < x.length; i++) {
         const v = x[i];

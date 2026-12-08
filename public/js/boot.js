@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Läuft vor der App und unabhängig von ihr (kein Modul, keine Importe).
 // Aufgaben: Fehler sichtbar machen, einen Ausweg anbieten, den Service Worker anmelden.
 (function () {

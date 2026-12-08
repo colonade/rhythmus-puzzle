@@ -307,3 +307,17 @@ test('Offline: der Service Worker hält genau die Dateien der App bereit', () =>
   const have = listed.filter((f) => f !== './').sort();
   assert.deepEqual(have, wanted, 'ASSETS in sw.js passt nicht zu den Dateien in public/');
 });
+
+test('alle Programmteile sind gültiges JavaScript', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { readdirSync, copyFileSync, mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = new URL('../public/js/', import.meta.url).pathname;
+  const tmp = mkdtempSync(join(tmpdir(), 'rp-'));
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+    const copy = join(tmp, f.replace(/\.js$/, '.mjs'));
+    copyFileSync(join(dir, f), copy);
+    execFileSync(process.execPath, ['--check', copy]); // wirft bei Syntaxfehlern
+  }
+});
