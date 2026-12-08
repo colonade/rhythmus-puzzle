@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.27';
-import * as audio from './audio.js?v=0.27';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.27';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.27';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.27';
-import { startMic, SENSITIVITY } from './mic.js?v=0.27';
-import { load, save, MIX_MAX } from './store.js?v=0.27';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.28';
+import * as audio from './audio.js?v=0.28';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.28';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.28';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.28';
+import { startMic, SENSITIVITY } from './mic.js?v=0.28';
+import { load, save, MIX_MAX } from './store.js?v=0.28';
 
-const VERSION = '0.27';
+const VERSION = '0.28';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -1410,9 +1410,10 @@ function finishCal() {
     lines: c.results.map((x, i) => 'Messton ' + (i + 1) + ' ' + (x.lag === null ? 'nicht gefunden' : (x.lag * 1000).toFixed(2) + ' ms') + (Number.isFinite(x.db) ? ' · ' + Math.round(x.db) + ' dB' : '') + (x.lag !== null && x.db < LOOP_DB ? ' · nicht verlässlich' : '')),
   };
   if (!r.ok) {
+    const why = c.mode === 'knock' ? 'Tippen messen abgebrochen, bevor getippt wurde: ' : '';
     ui.calResult = r.reason === 'streuung'
-      ? { big: '–', sub: 'Die Messung schwankt zu stark (±' + fmtTenth(r.scatter) + ' ms, erlaubt sind ±' + LOOP_REJECT + ' ms), nichts gespeichert.\nWar es still im Raum? Bitte noch einmal messen.' + settings }
-      : { big: '–', sub: 'Das Mikrofon hat den Messton nur ' + r.n + ' von ' + LOOP_N + ' Mal deutlich gehört.\nDas geht nur über Lautsprecher, nicht mit Kopfhörern. Lautstärke des Geräts erhöhen und noch einmal messen.' + settings };
+      ? { big: '–', sub: why + 'Die Messung schwankt zu stark (±' + fmtTenth(r.scatter) + ' ms, erlaubt sind ±' + LOOP_REJECT + ' ms), nichts gespeichert.\nWar es still im Raum? Bitte noch einmal messen.' + settings }
+      : { big: '–', sub: why + 'Das Mikrofon hat den Messton nur ' + r.n + ' von ' + LOOP_N + ' Mal deutlich gehört.\nDas geht nur über Lautsprecher, nicht mit Kopfhörern. Lautstärke des Geräts erhöhen und noch einmal messen.' + settings };
     renderSettings();
     return;
   }
@@ -1494,6 +1495,16 @@ function abortCal() {
   renderSettings();
 }
 
+// Abbrechen mit sichtbarem Grund, damit nicht der Eindruck entsteht, es sei nichts passiert.
+function calAborted(why) {
+  const was = !!cal || startingFor.startsWith('cal:');
+  abortCal();
+  if (was || !ui.calResult) {
+    ui.calResult = { big: '–', sub: why + ' Zum Messen noch einmal „Messen" drücken.' };
+    renderSettings();
+  }
+}
+
 function calTap(e) {
   if (!cal || cal.mode !== 'knock' || cal.phase !== 'taps') return;
   cal.taps.push(audio.at(e.timeStamp));
@@ -1546,7 +1557,25 @@ if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
   navigator.mediaDevices.addEventListener('devicechange', () => { if (session) session.routeAt = 0; });
 }
 
+// Wirft etwas im Bild-Takt, darf die Kette nicht abreißen: Sonst bleibt die Anzeige stehen, und
+// ensureTick() startet sie nie wieder (ticking bleibt true).
 function tick() {
+  try {
+    tickBody();
+  } catch (err) {
+    if (cal) {
+      if (cal.mic) cal.mic.stop();
+      cal = null;
+      ui.calResult = { big: '–', sub: 'Fehler bei der Messung: ' + (err && err.message ? err.message : String(err)) + '\nBitte noch einmal messen.' };
+      renderSettings();
+    }
+    console.error(err);
+  }
+  if (loop.timer || cal || quiz.playing) requestAnimationFrame(tick);
+  else ticking = false;
+}
+
+function tickBody() {
   if (loop.timer) {
     paintLoop();
     if (session && !session.routeWarn) checkRoute();
@@ -1569,8 +1598,6 @@ function tick() {
   }
   if (cal) calTick();
   if (quiz.playing) quizTick();
-  if (loop.timer || cal || quiz.playing) requestAnimationFrame(tick);
-  else ticking = false;
 }
 
 // ---------- Ereignisse ----------
@@ -1865,10 +1892,15 @@ $('#adopt').addEventListener('click', () => {
   renderEval();
 });
 
+// Ein versehentlicher zweiter Tipp kurz nach dem Start (der Knopf heißt dann schon „Abbrechen")
+// brach die Messung bisher stillschweigend ab. Abbrechen geht deshalb erst nach einer Sekunde.
+let calPressed = 0;
 $$('[data-cal]').forEach((b) => b.addEventListener('click', () => {
-  if (cal && cal.mode === b.dataset.cal) abortCal();
-  else if (startingFor === 'cal:' + b.dataset.cal) cancelStart();
-  else startCal(b.dataset.cal);
+  const mine = (cal && cal.mode === b.dataset.cal) || startingFor === 'cal:' + b.dataset.cal;
+  if (mine && performance.now() - calPressed < 1000) return;
+  if (cal && cal.mode === b.dataset.cal) calAborted('Abgebrochen.');
+  else if (startingFor === 'cal:' + b.dataset.cal) { cancelStart(); calAborted('Abgebrochen.'); }
+  else { calPressed = performance.now(); startCal(b.dataset.cal); }
 }));
 
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -1904,7 +1936,13 @@ $('#copy-diag').addEventListener('click', async () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelStart(); stopLoop(); abortCal(); stopQuiz(); }
+  if (!document.hidden) return;
+  // z. B. wenn Android beim ersten Mal nach dem Mikrofon fragt und die App dafür kurz verlässt
+  const calRunning = !!cal || startingFor.startsWith('cal:');
+  cancelStart();
+  stopLoop();
+  if (calRunning) calAborted('Die Messung wurde abgebrochen, weil die App kurz im Hintergrund war (etwa für die Frage nach dem Mikrofon).');
+  stopQuiz();
 });
 
 // ---------- Start ----------
