@@ -131,14 +131,15 @@ function clap(s, at, amp) { // breitbandiger Knall, 40 ms
   }
 }
 
-// Was die App in der Hörweise "Bass" selbst abspielt: Klick, Hi-Hat auf Sechzehnteln, hoher Ton.
+// Was die App in der Hörweise "Bass" selbst abspielt: Klick, Hi-Hat auf Sechzehnteln, Vorspielen.
 function appSounds(s, bpm, beats, amp) {
   const bd = 60 / bpm;
   for (let b = 0; b < beats; b++) {
     beep(s, 0.5 + b * bd, b % 4 === 0 ? 3951 : 3136, 0.04, amp);
     for (let k = 0; k < 4; k++) {
       hat(s, 0.5 + (b + k / 4) * bd, amp * (k === 0 ? 1 : 0.5));
-      beep(s, 0.5 + (b + k / 4) * bd, 2637, 0.1, amp);
+      beep(s, 0.5 + (b + k / 4) * bd, 2349, 0.035, amp); // Vorspielen: Holzblock, zwei Teiltöne
+      beep(s, 0.5 + (b + k / 4) * bd, 3729, 0.02, amp * 0.4);
     }
   }
 }

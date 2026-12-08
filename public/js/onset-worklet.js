@@ -144,14 +144,18 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.appGate = o.reference ? 0 : APP_GATE;
     this.alive = true;
     this.last = -1;
+    // Aufnahme zusätzlich zur Erkennung (Messtöne beim Tippen-Messen und beim Einzählen).
+    // Die App schaltet sie ab, sobald sie die Messtöne hat.
+    this.capturing = !!o.capture;
     this.port.onmessage = (e) => {
       if (e.data && e.data.stop) this.alive = false;
+      if (e.data && e.data.capture === false) this.capturing = false;
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.24' });
+    this.port.postMessage({ ready: true, version: '0.25' });
     if (this.kind === 'bass') this.setupBass();
-    else if (this.kind === 'capture') this.setupCapture();
-    else this.setupHell();
+    else if (this.kind !== 'capture') this.setupHell();
+    if (this.kind === 'capture' || this.capturing) this.setupCapture();
   }
 
   // ---------- Aufnahme für „Messen ohne Spielen" ----------
@@ -769,6 +773,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       this.captureBlock(x, t0, rate);
       return true;
     }
+    if (this.capturing) this.captureBlock(x, t0, rate);
     if (this.kind === 'hell') {
       for (let i = 0; i < x.length; i++) {
         const v = x[i];

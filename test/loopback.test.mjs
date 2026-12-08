@@ -166,3 +166,29 @@ test('Messen ohne Spielen: Bereich außerhalb der Aufnahme liefert nichts statt 
   assert.equal(findArrival(rec, makeChirp(48000), 5, 0, 0.5), null);
   assert.equal(joinCapture([], 48000).data.length, 0);
 });
+
+test('Selbstmessung beim Einzählen: drei hohe Töne, Verzögerung weicht von der gespeicherten ab', async () => {
+  const { measureRound, CHIRP_HIGH } = await import('../public/js/loopback.js');
+  const rate = 48000;
+  const tpl = makeChirp(rate, CHIRP_HIGH);
+  const from = 9.7;
+  const data = new Float32Array(Math.round(3 * rate));
+  seed = 12;
+  for (let i = 0; i < data.length; i++) data[i] = 0.003 * gauss();
+  const pings = [10.3, 10.9, 11.5];
+  const truth = 0.1162; // gespeichert waren 146 ms, heute sind es 116
+  for (const p of pings) {
+    const st = Math.round((p + truth - from) * rate);
+    for (let i = 0; i < tpl.length; i++) data[st + i] += 0.1 * tpl[i];
+  }
+  const rec = { data, from, rate };
+  const r = measureRound(rec, pings, tpl, 0.146);
+  assert.equal(r.ok, true);
+  assert.equal(r.n, 3);
+  assert.ok(Math.abs(r.lag - truth) < 0.0005, String(r.lag));
+  // Kopfhörer: nichts zu hören
+  const quiet = { data: data.map(() => 0.003 * gauss()), from, rate };
+  const q = measureRound(quiet, pings, tpl, 0.146);
+  assert.equal(q.ok, false);
+  assert.equal(q.lag, null);
+});

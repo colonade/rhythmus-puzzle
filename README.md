@@ -74,6 +74,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.
   „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick.
+  Seit 0.25 ist der Vorspiel-Ton kurz und perkussiv (wie ein Holzblock, 1047 und 2794 Hz, 35 ms; in der
+  Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
+  Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
 - **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
@@ -91,66 +94,55 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   das Tippfeld über die ganze freie Höhe, unten Stopp und Tempo. Nach dem Stopp steht das Ergebnis direkt
   unter dem Takt.
 - **Einstellungen:** Oben führt „Zurück" in den Bereich, aus dem man gekommen ist.
-- **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Acht Takte lang (32 Schläge) jeden Schlag
-  genau auf den Klick, im eingestellten Tempo, aber nicht langsamer als 50 und nicht schneller als 100 BPM
-  (wer bei 90 übt, spielt bei 90 anders auf den Klick als bei 72). Weicht das Übe-Tempo später um 20 BPM
-  oder mehr ab, steht das neben dem Versatz. Jeder Klick zählt höchstens einmal: Meldet das Mikrofon zu
-  einem Klick zwei Ereignisse (Anschlag und Nachschwingen), zählt das, das näher an der üblichen Lage
-  liegt. Mindestens 20 Schläge müssen ankommen, und sie dürfen im Mittel
-  höchstens ±35 ms streuen (ab ±20 ms gilt das Ergebnis als ungenau). Die App misst, wie stark das Gerät Ton
-  und Eingabe verzögert, und zieht das beim Bewerten ab, getrennt für Tippen und Mikrofon. Neben dem Versatz
-  steht, auf wie viele Millisekunden genau er gemessen ist (95 %): Je gleichmäßiger die Schläge, desto genauer.
-  Folgt ein Schlag dem vorigen (wer hinten liegt, bleibt eine Weile hinten), zählen weniger Schläge als
-  unabhängig, und die Angabe wird entsprechend größer.
-  Die App merkt sich dabei den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon, beim
-  Tippen auch, ob die Zeit vom Zeitstempel des Browsers kommt). Ändert er sich deutlich (Kopfhörer,
-  Bluetooth), weist sie darauf hin, auch mitten in einer Runde.
-  Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr: Die
-  Zeit eines Basstons wird seit 0.21 anders bestimmt, im Mittel rund 4 ms anders. Also einmal neu kalibrieren.
-  Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
-  gilt laid back später als genau (ein Profi kam je nach Spielweise auf −7 oder +24 ms). Die App trennt
-  deshalb die Verzögerung des Geräts von der Spielweise, seit 0.23 beim Mikrofon, seit 0.24 auch beim Tippen:
-  - **Messen (ohne Spielen):** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in
-    unregelmäßigen Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem
-    ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer
-    Sekunde (Bluetooth), danach jeder Ton nur nahe dieser Verzögerung gesucht. Es zählt die erste
-    deutliche Spitze (der direkte Schall, nicht ein lauteres Echo von der Wand). Zu jedem Ton steht, wie
-    deutlich er herausragte (dB, verlässlich ab 15 dB); mindestens 8 der 12 müssen verlässlich sein, und
-    sie dürfen höchstens ±3 ms streuen (an Tondateien: unter 1 ms). Das ergibt die Verzögerung von Ausgabe
-    und Eingabe ohne Spieler. Genau heißt danach: Der Ton kommt am Mikrofon gleichzeitig mit dem Klick an.
-    Die Erkennung legt Bass- und Klatschtöne auf ihren tatsächlichen Einsatz (im Labor im Mittel 0 bzw.
-    0,2 ms daneben), deshalb passt die Messung zu beiden Hörweisen und bleibt beim Wechsel der Hörweise
-    erhalten. Geht nur über Lautsprecher und in stiller Umgebung.
-  - **Mitspielen:** acht Takte auf den Klick. Ist das Mikrofon schon gemessen (und der Tonweg derselbe),
-    überschreibt Mitspielen nichts, sondern zeigt die eigene **Tendenz**: wie weit man im Mittel vor oder
-    hinter dem Klick liegt. Wer will, übernimmt sie mit einem Knopf als **persönlichen Nullpunkt**; dann
-    gilt die eigene Spielweise als genau. Mehr als 80 ms Tendenz sind kein Spielgefühl, sondern ein
-    geänderter Aufbau (Kopfhörer, Bluetooth); das lässt sich nicht übernehmen. Ohne Messung (etwa mit
-    Kopfhörern) wird Mitspielen wie bisher selbst zum Versatz. In der Hörweise „Bass" lernt die App beim
-    Mitspielen außerdem, wie laut der Spieler spielt; sonst in der ersten Runde mit Mikrofon.
-    Läuft der Klick über den Lautsprecher, hört das Mikrofon in der Hörweise „Klatschen" ihn mit. Er kommt
-    immer im selben Abstand an, auf Bruchteile einer Millisekunde gleich; so gleichmäßig spielt kein Mensch.
-    Liegt bei mindestens 40 % der Klicks ein Ereignis innerhalb von ±1,5 ms im selben Abstand, gilt es als
-    mitgehörter Klick: Er wird nicht gewertet, und die Tendenz wird gegen ihn bestimmt (das ist die
-    Verzögerung genau dieser Sitzung). Weicht sie um 5 ms oder mehr von der Messung ab, sagt die App das.
-    Die Tendenz wird auf den nächsten Klick bezogen (150 ms vor einem Klick, nicht 680 ms nach dem vorigen).
-    Beim Üben erkennt die App den mitgehörten Klick genauso und weist darauf hin; werten kann sie die
-    Runde dann nicht sauber, weil ein Klatschen genau auf dem Klick von ihm nicht zu trennen ist.
-  - **Tippen messen:** Man klopft 16-mal auf das Feld, ohne Klick. Jeder Tipp ist zugleich ein Geräusch:
-    Das Mikrofon hört es um seine Eingangsverzögerung später, der Bildschirm meldet ihn um seine
-    Verzögerung später. Der Abstand beider Meldungen (Median, Ausreißer fallen heraus, höchstens ±10 ms
-    Streuung) plus die ohne Spielen gemessene Verzögerung von Lautsprecher und Mikrofon ist genau der
-    Versatz, den Tippen braucht: Verzögerung des Bildschirms plus die des Lautsprechers. Geht deshalb nur,
-    wenn das Mikrofon vorher gemessen wurde, auf demselben Tonweg. Mit der Tastatur geht es genauso (die
-    Taste klickt hörbar). Danach zeigt „Mitspielen" beim Tippen die Tendenz, wie beim Mikrofon.
+- **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Die App misst, wie stark das Gerät Ton
+  und Eingabe verzögert, und zieht das beim Bewerten ab, getrennt für Tippen und Mikrofon. Gemessen wird
+  über Lautsprecher und Mikrofon, ohne zu spielen; das Spielgefühl (on top, laid back) steckt deshalb nicht
+  im Versatz. Bis 0.24 gab es zusätzlich „Mitspielen" (acht Takte auf den Klick); das ist seit 0.25 entfallen,
+  weil es das Spielgefühl in den Versatz mischte (ein Profi kam je nach Spielweise auf −7 oder +24 ms). Alte,
+  mitgespielte Werte bleiben gültig, stehen aber mit dem Hinweis „neu messen" da.
+  Neben dem Versatz steht, auf wie viele Millisekunden genau er gemessen ist (95 %). Die App merkt sich dabei
+  den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon, beim Tippen auch, ob die Zeit vom
+  Zeitstempel des Browsers kommt). Ändert er sich deutlich (Kopfhörer, Bluetooth), weist sie darauf hin,
+  auch mitten in einer Runde.
+  - **Mikrofon messen:** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in unregelmäßigen
+    Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem ersten Ton folgt
+    gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer Sekunde (Bluetooth),
+    danach jeder Ton nur nahe dieser Verzögerung gesucht. Es zählt die erste deutliche Spitze (der direkte
+    Schall, nicht ein lauteres Echo von der Wand). Zu jedem Ton steht, wie deutlich er herausragte (dB,
+    verlässlich ab 15 dB); mindestens 8 der 12 müssen verlässlich sein, Ausreißer fallen heraus, und der Rest
+    darf höchstens ±3 ms streuen (an Tondateien: unter 1 ms). Genau heißt danach: Der Ton kommt am Mikrofon
+    gleichzeitig mit dem Klick an. Die Erkennung legt Bass- und Klatschtöne auf ihren tatsächlichen Einsatz
+    (im Labor im Mittel 0 bzw. 0,2 ms daneben), deshalb passt die Messung zu beiden Hörweisen und bleibt beim
+    Wechsel der Hörweise erhalten. Geht nur über Lautsprecher und in stiller Umgebung.
+  - **Selbstmessung jeder Runde:** Auf manchen Geräten springt die Verzögerung des Mikrofons bei jedem Start
+    um einige zehn Millisekunden (auf einem Android-Handy gemessen: 146, 125 und 116 ms). Deshalb spielt jede
+    Runde mit Mikrofon beim Einzählen drei hohe Gleittöne (2 bis 8 kHz, die Hörweise Bass überhört sie)
+    zwischen den Klicks und sucht sie in der Aufnahme, ±80 ms um die gespeicherte Verzögerung. Hört das
+    Mikrofon mindestens zwei davon verlässlich und höchstens 3 ms auseinander, gilt für diese Runde die eben
+    gemessene Verzögerung (plus persönlicher Nullpunkt). Sonst, etwa mit Kopfhörern, gilt die gespeicherte.
+    Das Ergebnis steht in der Auswertung und in der Diagnose.
+  - **Tippen messen:** Erst dieselben zwölf Messtöne wie beim Mikrofon, dann klopft man 16-mal auf das Feld,
+    ohne Klick, alles mit einem einzigen Start des Mikrofons. Jeder Tipp ist zugleich ein Geräusch: Das
+    Mikrofon hört es um seine Eingangsverzögerung später, der Bildschirm meldet ihn um seine Verzögerung
+    später. Der Abstand beider Meldungen (Median, Ausreißer fallen heraus, höchstens ±10 ms Streuung) plus
+    die eben gemessene Verzögerung von Lautsprecher und Mikrofon ist genau der Versatz, den Tippen braucht:
+    Verzögerung des Bildschirms plus die des Lautsprechers. Die Verzögerung aus den Messtönen wird dabei
+    auch als Mikrofon-Versatz gespeichert. Mit der Tastatur geht es genauso (die Taste klickt hörbar).
   - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt; „auf 0" nimmt
     alles Nachgestellte und einen persönlichen Nullpunkt zurück. Kleinerer Versatz heißt: Dieselben
     Schläge gelten als später.
+  - Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr.
 - **Auswertung einer Runde:** Neben den Treffern stehen getrennt die **Tendenz** (Median der Abweichungen:
   wo man im Mittel liegt) und die **Gleichmäßigkeit** (robuste Standardabweichung, ±ms: wie stark man darum
   streut). Wer gleichmäßig 20 ms hinter dem Klick spielt, hat ein Gefühl, keinen Wackler. Unterscheidet sich
   die Tendenz je Lage im Schlag um 8 ms oder mehr (z. B. Zählzeit +2 ms, Und +15 ms), steht auch das da.
-- **Einstellungen, „Mikrofon hört auf":** Vor dem Kalibrieren des Mikrofons wählen.
+  Nach einer Runde mit mindestens 8 gewerteten Schlägen und einer Tendenz zwischen 5 und 80 ms bietet die
+  Auswertung an, sie als **persönlichen Nullpunkt** zu übernehmen: Dann gilt die eigene Spielweise als genau.
+  Mehr als 80 ms sind kein Spielgefühl, sondern ein falscher Aufbau. Zurück mit „auf 0" in den Einstellungen.
+  Hört das Mikrofon in der Hörweise „Klatschen" den Klick der App mit (über Lautsprecher), erkennt die App das
+  an seiner maschinellen Gleichmäßigkeit (bei mindestens 40 % der Klicks ein Ereignis auf ±1,5 ms im selben
+  Abstand) und weist darauf hin; sauber werten kann sie die Runde dann nicht.
+- **Einstellungen, „Mikrofon hört auf":** Vor dem Messen des Mikrofons wählen.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
     sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
@@ -182,8 +174,10 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   - Kommen beim Kalibrieren zu wenige Schläge an, nennt die App den Grund: wie viele Ansätze sie gehört,
     aber als zu leise, zu undeutlich oder als Abdämpfen verworfen hat, mit Pegel und nötigem Pegel, und
     was der Browser am Mikrofon eingestellt hat (Echo-Unterdrückung, Rauschminderung, Pegelautomatik).
-  - **Klatschen:** Für Klatschen und helle Schläge. Hier hört das Mikrofon alles mit, also nur mit Kopfhörern.
-  Ein Wechsel der Hörweise löscht die Mikrofon-Kalibrierung.
+  - **Klatschen:** Für Klatschen und helle Schläge. Hier hört das Mikrofon alles mit, also beim Üben nur mit
+    Kopfhörern (mit Kabel). Gemessen wird vorher über den Lautsprecher; mit Kopfhörern hört die Selbstmessung
+    der Runde nichts, es gilt dann die gespeicherte Verzögerung. Bluetooth-Kopfhörer passen nicht dazu.
+  Ein Wechsel der Hörweise behält eine gemessene Verzögerung, nimmt aber den persönlichen Nullpunkt zurück.
 - **Testaufnahme:** Ist „Bewerten: Mikrofon" gewählt und der Takt läuft, nimmt der Link unter dem Ergebnis
   zehn Sekunden vom Mikrofon auf und speichert sie als Datei auf dem Gerät. Die App schickt nichts weg.
   Mit so einer Aufnahme lässt sich die Erkennung an echtem Klang nachstellen.
@@ -246,6 +240,10 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - Das Mikrofon wird bei jedem Start einer Runde neu geöffnet und danach wieder geschlossen. In Chromium-Browsern
   kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
   „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
+- Ton: Die App fordert seit 0.25 einen mittelgroßen Puffer an (`latencyHint: 'balanced'`) statt des kleinsten.
+  Mit dem kleinsten riss der Ton auf einem Android-Handy ab, wenn das Gerät kurz beschäftigt war, und knackte
+  (in der Diagnose: „Uhr nach Aussetzer neu"). Die größere Verzögerung misst und rechnet die App heraus;
+  nach dem Update deshalb einmal neu messen.
 - Getestet ist die App automatisch nur in Chrome. In Firefox und auf echten Handys ist sie nicht geprüft.
 - Auf Android läuft der Ton im Browser über Web Audio. Das native Audio-Modul (Oboe)
   für noch geringere Latenz gehört zur späteren Android-Hülle.

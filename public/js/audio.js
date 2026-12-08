@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.24';
+import { makeChirp } from './loopback.js?v=0.25';
 
 let ctx = null;
 const live = new Set();
@@ -40,7 +40,10 @@ export function getCtx() {
     audioSession('playback');
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error('Web Audio wird von diesem Browser nicht unterstützt.');
-    ctx = new AC({ latencyHint: 'interactive' });
+    // Etwas größerer Puffer als der kleinstmögliche: Mit 'interactive' reißt der Ton auf manchen
+    // Android-Geräten ab, sobald das Gerät kurz beschäftigt ist, und knackt. Die Verzögerung selbst
+    // misst die App ohnehin und rechnet sie heraus.
+    ctx = new AC({ latencyHint: 'balanced' });
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => { /* startet beim nächsten Klick */ });
   return ctx;
@@ -212,30 +215,39 @@ export function click(t, accent) {
   else blip(t, accent ? 2000 : 1500, 0.03, 0.2, 'sine');
 }
 
+// Vorspielen: kurz und perkussiv wie ein Holzblock. Ein langer, weicher Ton wird später gehört,
+// als er beginnt (bei bassartigen Tönen 12 bis 23 ms), und gibt neben dem Klick einen zweiten,
+// verschobenen Anker; mit ihm wurde ungenauer gespielt. Zwei Teiltöne in nicht harmonischem
+// Verhältnis klingen nach Holz und unterscheiden sich vom Klick (ein reiner Sinus).
 export function tone(t) {
-  if (high) blip(t, 2637, 0.1, 0.3, 'sine', true);
-  else {
-    // Zwei Lagen: Die tiefe trägt auf Kopfhörern und Boxen, die hohe ist auch auf dem
-    // kleinen Lautsprecher eines Handys zu hören, der unter etwa 300 Hz kaum etwas abgibt.
-    blip(t, 196, 0.16, 0.45, 'triangle');
-    blip(t, 784, 0.12, 0.22, 'sine');
+  if (high) {
+    // Hörweise Bass: alles über 2 kHz, damit das Mikrofon es nicht für einen Basston hält.
+    // Der weiche Einsatz (halbe Lautstärke auf t) verhindert ein Knacken bis in die Tiefen.
+    blip(t, 2349, 0.035, 0.3, 'sine', true);
+    blip(t, 3729, 0.02, 0.12, 'sine', true);
+  } else {
+    blip(t, 1047, 0.035, 0.32, 'sine');
+    blip(t, 2794, 0.018, 0.14, 'sine');
   }
 }
 
 // Messton für die Kalibrierung ohne Spielen: setzt schlagartig ein, damit das Mikrofon
 // seinen Beginn auf die Millisekunde trifft, und ist lauter als der Klick.
 // Messton für „Messen ohne Spielen": kurzer Gleitton, beginnt genau bei t (siehe loopback.js)
-let chirpBuf = null;
-export function chirp(t) {
-  if (!chirpBuf || chirpBuf.sampleRate !== ctx.sampleRate) {
-    const d = makeChirp(ctx.sampleRate);
-    chirpBuf = ctx.createBuffer(1, d.length, ctx.sampleRate);
-    chirpBuf.copyToChannel(d, 0);
+// band: Frequenzbereich (Standard: loopback.js CHIRP_F); vol: Lautstärke
+const chirpBufs = new Map();
+export function chirp(t, band, vol = 0.6) {
+  const key = (band || []).join('-') + '@' + ctx.sampleRate;
+  if (!chirpBufs.has(key)) {
+    const d = makeChirp(ctx.sampleRate, band || undefined);
+    const b = ctx.createBuffer(1, d.length, ctx.sampleRate);
+    b.copyToChannel(d, 0);
+    chirpBufs.set(key, b);
   }
   const src = ctx.createBufferSource();
   const g = ctx.createGain();
-  src.buffer = chirpBuf;
-  g.gain.value = 0.6;
+  src.buffer = chirpBufs.get(key);
+  g.gain.value = vol;
   src.connect(g);
   g.connect(ctx.destination);
   src.onended = () => { live.delete(src); g.disconnect(); };

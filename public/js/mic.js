@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.24';
-import { audioSession } from './audio.js?v=0.24';
+import { SENSITIVITY } from './sensitivity.js?v=0.25';
+import { audioSession } from './audio.js?v=0.25';
 
 export { SENSITIVITY };
 
@@ -11,17 +11,18 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.24';
+const VERSION = '0.25';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
 //   onPending(t)              vorläufig: um t herum kam etwas, noch nicht geprüft (nur Hörweise Bass)
 //   onInfo(meldung)           erkannt, aber nicht gewertet (Abdämpfen, zu leise); nur für die Diagnose
 //   onStale(fassung)          das Worklet gehört zu einer anderen Fassung der App
-//   onCapture(werte, ab)      nur kind 'capture': ein Stück der Aufnahme, ab = Zeit des ersten Werts
+//   onCapture(werte, ab)      ein Stück der Aufnahme, ab = Zeit des ersten Werts: bei kind 'capture'
+//                             immer, sonst mit capture: true, bis stopCapture() aufgerufen wird
 // sens: Empfindlichkeit, kind: 'bass', 'hell' oder 'capture' (keine Erkennung, nur Aufnahme)
 // reference: wie laut die Töne des Spielers sind, aus der Kalibrierung (nur Hörweise Bass).
-export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCapture, sens, kind, reference }) {
+export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCapture, capture, sens, kind, reference }) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Dieser Browser gibt das Mikrofon nicht frei (HTTPS nötig).');
   }
@@ -47,7 +48,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.24', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.25', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -58,7 +59,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     node = new AudioWorkletNode(ctx, 'onset-detector', {
       numberOfInputs: 1,
       numberOfOutputs: 0,
-      processorOptions: { kind, ...(table[sens] || table.mittel), reference: reference || 0 },
+      processorOptions: { kind, ...(table[sens] || table.mittel), reference: reference || 0, capture: !!capture },
     });
     // Zeit des Anschlags auf der Audio-Uhr. Den Versatz misst die Kalibrierung.
     node.port.onmessage = (e) => {
@@ -79,6 +80,10 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     stream, // für die Testaufnahme
     inputLatency,
     settings, // was der Browser am Mikrofon wirklich eingestellt hat, für die Diagnose
+    // Aufnahme neben der Erkennung beenden (capture: true beim Start)
+    stopCapture() {
+      node.port.postMessage({ capture: false });
+    },
     stop() {
       node.port.postMessage({ stop: true }); // sonst läuft die Erkennung für immer weiter
       node.port.onmessage = null;

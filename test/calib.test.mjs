@@ -1,11 +1,9 @@
 // Aufruf: node --test test/calib.test.mjs
-// Prüft die Auswertung der Kalibrierung (public/js/calib.js) und die Prüfung gespeicherter Daten.
+// Prüft die Auswertung der Messungen (public/js/calib.js) und die Prüfung gespeicherter Daten.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  CAL_BARS, CAL_MIN, CAL_REJECT, uncertainty, selectHits,
-  evaluatePlayed, learnedLoudness, routeChanged, calBpm,
-} from '../public/js/calib.js';
+import { uncertainty, learnedLoudness, routeChanged, lockedCluster } from '../public/js/calib.js';
+import { median } from '../public/js/judge.js';
 import { sanitize } from '../public/js/store.js';
 
 let seed = 7;
@@ -22,111 +20,22 @@ function gauss() { // Normalverteilung mit Standardabweichung 1
 const BEAT = 60 / 72;
 const T_RUN = 3;
 
-// 32 Schläge mit festem Versatz und zufälliger Streuung (Standardabweichung sd, in s)
-function hits(offset, sd, n = CAL_BARS * 4) {
+// Schläge mit festem Versatz und zufälliger Streuung (Standardabweichung sd, in s)
+function hits(offset, sd, n = 32) {
   return Array.from({ length: n }, (_, i) => T_RUN + i * BEAT + offset + sd * gauss());
 }
 
-test('Kalibrierung: findet den Versatz und gibt an, wie genau er ist', () => {
-  seed = 7;
-  const r = evaluatePlayed(hits(0.08, 0.015), T_RUN, BEAT);
-  assert.equal(r.ok, true);
-  assert.ok(Math.abs(r.offset - 80) <= 8, 'Versatz ' + r.offset);
-  assert.ok(r.unc >= 2 && r.unc <= 12, 'Genauigkeit ±' + r.unc);
-  assert.equal(r.n, 32);
-});
-
-test('Kalibrierung: die angegebene Genauigkeit stimmt in etwa 95 % der Fälle', () => {
+test('Genauigkeit: die angegebene Spanne enthält den wahren Wert in etwa 95 % der Fälle', () => {
   seed = 11;
   let inside = 0;
   const runs = 400;
   for (let k = 0; k < runs; k++) {
-    const r = evaluatePlayed(hits(0.05, 0.02), T_RUN, BEAT);
-    if (Math.abs(r.offset - 50) <= r.unc) inside++;
+    const v = Array.from({ length: 16 }, () => 50 + 8 * gauss());
+    const m = median(v);
+    const scatter = v.reduce((a, x) => a + Math.abs(x - m), 0) / v.length;
+    if (Math.abs(m - 50) <= uncertainty(scatter, v.length)) inside++;
   }
   assert.ok(inside / runs > 0.88 && inside / runs < 0.995, Math.round((100 * inside) / runs) + ' % innerhalb');
-});
-
-test('Kalibrierung: zu wenige oder zu stark streuende Schläge werden nicht gespeichert', () => {
-  seed = 3;
-  assert.equal(evaluatePlayed(hits(0.05, 0.01, CAL_MIN - 1), T_RUN, BEAT).reason, 'wenige');
-  const wild = evaluatePlayed(hits(0.05, 0.07), T_RUN, BEAT);
-  assert.equal(wild.ok, false);
-  assert.equal(wild.reason, 'streuung');
-  assert.ok(wild.scatter > CAL_REJECT);
-  const shaky = evaluatePlayed(hits(0.05, 0.03), T_RUN, BEAT);
-  assert.equal(shaky.ok, true);
-  assert.equal(shaky.warn, true, 'ungenau, aber gespeichert');
-});
-
-test('Kalibrierung: großer Versatz über einen halben Schlag wird richtig zugeordnet', () => {
-  seed = 5;
-  const r = evaluatePlayed(hits(0.55, 0.01), T_RUN, BEAT);
-  assert.equal(r.ok, true);
-  assert.ok(Math.abs(r.offset - 550) <= 6, 'Versatz ' + r.offset);
-});
-
-test('Kalibrierung: zwei Ereignisse zu einem Klick zählen einmal, das nähere zählt', () => {
-  seed = 21;
-  const base = hits(0.06, 0.012);
-  // Nachschwingen 150 ms nach jedem zweiten Anschlag, dazu ein Doppeltipp
-  const all = base.concat(base.filter((_, i) => i % 2 === 0).map((t) => t + 0.15), [base[5] + 0.03]).sort((a, b) => a - b);
-  const r = evaluatePlayed(all, T_RUN, BEAT, CAL_BARS * 4);
-  assert.equal(r.ok, true);
-  assert.equal(r.n, 32, 'ein Wert je Klick');
-  assert.equal(r.dupes, all.length - 32);
-  assert.ok(Math.abs(r.offset - 60) <= 6, 'Versatz ' + r.offset);
-  // Anschläge nach dem letzten gewerteten Klick zählen nicht
-  const late = evaluatePlayed(base.concat([T_RUN + 32 * BEAT + 0.06]), T_RUN, BEAT, 32);
-  assert.equal(late.n, 32);
-});
-
-test('Kalibrierung: früh gespielte Schläge werden nicht auf den nächsten Klick gefaltet', () => {
-  seed = 8;
-  const r = evaluatePlayed(hits(-0.09, 0.025), T_RUN, BEAT, 32);
-  assert.equal(r.ok, true);
-  assert.ok(Math.abs(r.offset + 90) <= 10, 'Versatz ' + r.offset);
-  assert.ok(Math.min(...r.devs) < -120, 'auch Schläge früher als −120 ms bleiben beim richtigen Klick');
-  assert.ok(Math.max(...r.devs) < 100);
-});
-
-test('Kalibrierung: Genauigkeit stimmt auch, wenn Schläge dem vorigen folgen', () => {
-  seed = 13;
-  let inside = 0;
-  let plain = 0;
-  const runs = 400;
-  for (let k = 0; k < runs; k++) {
-    let e = 0;
-    const list = [];
-    for (let i = 0; i < 32; i++) {
-      e = 0.7 * e + Math.sqrt(1 - 0.49) * 0.015 * gauss(); // wer hinten liegt, bleibt eine Weile hinten
-      list.push(T_RUN + i * BEAT + 0.05 + e);
-    }
-    const r = evaluatePlayed(list, T_RUN, BEAT, 32);
-    if (Math.abs(r.offset - 50) <= r.unc) inside++;
-    if (Math.abs(r.offset - 50) <= uncertainty(r.scatter, r.n)) plain++;
-  }
-  assert.ok(inside / runs > 0.86, Math.round((100 * inside) / runs) + ' % innerhalb');
-  assert.ok(plain < inside, 'ohne Berücksichtigung wäre die Angabe zu optimistisch');
-});
-
-test('Kalibrierung: Tempo folgt dem Übe-Tempo in Grenzen', () => {
-  assert.equal(calBpm(90), 90);
-  assert.equal(calBpm(160), 100);
-  assert.equal(calBpm(30), 50);
-  assert.equal(calBpm(undefined), 72);
-});
-
-test('Kalibrierung Bass: leise Geräusche zwischen den Tönen zählen nicht', () => {
-  const notes = [];
-  for (let i = 0; i < 32; i++) notes.push({ t: T_RUN + i * BEAT, level: 0.05 });
-  notes.push({ t: T_RUN + 0.3, level: 0.004 }, { t: T_RUN + 5.1, level: 0.006 }); // Griffgeräusche
-  notes.push({ t: T_RUN - 2, level: 0.05 }); // im Einzählen
-  const sel = selectHits(notes, T_RUN, T_RUN + 32 * BEAT, true);
-  assert.equal(sel.kept.length, 32);
-  assert.equal(sel.dropped.length, 2);
-  // Klatschen: nichts wird nach Lautstärke aussortiert
-  assert.equal(selectHits(notes, T_RUN, T_RUN + 32 * BEAT, false).kept.length, 34);
 });
 
 test('Lautstärke lernen: aus genug Tönen, Geräusche fallen weg', () => {
@@ -226,28 +135,22 @@ test('Tippen messen: Abstand von Tipp und Klopfen, Fremdgeräusche und fehlende 
   assert.equal(wild.ok, false);
 });
 
-test('Mitgehörter Klick der App wird erkannt und vom Klatschen getrennt', async () => {
-  const { findAppEcho } = await import('../public/js/calib.js');
+test('Mitgehörter Klick der App: auf die Millisekunde gleich, Klatschen und gute Spieler nicht', () => {
   seed = 41;
   // wie im Mitschnitt vom Handy: Klick bei +124,5 ms (±0,3), Klatschen um 0 mit ±40 ms
-  const claps = [];
-  const echoes = [];
-  for (let k = -4; k < 32; k++) {
-    echoes.push(T_RUN + k * BEAT + 0.1245 + 0.0003 * gauss());
-    if (k >= 0) claps.push(T_RUN + k * BEAT + 0.04 * gauss());
+  const offs = [];
+  for (let k = 0; k < 32; k++) {
+    offs.push({ d: 0.1245 + 0.0003 * gauss(), k });
+    offs.push({ d: 0.04 * gauss(), k });
   }
-  const all = claps.concat(echoes).sort((a, b) => a - b);
-  const e = findAppEcho(all, T_RUN, BEAT, 32);
-  assert.ok(e, 'Klick nicht erkannt');
-  assert.ok(Math.abs(e.at - 0.1245) < 0.0005, String(e.at));
-  assert.equal(e.count, 32);
-  const rest = all.filter((t) => !e.echo.has(t));
-  assert.ok(rest.length >= 30 && rest.length <= 32, String(rest.length));
-  const r = evaluatePlayed(rest, T_RUN, BEAT, 32);
-  assert.ok(Math.abs(r.offset) < 20, 'Klatschen ' + r.offset);
-  // ein guter Spieler allein (±10 ms) gilt nicht als Klick
+  const c = lockedCluster(offs, 32);
+  assert.ok(c, 'Klick nicht erkannt');
+  assert.ok(Math.abs(c.at - 0.1245) < 0.0005, String(c.at));
+  assert.equal(c.count, 32);
+  // ein guter Spieler allein (±10 ms) gilt nicht als Klick, Klatschen allein auch nicht
   seed = 42;
-  assert.equal(findAppEcho(hits(0.03, 0.01), T_RUN, BEAT, 32), null);
-  // Kopfhörer: nur Klatschen, kein Haufen
-  assert.equal(findAppEcho(claps, T_RUN, BEAT, 32), null);
+  assert.equal(lockedCluster(hits(0.03, 0.01).map((t, k) => ({ d: t - T_RUN - k * BEAT, k })), 32), null);
+  assert.equal(lockedCluster(offs.filter((o) => Math.abs(o.d - 0.1245) > 0.01), 32), null);
+  // früh in der Runde: vier Klicks reichen
+  assert.ok(lockedCluster(offs.filter((o) => o.k < 4), 4));
 });
