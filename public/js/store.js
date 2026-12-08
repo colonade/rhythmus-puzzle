@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.23';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.24';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -20,6 +20,7 @@ export function defaults() {
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
     micRise: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
     micAuto: false, // Mikrofon-Versatz ohne Spielen gemessen (die App hört ihren eigenen Klick)
+    tapAuto: false, // Tipp-Versatz mit dem Mikrofon gemessen (es hört das Klopfen der Tipps)
     calHand: { tap: 0, mic: 0 }, // was vom Versatz von Hand nachgestellt ist, in ms
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
     calUnc: { tap: null, mic: null }, // wie genau der Versatz gemessen ist (± ms, 95 %)
@@ -89,6 +90,7 @@ export function sanitize(raw) {
     s.calUnc = { ...s.calUnc, mic: null };
   }
   s.micAuto = raw.micAuto === true && s.cal.mic !== null;
+  s.tapAuto = raw.tapAuto === true && s.cal.tap !== null;
   if (raw.stats && typeof raw.stats === 'object') {
     for (const [code, st] of Object.entries(raw.stats)) {
       if (!isSlot(code) || !st || typeof st !== 'object') continue;

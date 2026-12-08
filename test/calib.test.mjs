@@ -193,3 +193,61 @@ test('Tonweg: Wechsel der Tipp-Zeitquelle wird gemeldet, unbekannte nicht', () =
   const t = sanitize({ format: 3, cal: { tap: 12 }, calRoute: { tap: { rate: 48000, stamp: 'x', bpm: 900 } } });
   assert.deepEqual(t.calRoute.tap, { rate: 48000 });
 });
+
+test('Tippen messen: Abstand von Tipp und Klopfen, Fremdgeräusche und fehlende Klopfer', async () => {
+  const { evaluateKnock, KNOCK_N, KNOCK_MIN } = await import('../public/js/calib.js');
+  seed = 31;
+  const taps = [];
+  const knocks = [];
+  let t = 2;
+  for (let i = 0; i < KNOCK_N; i++) {
+    t += 0.35 + Math.abs(gauss()) * 0.2; // unregelmäßig, etwa zweimal pro Sekunde
+    const phys = t;
+    taps.push(phys + 0.045 + 0.003 * gauss()); // Bildschirm meldet 45 ms später
+    if (i !== 4) knocks.push(phys + 0.025 + 0.001 * gauss()); // Mikrofon hört es 25 ms später; einmal zu leise
+  }
+  knocks.push(taps[7] + 0.12, 1.0, taps[10] - 0.2); // Geräusche dazwischen
+  knocks.sort((a, b) => a - b);
+  const r = evaluateKnock(taps, knocks);
+  assert.equal(r.ok, true);
+  assert.ok(Math.abs(r.diff - 20) < 2, 'Abstand ' + r.diff);
+  assert.equal(r.n, KNOCK_N - 1);
+  assert.equal(r.pairs.filter((p) => p.knock === null).length, 1);
+  assert.ok(r.unc >= 1 && r.unc <= 4, 'Genauigkeit ' + r.unc);
+  // Klopfen vor der Meldung des Tipps ist der Normalfall, das Gegenteil geht auch
+  const late = evaluateKnock(taps, taps.map((x) => x + 0.03));
+  assert.equal(late.ok, true);
+  assert.ok(Math.abs(late.diff + 30) < 0.5);
+  // nichts gehört / zu wenig
+  assert.equal(evaluateKnock(taps, []).reason, 'nichts');
+  assert.equal(evaluateKnock(taps, knocks.slice(0, KNOCK_MIN - 3)).reason, 'wenige');
+  // stark streuend
+  const wild = evaluateKnock(taps, taps.map((x) => x - 0.02 + 0.02 * gauss()));
+  assert.equal(wild.ok, false);
+});
+
+test('Mitgehörter Klick der App wird erkannt und vom Klatschen getrennt', async () => {
+  const { findAppEcho } = await import('../public/js/calib.js');
+  seed = 41;
+  // wie im Mitschnitt vom Handy: Klick bei +124,5 ms (±0,3), Klatschen um 0 mit ±40 ms
+  const claps = [];
+  const echoes = [];
+  for (let k = -4; k < 32; k++) {
+    echoes.push(T_RUN + k * BEAT + 0.1245 + 0.0003 * gauss());
+    if (k >= 0) claps.push(T_RUN + k * BEAT + 0.04 * gauss());
+  }
+  const all = claps.concat(echoes).sort((a, b) => a - b);
+  const e = findAppEcho(all, T_RUN, BEAT, 32);
+  assert.ok(e, 'Klick nicht erkannt');
+  assert.ok(Math.abs(e.at - 0.1245) < 0.0005, String(e.at));
+  assert.equal(e.count, 32);
+  const rest = all.filter((t) => !e.echo.has(t));
+  assert.ok(rest.length >= 30 && rest.length <= 32, String(rest.length));
+  const r = evaluatePlayed(rest, T_RUN, BEAT, 32);
+  assert.ok(Math.abs(r.offset) < 20, 'Klatschen ' + r.offset);
+  // ein guter Spieler allein (±10 ms) gilt nicht als Klick
+  seed = 42;
+  assert.equal(findAppEcho(hits(0.03, 0.01), T_RUN, BEAT, 32), null);
+  // Kopfhörer: nur Klatschen, kein Haufen
+  assert.equal(findAppEcho(claps, T_RUN, BEAT, 32), null);
+});

@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.23">
+<meta name="rp-version" content="0.24">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.23">
+<link rel="stylesheet" href="css/app.css?v=0.24">
 </head>
 <body>
 <div class="app">
@@ -195,10 +195,17 @@
 <div class="card settings">
 <h2>Kalibrierung</h2>
 <p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Die App misst das und zieht es beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
-<p class="hint">Tippen: acht Takte lang genau auf den Klick tippen, im eingestellten Tempo (zwischen 50 und 100). Darin steckt auch, wie du tippst: Wer dabei laid back tippt, bei dem gilt laid back später als genau.</p>
+<p class="hint">Tippen: Am genauesten ist „Messen": Du klopfst 16-mal auf das Feld, und das Mikrofon hört das Klopfen. Dafür muss das Mikrofon unten schon ohne Spielen gemessen sein, über denselben Lautsprecher. Dann heißt genau: Du tippst in dem Moment, in dem du den Klick hörst. „Mitspielen" (acht Takte auf den Klick, im eingestellten Tempo zwischen 50 und 100) zeigt danach deine Tendenz; ohne Messung wird es selbst zum Versatz, mit deiner Spielweise darin.</p>
 <div class="row">
 <span id="cal-tap-text">Tippen: nicht kalibriert</span>
-<button type="button" class="btn" data-cal="tap">Kalibrieren</button>
+</div>
+<div class="row">
+<span>Tippen mit dem Mikrofon messen</span>
+<button type="button" class="btn" data-cal="knock">Messen</button>
+</div>
+<div class="row">
+<span>Acht Takte mittippen</span>
+<button type="button" class="btn" data-cal="tap">Mitspielen</button>
 </div>
 <div class="row nudge" role="group" aria-label="Versatz für Tippen von Hand nachstellen">
 <span>Tippen von Hand</span>
@@ -295,7 +302,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.23"></script>
-<script src="js/boot.js?v=0.23"></script>
+<script type="module" src="js/app.js?v=0.24"></script>
+<script src="js/boot.js?v=0.24"></script>
 </body>
 </html>

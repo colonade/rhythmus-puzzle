@@ -148,7 +148,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.stop) this.alive = false;
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.23' });
+    this.port.postMessage({ ready: true, version: '0.24' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind === 'capture') this.setupCapture();
     else this.setupHell();

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.23';
-import * as audio from './audio.js?v=0.23';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.23';
-import { CAL_BARS, CAL_REJECT, calBpm, uncertainty, selectHits, evaluatePlayed, learnedLoudness, routeChanged } from './calib.js?v=0.23';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.23';
-import { startMic, SENSITIVITY } from './mic.js?v=0.23';
-import { load, save, MIX_MAX } from './store.js?v=0.23';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.24';
+import * as audio from './audio.js?v=0.24';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.24';
+import { CAL_BARS, CAL_REJECT, KNOCK_N, KNOCK_REJECT, findAppEcho, lockedCluster, calBpm, uncertainty, selectHits, evaluatePlayed, evaluateKnock, learnedLoudness, routeChanged } from './calib.js?v=0.24';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.24';
+import { startMic, SENSITIVITY } from './mic.js?v=0.24';
+import { load, save, MIX_MAX } from './store.js?v=0.24';
 
-const VERSION = '0.23';
+const VERSION = '0.24';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -253,6 +253,7 @@ function summaryText(t) {
     }
   }
   if (devs.length >= 8 && Math.abs(mid) > 40) sub += '\nDauerhaft daneben? Dann neu kalibrieren.';
+  if (t.echo) sub += '\nDas Mikrofon hört den Klick der App mit (immer ' + Math.round(t.echo * 1000) + ' ms nach dem Klick). Er zählt dann als Schlag: Beim Klatschen Kopfhörer verwenden.';
   return sub;
 }
 
@@ -457,7 +458,7 @@ function diagText() {
   if (k) {
     lines.push('', k.head);
     if (k.settings) lines.push(k.settings);
-    lines.push('Zeiten gegen den Ton der App, noch ohne Versatz:');
+    lines.push(ui.calDiag.note || 'Zeiten gegen den Ton der App, noch ohne Versatz:');
     lines.push(...k.lines);
   }
   return lines.join('\n');
@@ -477,14 +478,20 @@ function currentRoute(mic, mode) {
 }
 
 // Wie der Versatz einer Eingabe zustande kam, für die Zeile in den Einstellungen und die Diagnose.
-const CAL_BUTTON = { tap: 'Kalibrieren', mic: 'Mitspielen', loop: 'Messen' };
+const CAL_BUTTON = { tap: 'Mitspielen', mic: 'Mitspielen', loop: 'Messen', knock: 'Messen' };
+
+// Ist der Versatz gemessen (ohne Spielgefühl)? Dann zeigt Mitspielen nur noch die Tendenz.
+function measured(mode) {
+  return S.cal[mode] !== null && (mode === 'mic' ? S.micAuto : S.tapAuto);
+}
 const TEND_MAX = 80; // ms: mehr ist kein Spielgefühl mehr, sondern ein anderer Aufbau
 
 function calLabel(mode) {
   if (S.cal[mode] === null) return 'nicht kalibriert';
   const notes = [];
   if (mode === 'mic' && S.micAuto) notes.push('ohne Spielen gemessen');
-  if (S.calHand[mode]) notes.push('davon ' + fmtMs(S.calHand[mode]) + (mode === 'mic' && S.micAuto ? ' persönlicher Nullpunkt' : ' von Hand'));
+  if (mode === 'tap' && S.tapAuto) notes.push('mit dem Mikrofon gemessen');
+  if (S.calHand[mode]) notes.push('davon ' + fmtMs(S.calHand[mode]) + (measured(mode) ? ' persönlicher Nullpunkt' : ' von Hand'));
   const r = S.calRoute[mode];
   if (r && r.bpm && Math.abs(calBpm(S.bpm) - r.bpm) >= 20) notes.push('bei Tempo ' + r.bpm + ' gemessen');
   const unc = S.calUnc[mode] ? ' ±' + S.calUnc[mode] + ' ms' : '';
@@ -502,7 +509,7 @@ function renderSettings() {
   $$('[data-cal]').forEach((b) => {
     const mine = (cal && cal.mode === b.dataset.cal) || startingFor === 'cal:' + b.dataset.cal;
     b.textContent = mine ? 'Abbrechen' : CAL_BUTTON[b.dataset.cal];
-    b.disabled = !mine && (starting || !!cal || (b.dataset.cal !== 'tap' && !S.micKind));
+    b.disabled = !mine && (starting || !!cal || (b.dataset.cal !== 'tap' && !S.micKind) || (b.dataset.cal === 'knock' && !measured('mic')));
   });
   $$('#mic-kind button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.kind === S.micKind));
@@ -521,6 +528,9 @@ function renderSettings() {
   let sub = '';
   if (starting) {
     sub = 'Startet …';
+  } else if (cal && cal.mode === 'knock') {
+    big = Math.min(cal.taps.length, KNOCK_N) + '/' + KNOCK_N;
+    sub = 'Tippe ' + KNOCK_N + '-mal kräftig auf das Feld, ruhig und mit Pausen (etwa zweimal pro Sekunde). Das Mikrofon hört das Klopfen; sonst still sein.\n' + cal.knocks.length + '× Klopfen gehört';
   } else if (cal && cal.mode === 'loop') {
     big = cal.beat + '/' + LOOP_N;
     sub = 'Nicht spielen und still sein. Die App hört ihren eigenen Ton über den Lautsprecher.';
@@ -541,7 +551,7 @@ function renderSettings() {
   }
   $('#cal-big').textContent = big;
   $('#cal-sub').textContent = sub;
-  $('#cal-pad').hidden = !(cal && cal.mode === 'tap');
+  $('#cal-pad').hidden = !(cal && (cal.mode === 'tap' || cal.mode === 'knock'));
   const adopt = !cal && !starting && ui.calResult && typeof ui.calResult.adopt === 'number' ? ui.calResult.adopt : null;
   $('#cal-adopt').hidden = adopt === null;
   if (adopt !== null) $('#cal-adopt').textContent = 'Tendenz (' + fmtMs(adopt) + ') als persönlichen Nullpunkt übernehmen';
@@ -692,6 +702,8 @@ async function startLoop() {
         loudest: 0, // Pegel des lautesten Anschlags
         levels: [], // Pegel aller Anschläge, falls die App die Lautstärke des Spielers noch lernen muss
         notes: [], // was die Erkennung gehört, aber nicht gewertet hat (für die Diagnose)
+        raw: [], // Zeiten aller Anschläge, um einen mitgehörten Klick der App zu erkennen
+        echo: null, // so lange nach dem Klick hört das Mikrofon den Klick der App (s)
         mic: null,
       };
     }
@@ -706,6 +718,8 @@ async function startLoop() {
           if (!(t - fresh.cal >= fresh.judge.from)) fresh.early++;
           played(fresh, t - fresh.cal);
           fresh.heard++;
+          fresh.raw.push(t);
+          if (fresh.raw.length > 300) fresh.raw.shift();
           if (info && info.level > fresh.loudest) fresh.loudest = info.level;
           if (info && info.level) fresh.levels.push(info.level);
         },
@@ -1253,7 +1267,20 @@ async function startCal(mode) {
   try {
     audio.getCtx();
     audio.setHigh(mode === 'mic' && S.micKind === 'bass');
-    if (mode === 'loop') {
+    if (mode === 'knock') {
+      // Das Mikrofon hört das Klopfen der Tipps. Dafür braucht es die Verzögerung von Lautsprecher
+      // und Mikrofon, und zwar auf demselben Tonweg.
+      if (!(S.micAuto && S.cal.mic !== null)) throw new Error('Erst unten das Mikrofon ohne Spielen messen. Daraus und aus dem Klopfen ergibt sich die Verzögerung beim Tippen.');
+      fresh.knocks = [];
+      fresh.mic = await startMic(audio.getCtx(), {
+        sens: 'hoch',
+        kind: 'hell',
+        onOnset: (t) => { if (cal === fresh) fresh.knocks.push(t); },
+        onStale: staleWorklet,
+      });
+      const changed = routeChanged(S.calRoute.mic, currentRoute(fresh.mic, 'mic'));
+      if (changed) throw new Error('Der Tonweg ist anders als beim Messen des Mikrofons (' + changed + '). Erst das Mikrofon neu messen, dann das Tippen.');
+    } else if (mode === 'loop') {
       // Keine Erkennung: Die Aufnahme wird hinterher nach den Messtönen durchsucht (loopback.js).
       fresh.chunks = [];
       fresh.mic = await startMic(audio.getCtx(), {
@@ -1292,7 +1319,12 @@ async function startCal(mode) {
     if (fresh.mic) fresh.mic.stop();
     return;
   }
-  if (mode === 'loop') {
+  if (mode === 'knock') {
+    fresh.t0 = ctx.currentTime;
+    fresh.tRun = fresh.t0;
+    fresh.tEnd = fresh.t0 + 40; // spätestens dann ist Schluss
+    fresh.phase = 'run';
+  } else if (mode === 'loop') {
     // Prüfstand: feste Zeiten, passend zu einer Tondatei als Mikrofon
     fresh.pings = (window.__rp && Array.isArray(window.__rpLoopPings) && window.__rpLoopPings) || loopPings();
     fresh.t0 = ctx.currentTime + 0.5; // etwas Vorlauf, bis das Mikrofon sicher läuft
@@ -1313,7 +1345,7 @@ async function startCal(mode) {
   }
   cal = fresh;
   renderSettings();
-  if (mode === 'tap') {
+  if (mode === 'tap' || mode === 'knock') {
     $('#cal-pad').focus({ preventScroll: true });
     $('#cal-pad').scrollIntoView({ block: 'nearest' });
   }
@@ -1324,6 +1356,14 @@ function calTick() {
   const raw = audio.now();
   // Großzügig nachlaufen lassen: Der Versatz ist hier ja noch unbekannt.
   if (raw >= cal.tEnd + 0.1) { finishCal(); return; }
+  if (cal.mode === 'knock') {
+    // fertig, sobald genug getippt ist und das letzte Klopfen sicher angekommen ist
+    const last = cal.taps.length ? cal.taps[cal.taps.length - 1] : -Infinity;
+    if (cal.taps.length >= KNOCK_N && raw > last + 0.4) { finishCal(); return; }
+    const seen = cal.taps.length + '/' + cal.knocks.length;
+    if (cal.shown !== seen) { cal.shown = seen; renderSettings(); }
+    return;
+  }
   const pos = (raw - audio.outputLatency() - cal.t0) / (cal.beatDur || 1);
   if (cal.mode === 'loop') {
     const since = raw - audio.outputLatency() - cal.t0;
@@ -1347,10 +1387,13 @@ function finishCal() {
   const c = cal;
   cal = null;
   // Den Tonweg festhalten, solange das Mikrofon noch läuft: Danach meldet der Browser andere Werte.
-  const route = currentRoute(c.mode === 'tap' ? null : c.mic, c.mode);
+  const route = c.mode === 'knock' ? currentRoute(null, 'tap') : currentRoute(c.mode === 'tap' ? null : c.mic, c.mode);
   if (route && c.bpm) route.bpm = c.bpm;
   if (c.mic) c.mic.stop();
   if (c.mode === 'loop') { finishLoop(c, route); return; }
+  if (c.mode === 'knock') { finishKnock(c, route); return; }
+  // Mitgehörter Klick der App (Lautsprecher, Hörweise Klatschen): erkennen und nicht werten
+  c.echo = c.mode === 'mic' ? findAppEcho(c.notes.map((k) => k.t), c.tRun, c.beatDur, CAL_BARS * BEATS) : null;
   const heard = calHeard(c);
   const used = heard.kept.map((k) => k.t);
   // Was viel leiser war als die Töne, gilt für die Auswertung unten als „zu leise".
@@ -1388,31 +1431,44 @@ function finishCal() {
     ui.calResult = { big: '–', sub };
   } else if (!r.ok) {
     ui.calResult = { big: '–', sub: 'Die Schläge streuen zu stark (±' + r.scatter + ' ms, erlaubt sind ±' + CAL_REJECT + ' ms), nichts gespeichert.\nBitte noch einmal, möglichst gleichmäßig auf den Klick.' };
-  } else if (c.mode === 'mic' && S.micAuto && S.cal.mic !== null && !routeChanged(S.calRoute.mic, route)) {
+  } else if (measured(c.mode) && !routeChanged(S.calRoute[c.mode], route)) {
     // Ohne Spielen gemessen ist die Verzögerung des Geräts bekannt. Was beim Mitspielen darüber
     // hinausgeht, ist deine Spielweise: deine Tendenz. Sie wird angezeigt, nicht abgezogen; wer
     // will, übernimmt sie als persönlichen Nullpunkt.
-    const base = S.cal.mic - (S.calHand.mic || 0);
-    const tend = r.offset - base;
-    if (S.micKind === 'bass' && heard.kept.length) S.micRise = median(heard.kept.map((k) => k.level));
+    const m = c.mode;
+    const base = S.cal[m] - (S.calHand[m] || 0);
+    // Hat das Mikrofon den Klick mitgehört, ist das die Verzögerung genau dieser Sitzung. Sie kann
+    // auf manchen Geräten von Start zu Start um einige zehn Millisekunden springen.
+    const ref = m === 'mic' && c.echo ? Math.round(c.echo.at * 1000) : base;
+    // auf den nächsten Klick bezogen: 150 ms vor einem Klick sind nicht 680 ms nach dem vorigen
+    const beatMs = c.beatDur * 1000;
+    let tend = r.offset - ref;
+    tend -= Math.round(tend / beatMs) * beatMs;
+    if (m === 'mic' && S.micKind === 'bass' && heard.kept.length) S.micRise = median(heard.kept.map((k) => k.level));
     save(S);
     ui.error = null;
     let sub = 'Deine Tendenz beim Mitspielen: ' + tendText(tend) + ' (auf etwa ±' + r.unc + ' ms genau, Streuung ±' + r.scatter + ' ms, Tempo ' + c.bpm + ').';
-    sub += '\nGemessen wird weiter gegen den Klick (Verzögerung ' + base + ' ms, ohne Spielen gemessen).';
-    if (S.calHand.mic) sub += ' Dein persönlicher Nullpunkt steht auf ' + fmtMs(S.calHand.mic) + '.';
+    if (ref !== base) {
+      sub += '\nGemessen gegen den mitgehörten Klick der App (kam nach ' + ref + ' ms an).';
+      if (Math.abs(ref - base) >= 5) sub += ' Ohne Spielen gemessen waren es ' + base + ' ms: Die Verzögerung schwankt auf diesem Gerät um ' + Math.abs(ref - base) + ' ms. „Messen" am besten wiederholen.';
+    } else {
+      sub += '\nGemessen wird weiter gegen den Klick (Verzögerung ' + base + ' ms, ' + (m === 'mic' ? 'ohne Spielen' : 'mit dem Mikrofon') + ' gemessen).';
+    }
+    if (S.calHand[m]) sub += ' Dein persönlicher Nullpunkt steht auf ' + fmtMs(S.calHand[m]) + '.';
     // Spielgefühl macht einige zehn Millisekunden aus. Viel mehr heißt: Der Aufbau passt nicht zur
     // Messung (Kopfhörer, Bluetooth, anderes Mikrofon). Das lässt sich nicht als Nullpunkt übernehmen.
     const fits = Math.abs(tend) <= TEND_MAX;
     if (!fits) sub += '\nDas ist viel mehr, als Spielgefühl ausmacht. Hat sich seit der Messung der Aufbau geändert (Kopfhörer, Bluetooth, anderes Mikrofon)? Dann neu messen.';
     else if (Math.abs(tend) >= 8) sub += '\nWillst du so gespielt als genau gelten lassen, übernimm die Tendenz als persönlichen Nullpunkt.';
     if (r.warn) sub += '\nDas war recht ungleichmäßig. Am besten wiederholen.';
-    ui.calResult = { big: (tend > 0 ? '+' : tend < 0 ? '−' : '') + Math.abs(Math.round(tend)) + ' ms', sub, adopt: fits && Math.round(tend) !== (S.calHand.mic || 0) ? Math.round(tend) : null };
+    ui.calResult = { big: (tend > 0 ? '+' : tend < 0 ? '−' : '') + Math.abs(Math.round(tend)) + ' ms', sub, mode: m, adopt: fits && Math.round(tend) !== (S.calHand[m] || 0) ? Math.round(tend) : null };
   } else {
     S.cal[c.mode] = r.offset;
     S.calHand[c.mode] = 0;
     S.calUnc[c.mode] = r.unc;
     S.calRoute[c.mode] = route;
     if (c.mode === 'mic') S.micAuto = false;
+    if (c.mode === 'tap') S.tapAuto = false;
     // Wie laut die Töne waren: Daran misst die Hörweise Bass später, was als Anschlag zählt.
     if (c.mode === 'mic') S.micRise = S.micKind === 'bass' && heard.kept.length ? median(heard.kept.map((k) => k.level)) : null;
     save(S);
@@ -1420,11 +1476,14 @@ function finishCal() {
     let sub = 'Versatz für ' + MODE_NAME[c.mode] + ' gespeichert, auf etwa ±' + r.unc + ' ms genau.\n' + r.n + ' Schläge gemessen in Tempo ' + c.bpm + ', Streuung ±' + r.scatter + ' ms.';
     if (r.dupes > 0 && c.mode === 'mic') sub += '\n' + r.dupes + '× zwei Ereignisse zu einem Klick, gezählt hat jeweils das passendere.';
     if (r.warn) sub += '\nDas ist recht ungenau. Am besten wiederholen.';
+    if (c.echo) sub += '\nDie App hat ihren eigenen Klick mitgehört (nach ' + Math.round(c.echo.at * 1000) + ' ms) und ihn nicht gezählt.';
     if (c.mode === 'mic') sub += '\nDarin steckt auch deine Spielweise. Genauer: zuerst „Messen" (ohne Spielen), danach zeigt „Mitspielen" deine Tendenz.';
+    if (c.mode === 'tap') sub += '\nDarin steckt auch, wie du tippst. Genauer: Mikrofon und Tippen messen lassen, danach zeigt „Mitspielen" deine Tendenz.';
     const reported = Math.round(audio.outputLatency() * 1000);
     if (reported) sub += '\nZum Vergleich: Der Browser meldet ' + reported + ' ms Tonverzögerung.';
     ui.calResult = { big: fmtMs(S.cal[c.mode]), sub };
   }
+  if (c.echo && S.micKind === 'hell' && ui.calResult) ui.calResult.sub += '\nBeim Üben mit Klatschen über Lautsprecher zählt der mitgehörte Klick als Schlag. Zum Üben Kopfhörer verwenden; die Kalibrierung gilt dann aber nicht mehr (anderer Tonweg).';
   if (c.mode === 'mic') ui.calDiag = calDiag(c, heard);
   renderSettings();
 }
@@ -1468,6 +1527,41 @@ function finishLoop(c, route) {
   renderSettings();
 }
 
+// Tippen messen: Abstand von Tipp und Klopfen plus die ohne Spielen gemessene Verzögerung von
+// Lautsprecher und Mikrofon (siehe evaluateKnock in calib.js).
+function finishKnock(c, route) {
+  const r = evaluateKnock(c.taps, c.knocks);
+  const loopMs = S.cal.mic - (S.calHand.mic || 0);
+  if (!r.ok && r.reason !== 'streuung') {
+    ui.calResult = { big: '–', sub: 'Nur ' + r.n + ' von ' + c.taps.length + ' Tipps hat das Mikrofon als Klopfen gehört.\nKräftiger tippen (Fingerkuppe oder Fingernagel), still sein und noch einmal messen.' };
+  } else if (!r.ok) {
+    ui.calResult = { big: '–', sub: 'Tipp und Klopfen liegen zu unterschiedlich auseinander (±' + fmtTenth(r.scatter) + ' ms, erlaubt sind ±' + KNOCK_REJECT + ' ms), nichts gespeichert.\nRuhiger tippen und noch einmal messen.' };
+  } else {
+    const keep = measured('tap') ? S.calHand.tap || 0 : 0;
+    const offset = Math.round(r.diff + loopMs);
+    S.cal.tap = offset + keep;
+    S.calHand.tap = keep;
+    S.calUnc.tap = Math.max(1, Math.round(Math.hypot(r.unc, S.calUnc.mic || 1)));
+    S.calRoute.tap = route;
+    S.tapAuto = true;
+    save(S);
+    ui.error = null;
+    let sub = 'Versatz für Tippen gespeichert: ' + offset + ' ms, mit dem Mikrofon gemessen, ohne Klick.';
+    sub += '\n' + r.n + ' von ' + c.taps.length + ' Tipps mit Klopfen, Abstand Tipp zu Klopfen ' + fmtMs(r.diff) + ' ±' + fmtTenth(r.scatter) + ' ms' + (r.outliers ? ', ' + r.outliers + ' Ausreißer nicht gezählt' : '') + ', dazu ' + loopMs + ' ms Lautsprecher und Mikrofon.';
+    if (keep) sub += '\nDein persönlicher Nullpunkt (' + fmtMs(keep) + ') bleibt.';
+    sub += '\nGenau heißt jetzt: Du tippst in dem Moment, in dem du den Klick hörst. Wie du dazu tippst, zeigt dir „Mitspielen".';
+    if (r.warn) sub += '\nDas war recht ungleichmäßig. Am besten wiederholen.';
+    ui.calResult = { big: fmtMs(S.cal.tap), sub };
+  }
+  ui.calDiag = {
+    note: 'Je Tipp: Zeit der Berührung minus Zeit des Klopfens im Mikrofon:',
+    head: 'Letzte Tipp-Messung: ' + r.n + ' von ' + c.taps.length + ' Tipps mit Klopfen · ' + c.knocks.length + '× Klopfen gehört · Ergebnis ' + ui.calResult.big,
+    settings: c.mic && c.mic.settings ? micSettingsLine(c.mic.settings) : null,
+    lines: r.pairs.map((p, i) => 'Tipp ' + (i + 1) + ' ' + (p.knock === null ? 'kein Klopfen' : 'Tipp minus Klopfen ' + fmtMs((p.tap - p.knock) * 1000))),
+  };
+  renderSettings();
+}
+
 function fmtTenth(v) {
   return String(Math.round(v * 10) / 10).replace('.', ',');
 }
@@ -1482,7 +1576,8 @@ function tendText(ms) {
 // Welche Anschläge der Kalibrierung zählen (siehe calib.js).
 function calHeard(c) {
   if (c.mode !== 'mic') return selectHits(c.taps.map((t) => ({ t, level: 0 })), c.tRun, c.tEnd, false);
-  return selectHits(c.notes, c.tRun, c.tEnd, S.micKind === 'bass');
+  const notes = c.echo ? c.notes.filter((k) => !c.echo.echo.has(k.t)) : c.notes;
+  return selectHits(notes, c.tRun, c.tEnd, S.micKind === 'bass');
 }
 
 // Protokoll der Kalibrierung mit Mikrofon für die Diagnose: jedes Ereignis mit seiner Lage zum
@@ -1491,8 +1586,8 @@ function calDiag(c, heard) {
   const events = [];
   const keep = new Set(heard.kept);
   for (const k of c.notes) {
-    const state = keep.has(k) ? 'gewertet' : k.t < c.tRun - 0.12 ? 'im Einzählen, nicht gewertet' : k.t > c.tEnd + 0.1 ? 'nach dem letzten Klick, nicht gewertet' : 'viel leiser als die Töne, nicht gewertet (nötig ' + heard.need.toFixed(4) + ')';
-    events.push({ t: k.t, text: 'Anschlag · Pegel ' + k.level.toFixed(4) + ' · Stärke ' + k.flux.toFixed(1) + ' · ' + state });
+    const state = keep.has(k) ? 'gewertet' : c.echo && c.echo.echo.has(k.t) ? 'Klick der App, mitgehört, nicht gewertet' : k.t < c.tRun - 0.12 ? 'im Einzählen, nicht gewertet' : k.t > c.tEnd + 0.1 ? 'nach dem letzten Klick, nicht gewertet' : 'viel leiser als die Töne, nicht gewertet (nötig ' + heard.need.toFixed(4) + ')';
+    events.push({ t: k.t, text: 'Anschlag · ' + (S.micKind === 'bass' ? 'Pegel ' + k.level.toFixed(4) + ' · Stärke ' + k.flux.toFixed(1) + ' · ' : '') + state });
   }
   // Von dem, was die Erkennung selbst verworfen hat, je Klick nur das Lauteste: Sonst füllen die
   // leisen Reste der App-Töne das Protokoll.
@@ -1515,7 +1610,7 @@ function calDiag(c, heard) {
     return where + ' ' + (off < 0 ? '−' : '+') + Math.abs(off) + ' ms · ' + e.text;
   });
   return {
-    head: 'Letzte Kalibrierung Mikrofon: hört auf ' + (KIND_NAME[S.micKind] || '?') + ' · Empfindlichkeit ' + S.sens + ' · ' + heard.kept.length + ' von ' + CAL_BARS * BEATS + ' gewertet · Ergebnis ' + ui.calResult.big,
+    head: 'Letzte Kalibrierung Mikrofon: hört auf ' + (KIND_NAME[S.micKind] || '?') + ' · Empfindlichkeit ' + S.sens + ' · ' + heard.kept.length + ' Anschläge zu ' + CAL_BARS * BEATS + ' Klicks' + (c.echo ? ' · Klick der App mitgehört nach ' + Math.round(c.echo.at * 1000) + ' ms' : '') + ' · Ergebnis ' + ui.calResult.big,
     settings: c.mic && c.mic.settings ? micSettingsLine(c.mic.settings) : null,
     lines,
   };
@@ -1530,7 +1625,7 @@ function abortCal() {
 }
 
 function calTap(e) {
-  if (!cal || cal.mode !== 'tap') return;
+  if (!cal || (cal.mode !== 'tap' && cal.mode !== 'knock')) return;
   cal.taps.push(audio.at(e.timeStamp));
   const pad = $('#cal-pad');
   pad.classList.add('hit');
@@ -1551,12 +1646,32 @@ function checkRoute() {
   const now = performance.now();
   if (now - (session.routeAt || 0) < 1000) return;
   session.routeAt = now;
+  if (session.mode === 'mic' && S.micKind === 'hell' && !session.echo) checkEcho();
   const w = routeChanged(S.calRoute[session.mode], currentRoute(session.mic, session.mode));
   if (w) {
     session.routeWarn = w;
     renderEval();
   }
 }
+// Hört das Mikrofon den Klick der App mit? Dann liegt zu fast jedem Klick ein Anschlag im immer
+// gleichen Abstand (siehe lockedCluster). In der Hörweise Klatschen zählt er sonst als Schlag.
+function checkEcho() {
+  const now = audio.now();
+  const clicks = loop.history.filter((h) => h.t < now - 0.3);
+  if (clicks.length < 4) return;
+  const offs = [];
+  for (const t of session.raw) {
+    const h = clicks.find((x) => t >= x.t - x.beatDur / 4 && t < x.t + (x.beatDur * 3) / 4);
+    if (h) offs.push({ d: t - h.t, k: h.b });
+  }
+  const c = lockedCluster(offs, clicks.length);
+  if (c) {
+    session.echo = c.at;
+    session.totals.echo = c.at;
+    renderEval();
+  }
+}
+
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
   navigator.mediaDevices.addEventListener('devicechange', () => { if (session) session.routeAt = 0; });
 }
@@ -1870,12 +1985,13 @@ $$('[data-nudge]').forEach((b) => b.addEventListener('click', () => {
 
 $('#cal-adopt').addEventListener('click', () => {
   const r = ui.calResult;
-  if (cal || starting || !r || typeof r.adopt !== 'number' || S.cal.mic === null) return;
-  const base = S.cal.mic - (S.calHand.mic || 0);
-  S.calHand.mic = r.adopt;
-  S.cal.mic = base + r.adopt;
+  const m = r && r.mode;
+  if (cal || starting || !r || typeof r.adopt !== 'number' || !m || S.cal[m] === null) return;
+  const base = S.cal[m] - (S.calHand[m] || 0);
+  S.calHand[m] = r.adopt;
+  S.cal[m] = base + r.adopt;
   save(S);
-  r.sub += '\nÜbernommen: Dein persönlicher Nullpunkt steht auf ' + fmtMs(r.adopt) + '. Zurück auf den Klick mit „auf 0" unter „Mikrofon von Hand".';
+  r.sub += '\nÜbernommen: Dein persönlicher Nullpunkt steht auf ' + fmtMs(r.adopt) + '. Zurück auf den Klick mit „auf 0" unter „' + MODE_NAME[m] + ' von Hand".';
   r.adopt = null;
   renderSettings();
 });

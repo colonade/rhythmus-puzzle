@@ -108,8 +108,8 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr: Die
   Zeit eines Basstons wird seit 0.21 anders bestimmt, im Mittel rund 4 ms anders. Also einmal neu kalibrieren.
   Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
-  gilt laid back später als genau (ein Profi kam je nach Spielweise auf −7 oder +24 ms). Beim Mikrofon
-  trennt die App deshalb seit 0.23 die Verzögerung des Geräts von der Spielweise:
+  gilt laid back später als genau (ein Profi kam je nach Spielweise auf −7 oder +24 ms). Die App trennt
+  deshalb die Verzögerung des Geräts von der Spielweise, seit 0.23 beim Mikrofon, seit 0.24 auch beim Tippen:
   - **Messen (ohne Spielen):** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in
     unregelmäßigen Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem
     ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer
@@ -128,10 +128,24 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     geänderter Aufbau (Kopfhörer, Bluetooth); das lässt sich nicht übernehmen. Ohne Messung (etwa mit
     Kopfhörern) wird Mitspielen wie bisher selbst zum Versatz. In der Hörweise „Bass" lernt die App beim
     Mitspielen außerdem, wie laut der Spieler spielt; sonst in der ersten Runde mit Mikrofon.
+    Läuft der Klick über den Lautsprecher, hört das Mikrofon in der Hörweise „Klatschen" ihn mit. Er kommt
+    immer im selben Abstand an, auf Bruchteile einer Millisekunde gleich; so gleichmäßig spielt kein Mensch.
+    Liegt bei mindestens 40 % der Klicks ein Ereignis innerhalb von ±1,5 ms im selben Abstand, gilt es als
+    mitgehörter Klick: Er wird nicht gewertet, und die Tendenz wird gegen ihn bestimmt (das ist die
+    Verzögerung genau dieser Sitzung). Weicht sie um 5 ms oder mehr von der Messung ab, sagt die App das.
+    Die Tendenz wird auf den nächsten Klick bezogen (150 ms vor einem Klick, nicht 680 ms nach dem vorigen).
+    Beim Üben erkennt die App den mitgehörten Klick genauso und weist darauf hin; werten kann sie die
+    Runde dann nicht sauber, weil ein Klatschen genau auf dem Klick von ihm nicht zu trennen ist.
+  - **Tippen messen:** Man klopft 16-mal auf das Feld, ohne Klick. Jeder Tipp ist zugleich ein Geräusch:
+    Das Mikrofon hört es um seine Eingangsverzögerung später, der Bildschirm meldet ihn um seine
+    Verzögerung später. Der Abstand beider Meldungen (Median, Ausreißer fallen heraus, höchstens ±10 ms
+    Streuung) plus die ohne Spielen gemessene Verzögerung von Lautsprecher und Mikrofon ist genau der
+    Versatz, den Tippen braucht: Verzögerung des Bildschirms plus die des Lautsprechers. Geht deshalb nur,
+    wenn das Mikrofon vorher gemessen wurde, auf demselben Tonweg. Mit der Tastatur geht es genauso (die
+    Taste klickt hörbar). Danach zeigt „Mitspielen" beim Tippen die Tendenz, wie beim Mikrofon.
   - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt; „auf 0" nimmt
     alles Nachgestellte und einen persönlichen Nullpunkt zurück. Kleinerer Versatz heißt: Dieselben
-    Schläge gelten als später. Für das Tippen bleibt nur Mitspielen und Nachstellen, weil sich die
-    Verzögerung des Touchscreens ohne Spieler nicht messen lässt.
+    Schläge gelten als später.
 - **Auswertung einer Runde:** Neben den Treffern stehen getrennt die **Tendenz** (Median der Abweichungen:
   wo man im Mittel liegt) und die **Gleichmäßigkeit** (robuste Standardabweichung, ±ms: wie stark man darum
   streut). Wer gleichmäßig 20 ms hinter dem Klick spielt, hat ein Gefühl, keinen Wackler. Unterscheidet sich
