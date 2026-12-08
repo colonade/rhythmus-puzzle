@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.33">
+<meta name="rp-version" content="0.34">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.33">
+<link rel="stylesheet" href="css/app.css?v=0.34">
 </head>
 <body>
 <div class="app">
@@ -98,6 +98,14 @@
 <button type="button" data-eval="off" aria-pressed="true">Aus</button>
 <button type="button" data-eval="tap" aria-pressed="false">Tippen</button>
 <button type="button" data-eval="mic" aria-pressed="false">Mikrofon</button>
+</div>
+</div>
+
+<div class="eval" id="kind-row" hidden>
+<span class="eval-label" id="kind-label">Hört auf</span>
+<div class="seg mic-kind" role="group" aria-labelledby="kind-label">
+<button type="button" data-kind="bass" aria-pressed="false">Bass</button>
+<button type="button" data-kind="hell" aria-pressed="false">Klatschen</button>
 </div>
 </div>
 
@@ -228,7 +236,7 @@
 <p class="hint">Kleinerer Versatz heißt: Dieselben Schläge gelten als später. Wie du zum Klick liegst (on top, laid back), zeigt die Auswertung jeder Runde als Tendenz. Dort lässt sie sich als persönlicher Nullpunkt übernehmen; „auf 0" nimmt das zurück.</p>
 <div class="row">
 <span id="mic-kind-label">Mikrofon hört auf</span>
-<div class="seg" id="mic-kind" role="group" aria-labelledby="mic-kind-label">
+<div class="seg mic-kind" id="mic-kind" role="group" aria-labelledby="mic-kind-label">
 <button type="button" data-kind="bass" aria-pressed="false">Bass</button>
 <button type="button" data-kind="hell" aria-pressed="false">Klatschen</button>
 </div>
@@ -292,7 +300,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.33"></script>
-<script src="js/boot.js?v=0.33"></script>
+<script type="module" src="js/app.js?v=0.34"></script>
+<script src="js/boot.js?v=0.34"></script>
 </body>
 </html>

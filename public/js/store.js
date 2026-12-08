@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.33';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.34';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -20,6 +20,7 @@ export function defaults() {
     sens: 'mittel', // Mikrofon-Empfindlichkeit
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
     micRise: null, // wie laut die Töne beim Kalibrieren des Mikrofons waren (Hörweise Bass)
+    micLeak: 0, // Hörweise Bass: wie viel der App-Töne über Lautsprecher in den Tiefen ankommt (beim Einzählen gelernt)
     micAuto: false, // Mikrofon-Versatz ohne Spielen gemessen (die App hört ihren eigenen Klick)
     tapAuto: false, // Tipp-Versatz mit dem Mikrofon gemessen (es hört das Klopfen der Tipps)
     calHand: { tap: 0, mic: 0 }, // was vom Versatz von Hand nachgestellt ist, in ms
@@ -71,6 +72,7 @@ export function sanitize(raw) {
   s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
   s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;
   s.micRise = s.micKind === 'bass' && Number(raw.micRise) > 0 && Number(raw.micRise) < 2 ? Number(raw.micRise) : null;
+  s.micLeak = s.micKind === 'bass' && Number(raw.micLeak) > 0 && Number(raw.micLeak) <= 0.5 ? Number(raw.micLeak) : 0;
   for (const mode of ['tap', 'mic']) {
     const v = raw.cal ? raw.cal[mode] : null; // nur eine echte Zahl; '' oder false wären sonst 0 ms
     // Ältere Fassungen haben den Versatz gegen eine andere Uhr gemessen: neu kalibrieren.

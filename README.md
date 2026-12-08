@@ -150,10 +150,16 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Hört das Mikrofon in der Hörweise „Klatschen" den Klick der App mit (über Lautsprecher), erkennt die App das
   an seiner maschinellen Gleichmäßigkeit (bei mindestens 40 % der Klicks ein Ereignis auf ±1,5 ms im selben
   Abstand) und weist darauf hin; sauber werten kann sie die Runde dann nicht.
-- **Einstellungen, „Mikrofon hört auf":** Vor dem Messen des Mikrofons wählen.
+- **„Mikrofon hört auf" (Einstellungen, seit 0.34 auch beim Üben unter „Hört auf", wenn mit Mikrofon
+  bewertet wird):** Bass oder Klatschen. Gemessen wird für beide gleich.
   - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
-    sich selbst bewertet. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
+    sich selbst bewertet. Ein kleiner Rest dieser hohen Töne kommt über den Handylautsprecher trotzdem in
+    den Tiefen an (Klirren). Seit 0.34 lernt die Erkennung beim Einzählen, wo nur die App spielt, wie groß
+    dieser Rest im Verhältnis zu den Höhen ist (Mittelwert der Töne im Einzählen, gespeichert für die
+    nächste Runde). Spielt die App gerade, zählt ein Anschlag nur, wenn er mindestens dreimal so viel
+    ist wie dieser Rest. Vorher hat die App ihre eigenen Töne als Treffer gewertet, sobald man eine Weile
+    nicht spielte. Die Diagnose zeigt den gelernten Rest unter „Sperre gegen App-Töne". Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
     ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie

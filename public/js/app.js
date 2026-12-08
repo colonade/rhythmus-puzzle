@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.33';
-import * as audio from './audio.js?v=0.33';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.33';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.33';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.33';
-import { startMic, SENSITIVITY } from './mic.js?v=0.33';
-import { load, save, MIX_MAX } from './store.js?v=0.33';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.34';
+import * as audio from './audio.js?v=0.34';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.34';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.34';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.34';
+import { startMic, SENSITIVITY } from './mic.js?v=0.34';
+import { load, save, MIX_MAX } from './store.js?v=0.34';
 
-const VERSION = '0.33';
+const VERSION = '0.34';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -258,8 +258,18 @@ function summaryText(t) {
   return sub;
 }
 
+// Worauf das Mikrofon hört: wählbar in den Einstellungen und beim Üben (bei „Bewerten: Mikrofon")
+function renderKind() {
+  $$('.mic-kind button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.kind === S.micKind));
+    b.disabled = starting || !!cal || !!session;
+  });
+}
+
 function renderEval() {
   const mode = S.evalMode;
+  $('#kind-row').hidden = mode !== 'mic';
+  renderKind();
   $$('#eval-mode button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.eval === mode));
     b.disabled = starting;
@@ -464,6 +474,7 @@ function diagText() {
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
       if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · gelernter Pegel ' + (d.micRise ? d.micRise.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
+      if (d.kind === 'bass') lines.push('Sperre gegen App-Töne: ' + (d.leak ? 'Rest ' + d.leak.v.toFixed(3) + ' aus ' + d.leak.n + ' Tönen im Einzählen' + (d.leak.n < 2 ? ' (zu wenige, alter Wert bleibt)' : '') : 'nichts gelernt'));
       if (d.micSettings) lines.push(micSettingsLine(d.micSettings));
     }
     lines.push('Verlauf (T = Takt, S = Schlag):');
@@ -534,10 +545,7 @@ function renderSettings() {
     b.textContent = mine ? 'Abbrechen' : 'Messen';
     b.disabled = !mine && (starting || !!cal);
   });
-  $$('#mic-kind button').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.kind === S.micKind));
-    b.disabled = starting || !!cal;
-  });
+  renderKind();
   $('#mic-kind-hint').textContent = KIND_HINT[S.micKind || 'none'];
   $('#settings-back').textContent = '‹ Zurück zu ' + VIEW_NAME[ui.prev];
   $('#tol').value = String(S.tol);
@@ -638,7 +646,12 @@ function pump() {
     if (clickMode === 'off' && (countIn || (session && !S.tone))) clickMode = 'beat';
     playClick(clickMode, t, i, beatDur);
     // Schon einen Schlag vor dem ersten gewerteten Schlag annehmen, damit ein früher Einsatz zählt.
-    if (session && b === 0) session.t0 = t; // Beginn des ersten gewerteten Takts (für das Verdecken)
+    if (session && b === 0) {
+      session.t0 = t; // Beginn des ersten gewerteten Takts (für das Verdecken)
+      // Bis kurz vor dem ersten gewerteten Schlag spielt nur die App: Die Erkennung lernt, wie viel
+      // ihrer Töne im Mikrofon ankommt. Der Klang dieses Schlags kommt um den Versatz später an.
+      if (session.mic && S.micKind === 'bass') session.mic.learnUntil(t + session.cal - 0.04);
+    }
     if (session && session.judge.from === Infinity && b >= -1) session.judge.from = (b === -1 ? t + beatDur : t) - MAX_WINDOW;
     if (!countIn) {
       const code = S.bar[i];
@@ -720,6 +733,7 @@ async function startLoop() {
         raw: [], // Zeiten aller Anschläge, um einen mitgehörten Klick der App zu erkennen
         stats0: audio.playbackStats(), // Aussetzer laut Browser zu Beginn der Runde
         echo: null, // so lange nach dem Klick hört das Mikrofon den Klick der App (s)
+        leak: null, // Hörweise Bass: beim Einzählen gelernter Rest der App-Töne { v, n }
         mic: null,
         scope: { lv: [], marks: [] }, // Eingangsanzeige beim Mikrofon: Pegel und erkannte Anschläge
       };
@@ -729,6 +743,12 @@ async function startLoop() {
         sens: S.sens,
         kind: S.micKind,
         reference: S.micRise,
+        leak: S.micKind === 'bass' ? S.micLeak : 0,
+        onLeak: (v, n) => {
+          if (session !== fresh) return;
+          fresh.leak = { v, n };
+          if (n >= 2) S.micLeak = v; // gespeichert wird am Ende der Runde
+        },
         onOnset: (t, info) => {
           if (session !== fresh) return;
           fresh.pending = null;
@@ -827,7 +847,7 @@ function stopLoop() {
     learnLoudness(session);
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t) } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
     renderBars();
@@ -1848,10 +1868,11 @@ $$('#eval-mode button').forEach((b) => b.addEventListener('click', () => {
 
 $('#goto-cal').addEventListener('click', () => switchView('einstellungen'));
 
-$$('#mic-kind button').forEach((b) => b.addEventListener('click', () => {
-  if (cal || starting || b.dataset.kind === S.micKind) return;
+$$('.mic-kind button').forEach((b) => b.addEventListener('click', () => {
+  if (cal || starting || session || b.dataset.kind === S.micKind) return;
   S.micKind = b.dataset.kind;
   S.micRise = null; // die Lautstärke der Töne gehört zur Hörweise
+  S.micLeak = 0;
   if (S.micAuto && S.cal.mic !== null) {
     // Ohne Spielen gemessen hängt nicht von der Hörweise ab, es bleibt. Ein persönlicher Nullpunkt
     // gehörte zum anderen Instrument und gilt nicht mehr.
@@ -1867,6 +1888,7 @@ $$('#mic-kind button').forEach((b) => b.addEventListener('click', () => {
   ui.calResult = null;
   save(S);
   renderSettings();
+  renderEval();
 }));
 
 // Testaufnahme: zehn Sekunden vom Mikrofon, während der Takt läuft. Die Datei bleibt auf dem Gerät,

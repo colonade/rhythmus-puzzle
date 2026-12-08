@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.33';
-import { audioSession } from './audio.js?v=0.33';
+import { SENSITIVITY } from './sensitivity.js?v=0.34';
+import { audioSession } from './audio.js?v=0.34';
 
 export { SENSITIVITY };
 
@@ -11,19 +11,20 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.33';
+const VERSION = '0.34';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
 //   onPending(t)              vorläufig: um t herum kam etwas, noch nicht geprüft (nur Hörweise Bass)
 //   onInfo(meldung)           erkannt, aber nicht gewertet (Abdämpfen, zu leise); nur für die Diagnose
+//   onLeak(rest, n)           Hörweise Bass: gelernter Rest der App-Töne in den Tiefen (n Töne im Einzählen)
 //   onLevel(pegel, t)         höchster Ausschlag (0…1) der letzten ~11 ms bis t, für die Eingangsanzeige
 //   onStale(fassung)          das Worklet gehört zu einer anderen Fassung der App
 //   onCapture(werte, ab)      ein Stück der Aufnahme, ab = Zeit des ersten Werts: bei kind 'capture'
 //                             immer, sonst mit capture: true, bis stopCapture() aufgerufen wird
 // sens: Empfindlichkeit, kind: 'bass', 'hell' oder 'capture' (keine Erkennung, nur Aufnahme)
 // reference: wie laut die Töne des Spielers sind, aus der Kalibrierung (nur Hörweise Bass).
-export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCapture, onLevel, capture, sens, kind, reference }) {
+export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCapture, onLevel, onLeak, capture, sens, kind, reference, leak }) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Dieser Browser gibt das Mikrofon nicht frei (HTTPS nötig).');
   }
@@ -49,7 +50,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.33', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.34', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -60,12 +61,13 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     node = new AudioWorkletNode(ctx, 'onset-detector', {
       numberOfInputs: 1,
       numberOfOutputs: 0,
-      processorOptions: { kind, ...(table[sens] || table.mittel), reference: reference || 0, capture: !!capture, level: !!onLevel },
+      processorOptions: { kind, ...(table[sens] || table.mittel), reference: reference || 0, capture: !!capture, level: !!onLevel, leak: leak || 0 },
     });
     // Zeit des Anschlags auf der Audio-Uhr. Den Versatz misst die Kalibrierung.
     node.port.onmessage = (e) => {
       const m = e.data || {};
       if (m.lv !== undefined) { if (onLevel) onLevel(m.lv, m.at); }
+      else if (m.leak !== undefined) { if (onLeak) onLeak(m.leak, m.n); }
       else if (m.cap !== undefined) { if (onCapture) onCapture(m.cap, m.from); }
       else if (m.t !== undefined) onOnset(m.t, m);
       else if (m.pending !== undefined) { if (onPending) onPending(m.pending); }
@@ -82,6 +84,10 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     stream, // für die Testaufnahme
     inputLatency,
     settings, // was der Browser am Mikrofon wirklich eingestellt hat, für die Diagnose
+    // Bis zu dieser Zeit (Audio-Uhr, wie das Mikrofon sie sieht) spielt nur die App: Rest ihrer Töne lernen
+    learnUntil(t) {
+      node.port.postMessage({ learnUntil: t });
+    },
     // Aufnahme neben der Erkennung beenden (capture: true beim Start)
     stopCapture() {
       node.port.postMessage({ capture: false });

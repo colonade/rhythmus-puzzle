@@ -62,6 +62,13 @@ const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie d
 const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
 const APP_FROM = 2000; // Hz: darüber liegen die Töne der App
 const APP_GATE = 0.01; // beim Kalibrieren: Spielt die App gerade, muss ein Ton mindestens 1 % so laut sein wie sie, denn ein Rest ihrer Töne kommt auch in den Tiefen an
+// Eigene Töne der App über Lautsprecher: Sie liegen über 2 kHz, aber ein kleiner Rest kommt auch
+// in den Tiefen an (Lautsprecher und Gehäuse klirren). Wie groß dieser Rest im Verhältnis ist, lernt
+// die Erkennung beim Einzählen, wo nur die App spielt. Danach zählt ein Anschlag, während die App
+// spielt, nur, wenn er deutlich mehr ist als dieser Rest.
+const LEAK_MARGIN = 3; // so viel lauter als der zu erwartende Rest muss ein Anschlag sein
+const LEAK_MAX = 0.5; // mehr Rest ist unglaubwürdig (dann hat jemand im Einzählen gespielt)
+const LEAK_MIN_N = 2; // so viele App-Töne im Einzählen braucht es zum Lernen
 const EARLY = 0.5; // liegt ein Ansatz schon beim Feststehen unter der Hälfte des Nötigen, wird er sofort verworfen
 const WEAK_MIN = 3; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für die Diagnose gemeldet
 
@@ -143,6 +150,11 @@ class OnsetDetector extends AudioWorkletProcessor {
     // dass der Rest eines App-Tons als Anschlag zählt. Danach reicht der Vergleich mit dem Spieler,
     // und laute Hi-Hat oder Snare der App sollen keinen leisen Ton verdrängen.
     this.appGate = o.reference ? 0 : APP_GATE;
+    this.leak = Math.min(LEAK_MAX, o.leak > 0 ? o.leak : 0); // gelernter Rest der App-Töne (Verhältnis)
+    // Bis zu dieser Zeit (Audio-Uhr) spielt nur die App. Die App nennt sie erst kurz vor dem ersten
+    // gewerteten Schlag; bis dahin wird alles gesammelt. -1: fertig gelernt.
+    this.learnUntil = Infinity;
+    this.leaks = [];
     this.alive = true;
     this.last = -1;
     // Aufnahme zusätzlich zur Erkennung (Messtöne beim Tippen-Messen und beim Einzählen).
@@ -155,9 +167,10 @@ class OnsetDetector extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       if (e.data && e.data.stop) this.alive = false;
       if (e.data && e.data.capture === false) this.capturing = false;
+      if (e.data && e.data.learnUntil !== undefined) this.learnUntil = e.data.learnUntil;
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.33' });
+    this.port.postMessage({ ready: true, version: '0.34' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -277,6 +290,7 @@ class OnsetDetector extends AudioWorkletProcessor {
   }
 
   bassFrame(tEnd) {
+    this.finishLeak(tEnd);
     // Fenster in zeitlicher Reihenfolge zusammensetzen und transformieren
     const re = this.re;
     const im = this.im;
@@ -406,6 +420,7 @@ class OnsetDetector extends AudioWorkletProcessor {
         for (let i = 0; i < RECENT; i++) if (this.his[i] > hiNow) hiNow = this.his[i];
         const need = this.needed(hiNow);
         if (this.pending.rise <= EARLY * need) {
+          this.learnLeak(coarse, this.pending.rise, hiNow);
           // Schon jetzt klar zu leise (Rest eines App-Tons, Griffgeräusch): gleich verwerfen, ohne
           // die Sperrzeit auszulösen. Sonst ginge ein Ton verloren, der kurz danach gespielt wird.
           this.port.postMessage({ weak: coarse - COARSE_LATE, flux: this.pending.flux, level: this.pending.rise, why: 'leise', gate: need });
@@ -728,7 +743,23 @@ class OnsetDetector extends AudioWorkletProcessor {
   // So laut muss ein Anschlag mindestens sein: fester Mindestpegel, ein Fünftel der Töne des
   // Spielers und, solange deren Lautstärke unbekannt ist, ein Hundertstel dessen, was die App gerade spielt.
   needed(hi) {
-    return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate);
+    return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate, hi * this.leak * LEAK_MARGIN);
+  }
+
+  // Beim Einzählen: Verhältnis Tiefen zu Höhen jedes Ansatzes, den ein App-Ton auslöst
+  learnLeak(at, rise, hi) {
+    if (!(at <= this.learnUntil) || !(hi > 0) || this.leaks.length >= 200) return;
+    this.leaks.push({ at, r: rise / hi });
+  }
+
+  finishLeak(now) {
+    if (this.learnUntil < 0 || this.learnUntil === Infinity || now < this.learnUntil + LATE + 0.05) return;
+    const until = this.learnUntil;
+    this.learnUntil = -1;
+    const a = this.leaks.filter((e) => e.at <= until).map((e) => e.r).sort((x, y) => x - y);
+    if (a.length >= LEAK_MIN_N) this.leak = Math.min(LEAK_MAX, a[Math.floor((a.length - 1) / 2)]);
+    this.port.postMessage({ leak: this.leak, n: a.length });
+    this.leaks = [];
   }
 
   // Meldet wartende Anschläge, sobald genug Klang danach vorliegt: genaue Zeit, Lautstärke,
@@ -740,6 +771,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       // Ob danach Klang bleibt, wird am ersten Sprung gemessen: Daran ist die Grenze DAMP
       // ausgemessen, und beim Abdämpfen gibt es keinen neuen Ton, an dem sich refine() festmacht.
       const kept = this.keptAt(this.firstJump(c.coarse));
+      this.learnLeak(c.coarse, c.rise, c.hi);
       const gate = this.needed(c.hi);
       if (c.rise <= gate) {
         this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'leise', gate });
