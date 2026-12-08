@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.31';
-import * as audio from './audio.js?v=0.31';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.31';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.31';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, CHIRP_HIGH, LOOP_DB, LOOP_REJECT, ROUND_N, ROUND_WINDOW, loopPings, makeChirp, measureLoop, measureRound, evaluateLoop, joinCapture } from './loopback.js?v=0.31';
-import { startMic, SENSITIVITY } from './mic.js?v=0.31';
-import { load, save, MIX_MAX } from './store.js?v=0.31';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.32';
+import * as audio from './audio.js?v=0.32';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.32';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.32';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.32';
+import { startMic, SENSITIVITY } from './mic.js?v=0.32';
+import { load, save, MIX_MAX } from './store.js?v=0.32';
 
-const VERSION = '0.31';
+const VERSION = '0.32';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -242,7 +242,7 @@ function summaryText(t) {
   if (t.total - t.n) first += ' · ' + (t.total - t.n) + ' nicht gespielt';
   if (t.extra) first += ' · ' + t.extra + ' zu viel';
   let sub = first;
-  if (mid === null) return sub + '\nNoch kein Schlag erkannt.' + (t.roundLoop ? '\n' + roundLoopText(t.roundLoop) : '');
+  if (mid === null) return sub + '\nNoch kein Schlag erkannt.';
   sub += '\nTendenz: ' + (Math.abs(mid) < 3 ? 'genau auf dem Klick' : tendText(mid));
   if (devs.length >= 4) sub += ' · Gleichmäßigkeit ±' + Math.round(robustSd(devs)) + ' ms';
   // Tendenz je Lage im Schlag, wenn sie sich deutlich unterscheidet (z. B. Offbeats später)
@@ -254,7 +254,6 @@ function summaryText(t) {
     }
   }
   if (devs.length >= 8 && Math.abs(mid) > 40) sub += '\nDauerhaft daneben? Dann in den Einstellungen neu messen.';
-  if (t.roundLoop) sub += '\n' + roundLoopText(t.roundLoop);
   if (t.echo) sub += '\nDas Mikrofon hört den Klick der App mit (immer ' + Math.round(t.echo * 1000) + ' ms nach dem Klick). Er zählt dann als Schlag: Beim Klatschen Kopfhörer verwenden.';
   return sub;
 }
@@ -459,7 +458,6 @@ function diagText() {
     lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null) + ' · Median ' + fmtMs(d.totals.devs && d.totals.devs.length ? median(d.totals.devs) : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
-      if (d.roundLoop) lines.push('Selbstmessung beim Einzählen: ' + (d.roundLoop.ok ? d.roundLoop.ms + ' ms' : 'nicht gehört') + ' · gespeichert ' + d.roundLoop.stored + ' ms · ' + d.roundLoop.n + ' von 3 Messtönen verlässlich' + (d.roundLoop.n ? ', Abstand ' + String(d.roundLoop.spread).replace('.', ',') + ' ms' : ''));
       if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · gelernter Pegel ' + (d.micRise ? d.micRise.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
       if (d.micSettings) lines.push(micSettingsLine(d.micSettings));
     }
@@ -529,7 +527,7 @@ function renderSettings() {
   $$('[data-cal]').forEach((b) => {
     const mine = (cal && cal.mode === b.dataset.cal) || startingFor === 'cal:' + b.dataset.cal;
     b.textContent = mine ? 'Abbrechen' : 'Messen';
-    b.disabled = !mine && (starting || !!cal || (b.dataset.cal === 'loop' && !S.micKind));
+    b.disabled = !mine && (starting || !!cal);
   });
   $$('#mic-kind button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.kind === S.micKind));
@@ -616,7 +614,6 @@ function playClick(mode, t, i, beatDur) {
 function pump() {
   const ctx = audio.getCtx();
   audio.sync(); // die Uhr auch dann nachführen, wenn gerade kein Bild gezeichnet wird
-  if (session && session.chirps && !session.roundLoop && audio.now() > session.chirpsDone) roundLoopDone();
   // Nach einem Hänger nichts nachholen: Ausgelassene Schläge bleiben stumm und ungewertet,
   // der Takt läuft im Raster weiter. Sonst kämen alle verpassten Töne auf einmal.
   if (loop.nextT < ctx.currentTime) {
@@ -715,10 +712,6 @@ async function startLoop() {
         levels: [], // Pegel aller Anschläge, falls die App die Lautstärke des Spielers noch lernen muss
         notes: [], // was die Erkennung gehört, aber nicht gewertet hat (für die Diagnose)
         raw: [], // Zeiten aller Anschläge, um einen mitgehörten Klick der App zu erkennen
-        cap: [], // Aufnahme beim Einzählen, für die Selbstmessung der Runde
-        chirps: null, // Zeiten der Messtöne beim Einzählen
-        center: (S.cal.mic - (S.calHand.mic || 0)) / 1000, // gespeicherte Verzögerung ohne persönlichen Nullpunkt
-        roundLoop: null, // Ergebnis der Selbstmessung
         stats0: audio.playbackStats(), // Aussetzer laut Browser zu Beginn der Runde
         echo: null, // so lange nach dem Klick hört das Mikrofon den Klick der App (s)
         mic: null,
@@ -729,12 +722,8 @@ async function startLoop() {
         sens: S.sens,
         kind: S.micKind,
         reference: S.micRise,
-        capture: true, // für die Selbstmessung beim Einzählen
-        onCapture: (data, from) => { if (session === fresh && fresh.cap) fresh.cap.push({ data, from }); },
         onOnset: (t, info) => {
           if (session !== fresh) return;
-          // die eigenen Messtöne beim Einzählen sind kein Anschlag
-          if (fresh.chirps && fresh.chirps.some((c) => t - c > fresh.center - 0.1 && t - c < fresh.center + 0.15)) return;
           fresh.pending = null;
           if (!(t - fresh.cal >= fresh.judge.from)) fresh.early++;
           played(fresh, t - fresh.cal);
@@ -783,17 +772,6 @@ async function startLoop() {
   session = fresh;
   loop.nextT = ctx.currentTime + 0.15;
   loop.beat = session ? -BEATS : 0;
-  if (session && session.mode === 'mic') {
-    // Selbstmessung: drei hohe Messtöne zwischen den Klicks des Einzählens
-    const beatDur = 60 / S.bpm;
-    session.chirps = [];
-    for (let k = 0; k < ROUND_N; k++) {
-      const t = loop.nextT + (k + 0.5) * beatDur;
-      session.chirps.push(t);
-      audio.chirp(t, CHIRP_HIGH, 0.35);
-    }
-    session.chirpsDone = session.chirps[ROUND_N - 1] + session.center + ROUND_WINDOW + CHIRP_DUR + 0.08;
-  }
   loop.queue = [];
   loop.history = [];
   try {
@@ -834,7 +812,7 @@ function stopLoop() {
     learnLoudness(session);
     const t = session.totals;
     ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t) } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null, roundLoop: session.roundLoop, dropouts: dropoutsSince(session.stats0) };
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
     renderBars();
@@ -889,34 +867,11 @@ function missReason(s, t) {
 }
 
 // Ein Schlag ist eingetroffen (Zeit schon um den Versatz bereinigt): merken und sofort anzeigen.
-// Selbstmessung der Runde auswerten: Hat das Mikrofon die Messtöne gehört, gilt für diese Runde die
-// eben gemessene Verzögerung (plus persönlicher Nullpunkt) statt der gespeicherten.
-function roundLoopDone() {
-  const s = session;
-  const rate = audio.info() ? audio.info().sampleRate : 48000;
-  const r = measureRound(joinCapture(s.cap || [], rate), s.chirps, makeChirp(rate, CHIRP_HIGH), s.center);
-  s.cap = null;
-  if (s.mic) s.mic.stopCapture();
-  s.roundLoop = { ok: r.ok, ms: r.ok ? Math.round(r.lag * 1000) : null, stored: Math.round(s.center * 1000), n: r.n, spread: r.spread };
-  s.totals.roundLoop = s.roundLoop;
-  if (r.ok) {
-    s.cal = r.lag + (S.calHand.mic || 0) / 1000;
-    s.lag = Math.max(s.cal, 0) + (S.micKind === 'bass' ? SETTLE_BASS : SETTLE);
-  }
-  renderEval();
-}
-
 // Aussetzer seit einem früheren Stand von audio.playbackStats(); null, wenn der Browser nicht zählt
 function dropoutsSince(s0) {
   const s1 = audio.playbackStats();
   if (!s0 || !s1) return null;
   return { events: s1.events - s0.events, underrun: (s1.underrun || 0) - (s0.underrun || 0) };
-}
-
-function roundLoopText(r) {
-  if (!r) return '';
-  if (r.ok) return 'Verzögerung dieser Runde gemessen: ' + r.ms + ' ms (gespeichert ' + r.stored + ' ms).';
-  return 'Messtöne beim Einzählen nicht deutlich gehört (Kopfhörer?): Es gilt die gespeicherte Verzögerung (' + r.stored + ' ms).';
 }
 
 function played(s, t) {
@@ -1396,6 +1351,9 @@ function loopDone() {
   c.loop = evaluateLoop(c.results);
   c.chunks = [];
   if (c.mode === 'loop' || !c.loop.ok) { finishCal(); return; }
+  // Mikrofon gleich speichern: Es gilt auch, wenn das Tippen danach nicht klappt oder abgebrochen wird
+  storeLoop(c.loop, c.route);
+  c.stored = true;
   c.mic.stopCapture();
   c.phase = 'taps';
   c.tEnd = audio.now() + 40;
@@ -1425,7 +1383,7 @@ function finishCal() {
     lines: c.results.map((x, i) => 'Messton ' + (i + 1) + ' ' + (x.lag === null ? 'nicht gefunden' : (x.lag * 1000).toFixed(2) + ' ms') + (Number.isFinite(x.db) ? ' · ' + Math.round(x.db) + ' dB' : '') + (x.lag !== null && x.db < LOOP_DB ? ' · nicht verlässlich' : '')),
   };
   if (!r.ok) {
-    const why = c.mode === 'knock' ? 'Tippen messen abgebrochen, bevor getippt wurde: ' : '';
+    const why = c.mode === 'knock' ? 'Messen abgebrochen, noch vor dem Tippen: ' : '';
     ui.calResult = r.reason === 'streuung'
       ? { big: '–', sub: why + 'Die Messung schwankt zu stark (±' + fmtTenth(r.scatter) + ' ms, erlaubt sind ±' + LOOP_REJECT + ' ms), nichts gespeichert.\nWar es still im Raum? Bitte noch einmal messen.' + settings }
       : { big: '–', sub: why + 'Das Mikrofon hat den Messton nur ' + r.n + ' von ' + LOOP_N + ' Mal deutlich gehört.\nDas geht nur über Lautsprecher, nicht mit Kopfhörern. Lautstärke des Geräts erhöhen und noch einmal messen.' + settings };
@@ -1434,7 +1392,7 @@ function finishCal() {
   }
   // Die Messtöne ergeben die Verzögerung von Lautsprecher und Mikrofon. Sie wird auch beim
   // Tippen-Messen als Mikrofon-Versatz gespeichert.
-  storeLoop(r, c.route);
+  if (!c.stored) storeLoop(r, c.route);
   let sub = 'Lautsprecher und Mikrofon: ' + r.offset + ' ms, ' + r.n + ' von ' + LOOP_N + ' Messtönen verlässlich, Streuung ±' + fmtTenth(r.scatter) + ' ms' + (r.outliers ? ', ' + r.outliers + ' Ausreißer nicht gezählt' : '') + '.';
   if (r.offset > 300) sub += '\nDas ist eine große Verzögerung. Läuft der Ton über Bluetooth? Mit Kabel oder Lautsprecher des Geräts wird es genauer.';
   if (c.mode === 'loop') {
@@ -1513,6 +1471,7 @@ function abortCal() {
 // Abbrechen mit sichtbarem Grund, damit nicht der Eindruck entsteht, es sei nichts passiert.
 function calAborted(why) {
   const was = !!cal || startingFor.startsWith('cal:');
+  if (cal && cal.stored) why += ' Der Mikrofon-Versatz aus den Messtönen (' + cal.loop.offset + ' ms) ist gespeichert, das Tippen nicht.';
   abortCal();
   if (was || !ui.calResult) {
     ui.calResult = { big: '–', sub: why + ' Zum Messen noch einmal „Messen" drücken.' };

@@ -107,30 +107,28 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon, beim Tippen auch, ob die Zeit vom
   Zeitstempel des Browsers kommt). Ändert er sich deutlich (Kopfhörer, Bluetooth), weist sie darauf hin,
   auch mitten in einer Runde.
-  - **Mikrofon messen:** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in unregelmäßigen
-    Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem ersten Ton folgt
-    gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer Sekunde (Bluetooth),
-    danach jeder Ton nur nahe dieser Verzögerung gesucht. Es zählt die erste deutliche Spitze (der direkte
-    Schall, nicht ein lauteres Echo von der Wand). Zu jedem Ton steht, wie deutlich er herausragte (dB,
-    verlässlich ab 15 dB); mindestens 8 der 12 müssen verlässlich sein, Ausreißer fallen heraus, und der Rest
-    darf höchstens ±3 ms streuen (an Tondateien: unter 1 ms). Genau heißt danach: Der Ton kommt am Mikrofon
-    gleichzeitig mit dem Klick an. Die Erkennung legt Bass- und Klatschtöne auf ihren tatsächlichen Einsatz
-    (im Labor im Mittel 0 bzw. 0,2 ms daneben), deshalb passt die Messung zu beiden Hörweisen und bleibt beim
-    Wechsel der Hörweise erhalten. Geht nur über Lautsprecher und in stiller Umgebung.
-  - **Selbstmessung jeder Runde:** Auf manchen Geräten springt die Verzögerung des Mikrofons bei jedem Start
-    um einige zehn Millisekunden (auf einem Android-Handy gemessen: 146, 125 und 116 ms). Deshalb spielt jede
-    Runde mit Mikrofon beim Einzählen drei hohe Gleittöne (2 bis 8 kHz, die Hörweise Bass überhört sie)
-    zwischen den Klicks und sucht sie in der Aufnahme, ±80 ms um die gespeicherte Verzögerung. Hört das
-    Mikrofon mindestens zwei davon verlässlich und höchstens 3 ms auseinander, gilt für diese Runde die eben
-    gemessene Verzögerung (plus persönlicher Nullpunkt). Sonst, etwa mit Kopfhörern, gilt die gespeicherte.
-    Das Ergebnis steht in der Auswertung und in der Diagnose.
-  - **Tippen messen:** Erst dieselben zwölf Messtöne wie beim Mikrofon, dann klopft man 16-mal auf das Feld,
-    ohne Klick, alles mit einem einzigen Start des Mikrofons. Jeder Tipp ist zugleich ein Geräusch: Das
-    Mikrofon hört es um seine Eingangsverzögerung später, der Bildschirm meldet ihn um seine Verzögerung
-    später. Der Abstand beider Meldungen (Median, Ausreißer fallen heraus, höchstens ±10 ms Streuung) plus
-    die eben gemessene Verzögerung von Lautsprecher und Mikrofon ist genau der Versatz, den Tippen braucht:
-    Verzögerung des Bildschirms plus die des Lautsprechers. Die Verzögerung aus den Messtönen wird dabei
-    auch als Mikrofon-Versatz gespeichert. Mit der Tastatur geht es genauso (die Taste klickt hörbar).
+  - **Messen** (seit 0.32 ein einziger Knopf für Tippen und Mikrofon), in zwei Teilen mit einem einzigen
+    Start des Mikrofons:
+    1. **Messtöne:** Die App spielt zwölf kurze Gleittöne (500 Hz bis 8 kHz, 40 ms) in unregelmäßigen
+       Abständen und sucht sie in der Aufnahme des Mikrofons per Kreuzkorrelation. Nach dem ersten Ton folgt
+       gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt, bis zu einer Sekunde (Bluetooth),
+       danach jeder Ton nur nahe dieser Verzögerung gesucht. Es zählt die erste deutliche Spitze (der direkte
+       Schall, nicht ein lauteres Echo von der Wand). Zu jedem Ton steht, wie deutlich er herausragte (dB,
+       verlässlich ab 15 dB); mindestens 8 der 12 müssen verlässlich sein, Ausreißer fallen heraus, und der
+       Rest darf höchstens ±3 ms streuen. Das ergibt den Mikrofon-Versatz und wird sofort gespeichert, auch
+       wenn das Tippen danach nicht klappt. Genau heißt danach: Der Ton kommt am Mikrofon gleichzeitig mit dem
+       Klick an. Die Erkennung legt Bass- und Klatschtöne auf ihren tatsächlichen Einsatz (im Labor im Mittel
+       0 bzw. 0,2 ms daneben), deshalb gilt der Wert für beide Hörweisen und bleibt beim Wechsel erhalten.
+    2. **Tippen:** Man klopft 16-mal auf das Feld, ohne Klick. Jeder Tipp ist zugleich ein Geräusch: Das
+       Mikrofon hört es um seine Eingangsverzögerung später, der Bildschirm meldet ihn um seine Verzögerung
+       später. Der Abstand beider Meldungen (Median, Ausreißer fallen heraus, höchstens ±10 ms Streuung) plus
+       die eben gemessene Verzögerung von Lautsprecher und Mikrofon ist genau der Versatz, den Tippen braucht:
+       Verzögerung des Bildschirms plus die des Lautsprechers. Mit der Tastatur geht es genauso.
+    Geht nur über Lautsprecher und in stiller Umgebung. Auf manchen Geräten springt die Verzögerung des
+    Mikrofons von Start zu Start um einige zehn Millisekunden (auf einem Android-Handy gemessen: 146, 125
+    und 116 ms, mit dem kleinsten Puffer). Mit 0,03 s lag sie dort innerhalb einer Messung auf 0,01 ms gleich; ob sie auch
+    von Start zu Start stabil bleibt, ist noch nicht geprüft. Eine Selbstmessung
+    beim Einzählen jeder Runde (0.25 bis 0.31) ist wieder entfallen, weil die Messtöne beim Üben störten.
   - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt; „auf 0" nimmt
     alles Nachgestellte und einen persönlichen Nullpunkt zurück. Kleinerer Versatz heißt: Dieselben
     Schläge gelten als später.
@@ -178,8 +176,7 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     aber als zu leise, zu undeutlich oder als Abdämpfen verworfen hat, mit Pegel und nötigem Pegel, und
     was der Browser am Mikrofon eingestellt hat (Echo-Unterdrückung, Rauschminderung, Pegelautomatik).
   - **Klatschen:** Für Klatschen und helle Schläge. Hier hört das Mikrofon alles mit, also beim Üben nur mit
-    Kopfhörern (mit Kabel). Gemessen wird vorher über den Lautsprecher; mit Kopfhörern hört die Selbstmessung
-    der Runde nichts, es gilt dann die gespeicherte Verzögerung. Bluetooth-Kopfhörer passen nicht dazu.
+    Kopfhörern (mit Kabel). Gemessen wird vorher über den Lautsprecher. Bluetooth-Kopfhörer passen nicht dazu.
   Ein Wechsel der Hörweise behält eine gemessene Verzögerung, nimmt aber den persönlichen Nullpunkt zurück.
 - **Testaufnahme:** Ist „Bewerten: Mikrofon" gewählt und der Takt läuft, nimmt der Link unter dem Ergebnis
   zehn Sekunden vom Mikrofon auf und speichert sie als Datei auf dem Gerät. Die App schickt nichts weg.

@@ -6,7 +6,7 @@
 //
 // Reine Rechnung ohne Browser-Schnittstellen, damit sie sich in Node prüfen lässt.
 
-import { median, spread } from './judge.js?v=0.31';
+import { median, spread } from './judge.js?v=0.32';
 
 export const CHIRP_DUR = 0.04; // Sekunden
 export const CHIRP_F = [500, 8000]; // Hz, was auch ein Handylautsprecher wiedergibt
@@ -18,9 +18,6 @@ export const LOOP_FINE = 0.015; // so weit um die grobe Verzögerung wird bei de
 export const LOOP_DB = 15; // so deutlich muss die Spitze aus der Korrelation herausragen (dB)
 export const LOOP_MIN = 8; // so viele Töne müssen verlässlich gemessen sein
 export const LOOP_REJECT = 3; // schwankt die Messung mehr (ms), wird nichts gespeichert
-
-// Für die Messtöne beim Einzählen einer Runde: nur hoch, damit die Hörweise Bass sie überhört.
-export const CHIRP_HIGH = [2000, 8000];
 
 // Logarithmischer Gleitton mit weichen Rändern. Ton und Suchmuster sind dieselben Werte.
 export function makeChirp(rate, band = CHIRP_F) {
@@ -212,25 +209,4 @@ export function joinCapture(chunks, rate) {
     if (i >= 0 && i + c.data.length <= data.length) data.set(c.data, i);
   }
   return { data, from, rate };
-}
-
-// ---------- Selbstmessung einer Runde beim Einzählen ----------
-//
-// Auf manchen Geräten springt die Verzögerung des Mikrofons bei jedem Start um einige zehn
-// Millisekunden. Deshalb spielt jede Runde mit Mikrofon beim Einzählen drei hohe Messtöne und
-// sucht sie in der Aufnahme, nahe der gespeicherten Verzögerung (center, ±ROUND_WINDOW).
-// Zurück { ok, lag (s), n, spread (ms), results } ; ok nur, wenn mindestens zwei Töne verlässlich
-// gehört wurden und höchstens ROUND_SPREAD ms auseinanderliegen.
-export const ROUND_N = 3;
-export const ROUND_WINDOW = 0.08;
-export const ROUND_SPREAD = 3;
-export function measureRound(rec, pings, tpl, center) {
-  const results = pings.map((at) => {
-    const r = findArrival(rec, tpl, at, center - ROUND_WINDOW, center + ROUND_WINDOW);
-    return r ? { at, lag: r.lag, db: r.db } : { at, lag: null, db: -Infinity };
-  });
-  const good = results.filter((r) => r.lag !== null && r.db >= LOOP_DB).map((r) => r.lag);
-  const sp = good.length ? (Math.max(...good) - Math.min(...good)) * 1000 : 0;
-  const ok = good.length >= 2 && sp <= ROUND_SPREAD;
-  return { ok, lag: ok ? median(good) : null, n: good.length, spread: Math.round(sp * 10) / 10, results };
 }

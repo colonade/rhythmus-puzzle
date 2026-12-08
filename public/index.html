@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.31">
+<meta name="rp-version" content="0.32">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.31">
+<link rel="stylesheet" href="css/app.css?v=0.32">
 </head>
 <body>
 <div class="app">
@@ -200,10 +200,9 @@
 <button type="button" id="settings-back" class="link back">‹ Zurück</button>
 <div class="card settings">
 <h2>Kalibrierung</h2>
-<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Die App misst das über Lautsprecher und Mikrofon und zieht es beim Bewerten ab; mit Kopfhörern oder Bluetooth geht das Messen nicht. Nach einem Wechsel von Gerät oder Lautsprecher neu messen. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
-<p class="hint">Tippen: Erst spielt die App kurze Messtöne (still sein), dann tippst du 16-mal kräftig auf das Feld, und das Mikrofon hört das Klopfen. Danach heißt genau: Du tippst in dem Moment, in dem du den Klick hörst. Das Mikrofon wird dabei gleich mitgemessen.</p>
+<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Die App misst das und zieht es beim Bewerten ab. Beim Messen spielt sie erst kurze Messtöne über den Lautsprecher (still sein), dann tippst du 16-mal kräftig auf das Feld, und das Mikrofon hört das Klopfen. Das ergibt beide Werte: Tippen und Mikrofon, für Bass wie Klatschen. Danach heißt genau: Du tippst oder spielst in dem Moment, in dem du den Klick hörst. Mit Kopfhörern oder Bluetooth geht das nicht. Nach einem Wechsel von Gerät oder Lautsprecher neu messen.</p>
 <div class="row">
-<span id="cal-tap-text">Tippen: nicht kalibriert</span>
+<span><span id="cal-tap-text">Tippen: nicht kalibriert</span><br><span id="cal-mic-text">Mikrofon: nicht kalibriert</span></span>
 <button type="button" class="btn" data-cal="knock">Messen</button>
 </div>
 <div class="row nudge" role="group" aria-label="Versatz für Tippen von Hand nachstellen">
@@ -214,19 +213,6 @@
 <button type="button" class="btn" data-nudge="tap" data-step="1">+5 ms</button>
 </span>
 </div>
-<div class="row">
-<span id="mic-kind-label">Mikrofon hört auf</span>
-<div class="seg" id="mic-kind" role="group" aria-labelledby="mic-kind-label">
-<button type="button" data-kind="bass" aria-pressed="false">Bass</button>
-<button type="button" data-kind="hell" aria-pressed="false">Klatschen</button>
-</div>
-</div>
-<p class="hint" id="mic-kind-hint"></p>
-<p class="hint">Mikrofon: Die App spielt kurze Messtöne und hört sie selbst, ohne dass du spielst. Danach heißt genau: Dein Ton kommt am Mikrofon gleichzeitig mit dem Klick an. Über Lautsprecher misst sich zusätzlich jede Runde beim Einzählen selbst nach, weil die Verzögerung auf manchen Geräten von Start zu Start schwankt.</p>
-<div class="row">
-<span id="cal-mic-text">Mikrofon: nicht kalibriert</span>
-<button type="button" class="btn" data-cal="loop">Messen</button>
-</div>
 <div class="row nudge" role="group" aria-label="Versatz für Mikrofon von Hand nachstellen">
 <span>Mikrofon von Hand</span>
 <span class="nudge-buttons">
@@ -235,7 +221,15 @@
 <button type="button" class="btn" data-nudge="mic" data-step="1">+5 ms</button>
 </span>
 </div>
-<p class="hint">Wie du zum Klick liegst (on top, laid back), zeigt die Auswertung jeder Runde als Tendenz. Dort lässt sie sich als persönlicher Nullpunkt übernehmen; „auf 0" nimmt das zurück.</p>
+<p class="hint">Kleinerer Versatz heißt: Dieselben Schläge gelten als später. Wie du zum Klick liegst (on top, laid back), zeigt die Auswertung jeder Runde als Tendenz. Dort lässt sie sich als persönlicher Nullpunkt übernehmen; „auf 0" nimmt das zurück.</p>
+<div class="row">
+<span id="mic-kind-label">Mikrofon hört auf</span>
+<div class="seg" id="mic-kind" role="group" aria-labelledby="mic-kind-label">
+<button type="button" data-kind="bass" aria-pressed="false">Bass</button>
+<button type="button" data-kind="hell" aria-pressed="false">Klatschen</button>
+</div>
+</div>
+<p class="hint" id="mic-kind-hint"></p>
 <div class="result" id="cal-status" aria-live="polite" hidden>
 <div id="cal-big" class="result-big">–</div>
 <div id="cal-sub" class="result-sub"></div>
@@ -294,7 +288,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.31"></script>
-<script src="js/boot.js?v=0.31"></script>
+<script type="module" src="js/app.js?v=0.32"></script>
+<script src="js/boot.js?v=0.32"></script>
 </body>
 </html>

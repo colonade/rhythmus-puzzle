@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.31';
+import { makeChirp } from './loopback.js?v=0.32';
 
 let ctx = null;
 const live = new Set();
