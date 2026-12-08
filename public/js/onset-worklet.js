@@ -108,6 +108,7 @@ const DAMP = 0.25; // bleibt weniger als ein Viertel der Energie, war es ein Abd
 
 // Ein einzelner ungültiger Abtastwert (NaN, unendlich) würde die Filter für immer vergiften.
 const LIMIT = 8;
+const LEVEL_BLOCKS = 4; // je so viele Blöcke zu 128 Werten ein Pegel für die Anzeige
 
 // Tiefpass 2. Ordnung; vier hintereinander halten die hohen Töne der App aus der Energie heraus,
 // an der die genaue Zeit und das Abdämpfen abgelesen werden.
@@ -147,12 +148,16 @@ class OnsetDetector extends AudioWorkletProcessor {
     // Aufnahme zusätzlich zur Erkennung (Messtöne beim Tippen-Messen und beim Einzählen).
     // Die App schaltet sie ab, sobald sie die Messtöne hat.
     this.capturing = !!o.capture;
+    // Pegel für die Eingangsanzeige beim Bewerten: höchster Ausschlag je LEVEL_BLOCKS Blöcke (~11 ms).
+    this.level = !!o.level;
+    this.lvPeak = 0;
+    this.lvBlocks = 0;
     this.port.onmessage = (e) => {
       if (e.data && e.data.stop) this.alive = false;
       if (e.data && e.data.capture === false) this.capturing = false;
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.32' });
+    this.port.postMessage({ ready: true, version: '0.33' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -177,6 +182,19 @@ class OnsetDetector extends AudioWorkletProcessor {
         this.capN = 0;
       }
     }
+  }
+
+  levelBlock(x, end) {
+    let peak = this.lvPeak;
+    for (let i = 0; i < x.length; i++) {
+      const a = x[i] < 0 ? -x[i] : x[i];
+      if (a > peak && a < LIMIT) peak = a;
+    }
+    this.lvPeak = peak;
+    if (++this.lvBlocks < LEVEL_BLOCKS) return;
+    this.port.postMessage({ lv: peak, at: end });
+    this.lvPeak = 0;
+    this.lvBlocks = 0;
   }
 
   // ---------- Bass: spektraler Fluss im tiefen und mittleren Bereich ----------
@@ -774,6 +792,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       return true;
     }
     if (this.capturing) this.captureBlock(x, t0, rate);
+    if (this.level) this.levelBlock(x, t0 + x.length / rate);
     if (this.kind === 'hell') {
       for (let i = 0; i < x.length; i++) {
         const v = x[i];

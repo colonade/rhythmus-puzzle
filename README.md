@@ -77,9 +77,16 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Seit 0.25 ist der Vorspiel-Ton kurz und perkussiv (wie ein Holzblock, 1047 und 2794 Hz, 35 ms; in der
   Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
   Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
-  „Takt verdecken" (unter „Bewerten"): Während einer bewerteten Runde sind die Teile im Takt verdeckt; zu
-  sehen sind nur die Nummern, der laufende Schlag und der Befund je Schlag. So spielt man aus dem Kopf. Ein
-  Tipp auf den Takt deckt ihn während der Runde auf oder wieder zu.
+  „Takt verdecken" (unter „Bewerten"): Während einer bewerteten Runde blenden die Teile im Takt in den ersten
+  zwei Takten nach dem Einzählen langsam aus (seit 0.33; vorher sofort weg); danach sind nur die Nummern, der
+  laufende Schlag und der Befund je Schlag zu sehen. So spielt man aus dem Kopf. Ein Tipp auf den Takt deckt
+  ihn während der Runde auf oder wieder zu.
+- **Eingangsanzeige (Mikrofon, seit 0.33):** In einer Runde mit Mikrofon zeigt das Feld unten einen Takt von
+  links nach rechts: blaue Streifen sind die Soll-Schläge (so breit wie die Toleranz), darunter der Pegel des
+  Mikrofons, darüber die erkannten Anschläge (blau genau, orange daneben, orange Ring zu viel, grauer Ring
+  gehört, aber nicht gewertet). Ein Strich läuft mit; rechts davon steht blass der vorige Durchgang. Die
+  Zeiten sind um den gemessenen Versatz verschoben, ein genauer Schlag steht also mitten im Streifen. Bei
+  verdecktem Takt blenden auch die Streifen aus.
 - **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,

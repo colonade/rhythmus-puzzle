@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.32">
+<meta name="rp-version" content="0.33">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.32">
+<link rel="stylesheet" href="css/app.css?v=0.33">
 </head>
 <body>
 <div class="app">
@@ -60,6 +60,10 @@
 </div>
 
 <button type="button" id="pad" class="pad live-pad">Hier tippen oder Leertaste drücken</button>
+<div class="scope-box" id="scope-box">
+<canvas id="scope" class="scope" aria-hidden="true"></canvas>
+<div class="scope-legend muted"><span><i class="dot ok"></i>genau</span><span><i class="dot off"></i>daneben</span><span><i class="dot ring extra"></i>zu viel</span><span><i class="dot ring weak"></i>nicht gewertet</span></div>
+</div>
 
 <div class="transport">
 <button type="button" id="play" class="round" aria-label="Abspielen">
@@ -288,7 +292,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.32"></script>
-<script src="js/boot.js?v=0.32"></script>
+<script type="module" src="js/app.js?v=0.33"></script>
+<script src="js/boot.js?v=0.33"></script>
 </body>
 </html>

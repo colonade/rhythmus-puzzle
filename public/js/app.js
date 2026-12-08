@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.32';
-import * as audio from './audio.js?v=0.32';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.32';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.32';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.32';
-import { startMic, SENSITIVITY } from './mic.js?v=0.32';
-import { load, save, MIX_MAX } from './store.js?v=0.32';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.33';
+import * as audio from './audio.js?v=0.33';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.33';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.33';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.33';
+import { startMic, SENSITIVITY } from './mic.js?v=0.33';
+import { load, save, MIX_MAX } from './store.js?v=0.33';
 
-const VERSION = '0.32';
+const VERSION = '0.33';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -267,8 +267,13 @@ function renderEval() {
   $('#eval-panel').hidden = mode === 'off';
   $('#cal-warn').hidden = mode === 'off' || S.cal[mode] !== null;
   document.body.classList.toggle('tapping', !!session && session.mode === 'tap');
+  document.body.classList.toggle('listening', !!session && session.mode === 'mic');
   document.body.classList.toggle('judging', !!session); // die Ansicht schaltet auf „nur was beim Spielen zählt"
   document.body.classList.toggle('covered', !!session && S.cover); // Takt verdeckt: aus dem Kopf spielen
+  if (!session) {
+    document.body.style.removeProperty('--shown');
+    ui.coverShown = undefined;
+  }
   $('#eval-panel').classList.toggle('fresh', !session && !ui.summary);
   $('#record').hidden = mode !== 'mic';
 
@@ -633,6 +638,7 @@ function pump() {
     if (clickMode === 'off' && (countIn || (session && !S.tone))) clickMode = 'beat';
     playClick(clickMode, t, i, beatDur);
     // Schon einen Schlag vor dem ersten gewerteten Schlag annehmen, damit ein früher Einsatz zählt.
+    if (session && b === 0) session.t0 = t; // Beginn des ersten gewerteten Takts (für das Verdecken)
     if (session && session.judge.from === Infinity && b >= -1) session.judge.from = (b === -1 ? t + beatDur : t) - MAX_WINDOW;
     if (!countIn) {
       const code = S.bar[i];
@@ -715,6 +721,7 @@ async function startLoop() {
         stats0: audio.playbackStats(), // Aussetzer laut Browser zu Beginn der Runde
         echo: null, // so lange nach dem Klick hört das Mikrofon den Klick der App (s)
         mic: null,
+        scope: { lv: [], marks: [] }, // Eingangsanzeige beim Mikrofon: Pegel und erkannte Anschläge
       };
     }
     if (mode === 'mic') {
@@ -726,7 +733,8 @@ async function startLoop() {
           if (session !== fresh) return;
           fresh.pending = null;
           if (!(t - fresh.cal >= fresh.judge.from)) fresh.early++;
-          played(fresh, t - fresh.cal);
+          const r = played(fresh, t - fresh.cal);
+          scopeMark(fresh, t - fresh.cal, !r ? 'weak' : r.extra ? 'extra' : r.ok ? 'ok' : 'off');
           fresh.heard++;
           fresh.raw.push(t);
           if (fresh.raw.length > 300) fresh.raw.shift();
@@ -747,8 +755,15 @@ async function startLoop() {
           if (!(at >= fresh.judge.from)) return;
           fresh.pending = null; // war doch kein Ton
           if (info.damped !== undefined) fresh.damped++;
+          scopeMark(fresh, at, 'weak');
           fresh.notes.push({ ...info, at });
           if (fresh.notes.length > 200) fresh.notes.shift();
+        },
+        onLevel: (v, t) => {
+          if (session !== fresh) return;
+          const lv = fresh.scope.lv;
+          lv.push({ t: t - fresh.cal, v });
+          if (lv.length > 1500) lv.splice(0, 300); // gut zwei Takte bei 40 BPM reichen
         },
         onStale: staleWorklet,
       });
@@ -821,8 +836,22 @@ function stopLoop() {
   renderEval();
 }
 
+// Takt verdecken: Er blendet in den ersten zwei gewerteten Takten langsam aus (1 sichtbar, 0 weg).
+const COVER_BARS = 2;
+function coverShown() {
+  if (!session || !S.cover) return 1;
+  if (session.t0 === undefined) return 1; // Einzählen
+  const f = (heardNow() - session.t0) / (COVER_BARS * BEATS * (60 / S.bpm));
+  return Math.min(1, Math.max(0, 1 - f));
+}
+
 function paintLoop() {
   const now = heardNow();
+  const shown = Math.round(coverShown() * 50) / 50;
+  if (shown !== ui.coverShown) {
+    ui.coverShown = shown;
+    document.body.style.setProperty('--shown', String(shown));
+  }
   while (loop.queue.length > 1 && loop.queue[1].t <= now) loop.queue.shift();
   const q = loop.queue[0];
   const on = q && q.t <= now;
@@ -875,11 +904,139 @@ function dropoutsSince(s0) {
 }
 
 function played(s, t) {
-  if (!(t >= s.judge.from)) return; // Einzählen
+  if (!(t >= s.judge.from)) return null; // Einzählen
   s.judge.addTap(t);
   const p = s.judge.peek(t);
   s.last = p ? { ms: p.dev * 1000, ok: p.ok } : { extra: true };
   s.dirty = true;
+  return s.last;
+}
+
+// ---------- Eingangsanzeige (Mikrofon) ----------
+// Ein Takt von links nach rechts, wie auf einem Notenblatt: Soll-Schläge als blaue Streifen
+// (so breit wie die Toleranz), darunter der Pegel des Mikrofons, darüber die erkannten Anschläge.
+// Rechts vom Strich bleibt blass der vorige Durchgang stehen. Alle Zeiten sind schon um den
+// gemessenen Versatz verschoben, ein Schlag genau auf dem Soll steht also mitten im Streifen.
+
+function scopeMark(s, at, kind) {
+  s.scope.marks.push({ at, kind });
+  if (s.scope.marks.length > 120) s.scope.marks.shift();
+}
+
+let scopeInk = null;
+function scopeColors() {
+  if (!scopeInk) {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    scopeInk = { ink: v('--ink'), line: v('--line'), muted: v('--muted'), ring: v('--ring'), blue: v('--blue'), band: v('--blue-soft'), orange: v('--orange') };
+  }
+  return scopeInk;
+}
+
+const SCOPE_DB = 54; // so viele dB unter Vollaussteuerung ist der Pegel null
+
+function drawScope() {
+  const s = session;
+  const cv = $('#scope');
+  if (!s || s.mode !== 'mic' || !s.scope.lv.length) return;
+  const w = cv.clientWidth;
+  const h = cv.clientHeight;
+  if (!w || !h) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const now = s.scope.lv[s.scope.lv.length - 1].t;
+  let bar = null;
+  for (let k = loop.history.length - 1; k >= 0; k--) {
+    const e = loop.history[k];
+    if (e.i === 0 && e.t <= now) { bar = e; break; }
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (!bar) return;
+  const c = scopeColors();
+  const dur = BEATS * bar.beatDur;
+  const start = bar.t;
+  const L = 10;
+  const W = w - 2 * L;
+  const xf = (f) => L + f * W; // f: Anteil am Takt
+  const top = 22; // darüber die Punkte der Anschläge
+  const base = h - 18; // darunter die Zählzeiten
+  const sweep = (now - start) / dur;
+
+  // Zählzeiten
+  g.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+  g.textBaseline = 'alphabetic';
+  for (let i = 0; i < BEATS; i++) {
+    const x = Math.round(xf(i / BEATS)) + 0.5;
+    g.fillStyle = c.line;
+    g.fillRect(x - 0.5, top - 4, 1, base - top + 4);
+    g.fillStyle = c.muted;
+    g.fillText(String(i + 1), x + 4, h - 5);
+  }
+  // Soll-Schläge (nicht beim Einzählen; mit dem verdeckten Takt blenden auch sie aus)
+  const shown = coverShown();
+  if (bar.b >= 0 && shown > 0) {
+    g.globalAlpha = shown;
+    const half = Math.max(2, (S.tol / 1000 / dur) * W);
+    for (const p of barPositions(S.bar)) {
+      const x = xf(p / BEATS);
+      g.fillStyle = c.band;
+      g.fillRect(x - half, top - 4, 2 * half, base - top + 4);
+      g.fillStyle = c.blue;
+      g.fillRect(x - 1, top - 4, 2, base - top + 4);
+    }
+    g.globalAlpha = 1;
+  }
+  // Pegel: dieser Takt kräftig bis zum Strich, der vorige blass dahinter
+  const step = Math.max(1.5, (0.0107 / dur) * W);
+  const level = (v) => Math.min(1, Math.max(0, (20 * Math.log10(v + 1e-9) + SCOPE_DB) / SCOPE_DB)) * (base - top);
+  g.lineWidth = step;
+  for (const [from, alpha, off] of [[start - dur + (now - start), 0.22, start - dur], [start, 0.8, start]]) {
+    g.beginPath();
+    for (const e of s.scope.lv) {
+      if (e.t < from || e.t > (off === start ? now : start)) continue;
+      const hh = level(e.v);
+      if (hh < 0.5) continue;
+      const x = xf((e.t - off) / dur);
+      g.moveTo(x, base);
+      g.lineTo(x, base - hh);
+    }
+    g.globalAlpha = alpha;
+    g.strokeStyle = c.ink;
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // Strich: bis hierher hat das Mikrofon gehört
+  g.fillStyle = c.ink;
+  g.fillRect(xf(sweep) - 1, top - 8, 2, base - top + 8);
+  // Erkannte Anschläge
+  for (const m of s.scope.marks) {
+    let f;
+    let alpha;
+    if (m.at >= start && m.at <= now + 0.3) { f = (m.at - start) / dur; alpha = 1; }
+    else if (m.at >= start - dur + (now - start) && m.at < start) { f = (m.at - start + dur) / dur; alpha = 0.3; }
+    else continue;
+    const x = xf(Math.min(1, f));
+    const col = m.kind === 'ok' ? c.blue : m.kind === 'weak' ? c.ring : c.orange;
+    g.globalAlpha = alpha * 0.6;
+    g.fillStyle = col;
+    g.fillRect(x - 0.75, top, 1.5, base - top);
+    g.globalAlpha = alpha;
+    g.beginPath();
+    g.arc(x, 11, 5.5, 0, 2 * Math.PI);
+    if (m.kind === 'ok' || m.kind === 'off') {
+      g.fill();
+    } else {
+      g.lineWidth = 2;
+      g.strokeStyle = col;
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
 }
 
 function applyEvent(e) {
@@ -1553,6 +1710,7 @@ function tickBody() {
   if (loop.timer) {
     paintLoop();
     if (session && !session.routeWarn) checkRoute();
+    if (session && session.mode === 'mic') drawScope();
     if (session) {
       if (evalAdvance()) {
         renderBars();

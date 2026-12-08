@@ -279,6 +279,20 @@ body.judging .result { min-height: 0; gap: 12px; padding: 10px 16px 12px; border
 body.judging .result-big { min-width: 60px; font-size: 24px; }
 body.judging .result-sub { font-size: 13px; }
 body.tapping .live-pad { display: block; flex: 1 1 110px; min-height: 110px; }
+/* Mikrofon: statt des Tippfelds zeigt die Eingangsanzeige, was das Mikrofon hört. */
+.scope-box { display: none; }
+body.listening .scope-box {
+  display: flex; flex-direction: column; gap: 6px; flex: 1 1 110px; min-height: 70px;
+  padding: 10px 6px 8px; border-radius: 16px; background: var(--card);
+}
+.scope { flex: 1; width: 100%; min-height: 0; display: block; }
+.scope-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 12px; }
+.scope-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.scope-legend .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.scope-legend .ok { background: var(--blue); }
+.scope-legend .off { background: var(--orange); }
+.scope-legend .ring { border: 2px solid var(--orange); }
+.scope-legend .weak { border-color: var(--ring); }
 /* Ohne Tippfeld (Mikrofon) bleiben Stopp und Tempo trotzdem unten, wo der Daumen ist. */
 body.judging .transport { margin-top: auto; }
 /* Auf sehr niedrigen Bildschirmen weicht auch die Leiste unten; Stopp führt zurück. */
@@ -292,6 +306,7 @@ body.judging .transport { margin-top: auto; }
   body.judging .meter-card { padding: 10px 16px 6px; }
   body.judging .result { padding: 6px 16px 8px; }
   body.tapping .live-pad { flex-basis: 76px; min-height: 76px; }
+  body.listening .scope-box { flex-basis: 70px; min-height: 64px; }
 }
 .version { text-align: center; }
 .diag {
@@ -387,7 +402,8 @@ body.judging .transport { margin-top: auto; }
 #cal-pad, #cal-status { scroll-margin-bottom: 96px; } /* über der Navigationsleiste unten */
 
 /* Verdecken: beim Bewerten nur Nummer, Lage und Befund je Schlag, nicht das Teil selbst */
+/* --shown setzt die App: in den ersten zwei Takten von 1 langsam auf 0 */
 body.covered .slot .cells,
-body.covered .slot .code { visibility: hidden; }
+body.covered .slot .code { opacity: var(--shown, 1); }
 body.covered .slot { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.04) 8px 16px); }
 .eval .btn.toggle { flex: 1; }
