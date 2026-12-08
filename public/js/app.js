@@ -1,12 +1,12 @@
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.21';
-import * as audio from './audio.js?v=0.21';
-import { median, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.21';
-import { CAL_BPM, CAL_BARS, CAL_REJECT, LOOP_N, LOOP_MAX, loopPings, selectHits, evaluatePlayed, evaluateLoop, learnedLoudness, routeChanged } from './calib.js?v=0.21';
-import { startMic, SENSITIVITY } from './mic.js?v=0.21';
-import { load, save, MIX_MAX } from './store.js?v=0.21';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.22';
+import * as audio from './audio.js?v=0.22';
+import { median, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.22';
+import { CAL_BARS, CAL_REJECT, LOOP_N, LOOP_MAX, calBpm, uncertainty, loopPings, selectHits, evaluatePlayed, evaluateLoop, learnedLoudness, routeChanged } from './calib.js?v=0.22';
+import { startMic, SENSITIVITY } from './mic.js?v=0.22';
+import { load, save, MIX_MAX } from './store.js?v=0.22';
 
-const VERSION = '0.21';
+const VERSION = '0.22';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -130,8 +130,8 @@ function startError(err) {
 // Was jetzt gezeichnet wird, erscheint erst ein bis zwei Bilder später: so viel voraus.
 const PAINT_AHEAD = 0.025;
 function heardNow() {
-  const reported = audio.outputLatency();
-  const lag = reported > 0 ? reported : S.cal.tap !== null ? Math.min(0.4, Math.max(0, S.cal.tap / 1000)) : 0;
+  const known = audio.heardLag();
+  const lag = known !== null ? known : S.cal.tap !== null ? Math.min(0.4, Math.max(0, S.cal.tap / 1000)) : 0;
   return audio.now() - lag + PAINT_AHEAD;
 }
 
@@ -165,7 +165,7 @@ function slotText(st) {
   if (!st) return { text: '\u00a0', cls: '' };
   const clean = st.ok === st.total && !st.extra;
   if (st.total === 1 && st.n === 1 && !st.extra) {
-    const ms = Math.round(st.sum);
+    const ms = shownMs(st.sum, st.ok === st.total);
     return { text: clean ? 'genau' : Math.abs(ms) + ' ms ' + (ms < 0 ? 'früh' : 'spät'), cls: clean ? 'clean' : 'off' };
   }
   const parts = [];
@@ -211,8 +211,17 @@ function renderControls() {
   $$('#click-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.click === S.clickMode)));
 }
 
+// Gerundete Abweichung zur Anzeige. 45,3 ms bei ±45 ms ist daneben, gerundet aber „45 ms": Dann
+// wird 46 angezeigt, damit Zahl und Urteil zusammenpassen.
+function shownMs(v, ok) {
+  const ms = Math.round(v);
+  if (!ok && Math.abs(ms) <= S.tol) return (v < 0 ? -1 : 1) * (S.tol + 1);
+  return ms;
+}
+
 function summaryText(t) {
-  const mean = t.n ? t.sum / t.n : null;
+  // Median statt Mittelwert: Ein einzelner weit daneben gegangener Schlag verschiebt ihn kaum.
+  const mean = t.devs && t.devs.length ? median(t.devs) : t.n ? t.sum / t.n : null;
   const lage = mean === null
     ? 'Noch kein Schlag erkannt.'
     : Math.abs(mean) < 8
@@ -293,7 +302,7 @@ function renderMeter() {
   } else if (last && last.extra) {
     text = 'Schlag zu viel';
   } else if (last) {
-    const ms = Math.round(last.ms);
+    const ms = shownMs(last.ms, last.ok);
     dot.classList.toggle('off', !last.ok);
     dot.style.left = (50 + Math.max(-1, Math.min(1, ms / METER_MS)) * 50) + '%';
     const where = Math.abs(ms) + ' ms zu ' + (ms < 0 ? 'früh' : 'spät');
@@ -414,7 +423,7 @@ function diagText() {
     lines.push('Noch keine bewertete Runde in dieser Sitzung.');
   } else {
     lines.push('Letzte Runde: ' + MODE_NAME[d.mode] + ' · ' + d.bpm + ' BPM · ' + d.bar + ' · Stützklick ' + CLICK_NAME[d.clickMode] + ' · Vorspielen ' + (d.tone ? 'an' : 'aus'));
-    lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null));
+    lines.push('Ergebnis: ' + d.totals.ok + ' Treffer / ' + d.totals.total + ' Soll · ' + (d.totals.total - d.totals.n) + ' verpasst · ' + d.totals.extra + ' zu viel · Ø ' + fmtMs(d.totals.n ? d.totals.sum / d.totals.n : null) + ' · Median ' + fmtMs(d.totals.devs && d.totals.devs.length ? median(d.totals.devs) : null));
     if (d.mode === 'mic') {
       lines.push('Mikrofon hört auf ' + (KIND_NAME[d.kind] || '?') + ' · Eingang laut Browser ' + ms(d.micLatency) + ' · Anschläge im Einzählen: ' + d.early);
       if (d.kind === 'bass') lines.push('Erkennung: Empfindlichkeit ' + d.sens + ' · lautester Anschlag Pegel ' + d.loudest.toFixed(4) + ' · Pegel beim Kalibrieren ' + (d.micRise ? d.micRise.toFixed(4) : 'unbekannt') + ' · als Abdämpfen nicht gewertet: ' + d.damped);
@@ -434,11 +443,13 @@ function diagText() {
 }
 
 // Merkmale des Tonwegs (siehe routeChanged in calib.js). mic: die laufende Mikrofon-Verbindung.
-function currentRoute(mic) {
+// mode: 'tap' nimmt dazu, woher die Zeit der Tipps kommt (Zeitstempel des Browsers oder Programm).
+function currentRoute(mic, mode) {
   const a = audio.info();
   if (!a) return null;
   const ms = (v) => (typeof v === 'number' && v > 0 ? Math.round(v * 1000) : undefined);
   const route = { rate: a.sampleRate, base: ms(a.baseLatency), out: ms(a.outputLatency) };
+  if (mode === 'tap' && a.stampOk !== null) route.stamp = a.stampOk ? 'b' : 'p'; // erst nach ein paar Tipps bekannt
   const id = mic && mic.settings ? mic.settings.deviceId || mic.settings.groupId : '';
   if (id) route.mic = String(id).slice(0, 40);
   return route;
@@ -450,6 +461,8 @@ function calLabel(mode) {
   const notes = [];
   if (mode === 'mic' && S.micAuto) notes.push('ohne Spielen gemessen');
   if (S.calHand[mode]) notes.push('davon ' + fmtMs(S.calHand[mode]) + ' von Hand');
+  const r = S.calRoute[mode];
+  if (r && r.bpm && Math.abs(calBpm(S.bpm) - r.bpm) >= 20) notes.push('bei Tempo ' + r.bpm + ' gemessen');
   const unc = S.calUnc[mode] ? ' ±' + S.calUnc[mode] + ' ms' : '';
   return fmtMs(S.cal[mode]) + unc + ' Versatz' + (notes.length ? ' (' + notes.join(', ') + ')' : '');
 }
@@ -487,7 +500,7 @@ function renderSettings() {
   } else if (cal) {
     if (cal.phase === 'count') {
       big = String(cal.count);
-      sub = 'Einzählen, dann acht Takte lang jeden Schlag genau auf den Klick';
+      sub = 'Einzählen, dann acht Takte lang jeden Schlag genau auf den Klick (Tempo ' + cal.bpm + ')';
     } else {
       const total = CAL_BARS * BEATS;
       big = cal.beat + '/' + total;
@@ -633,7 +646,7 @@ async function startLoop() {
         // So lange nach dem Hören kann ein gespielter Schlag noch eintreffen.
         lag: Math.max(calSec, 0) + (mode === 'mic' && S.micKind === 'bass' ? SETTLE_BASS : SETTLE),
         judge: new LiveJudge(S.tol / 1000),
-        totals: { ok: 0, total: 0, n: 0, sum: 0, extra: 0 },
+        totals: { ok: 0, total: 0, n: 0, sum: 0, extra: 0, devs: [] },
         bars: new Map(),
         slots: [], // je Schlag das Ergebnis vom letzten Durchgang
         last: null, // der zuletzt gespielte Schlag, für die Sofort-Anzeige
@@ -701,7 +714,7 @@ async function startLoop() {
   }
   // Hat sich seit dem Kalibrieren der Tonweg geändert (Kopfhörer, Bluetooth, anderes Mikrofon),
   // stimmt der Versatz vermutlich nicht mehr. Bewertet wird trotzdem, aber mit Hinweis.
-  if (fresh) fresh.routeWarn = routeChanged(S.calRoute[mode], currentRoute(fresh.mic));
+  if (fresh) fresh.routeWarn = routeChanged(S.calRoute[mode], currentRoute(fresh.mic, mode));
   session = fresh;
   loop.nextT = ctx.currentTime + 0.15;
   loop.beat = session ? -BEATS : 0;
@@ -838,6 +851,7 @@ function applyEvent(e) {
     const ms = e.dev * 1000;
     t.n++;
     t.sum += ms;
+    t.devs.push(ms);
     st.n++;
     st.sumAbs += Math.abs(ms);
     shown.n++;
@@ -1253,7 +1267,8 @@ async function startCal(mode) {
     fresh.phase = 'run';
     for (const p of fresh.pings) audio.ping(fresh.t0 + p);
   } else {
-    const beatDur = 60 / CAL_BPM;
+    fresh.bpm = calBpm(S.bpm); // im Übe-Tempo, siehe calBpm
+    const beatDur = 60 / fresh.bpm;
     const n = CAL_BARS * BEATS;
     fresh.beatDur = beatDur;
     fresh.t0 = ctx.currentTime + 0.3;
@@ -1296,14 +1311,17 @@ function calTick() {
 function finishCal() {
   const c = cal;
   cal = null;
+  // Den Tonweg festhalten, solange das Mikrofon noch läuft: Danach meldet der Browser andere Werte.
+  const route = currentRoute(c.mode === 'tap' ? null : c.mic, c.mode);
+  if (route && c.bpm) route.bpm = c.bpm;
   if (c.mic) c.mic.stop();
-  if (c.mode === 'loop') { finishLoop(c); return; }
+  if (c.mode === 'loop') { finishLoop(c, route); return; }
   const heard = calHeard(c);
   const used = heard.kept.map((k) => k.t);
   // Was viel leiser war als die Töne, gilt für die Auswertung unten als „zu leise".
   for (const k of heard.dropped) c.skipped.push({ t: k.t, why: 'leise', level: k.level, gate: heard.need });
-  const r = evaluatePlayed(used, c.tRun, c.beatDur);
   const total = CAL_BARS * BEATS;
+  const r = evaluatePlayed(used, c.tRun, c.beatDur, total);
   if (!r.ok && r.reason === 'wenige') {
     let sub = 'Zu wenige Schläge erkannt (' + r.n + ' von ' + total + ').\nBitte noch einmal: acht Takte lang jeden Schlag genau auf den Klick.';
     if (c.mode === 'mic') {
@@ -1339,13 +1357,14 @@ function finishCal() {
     S.cal[c.mode] = r.offset;
     S.calHand[c.mode] = 0;
     S.calUnc[c.mode] = r.unc;
-    S.calRoute[c.mode] = currentRoute(c.mode === 'mic' ? c.mic : null);
+    S.calRoute[c.mode] = route;
     if (c.mode === 'mic') S.micAuto = false;
     // Wie laut die Töne waren: Daran misst die Hörweise Bass später, was als Anschlag zählt.
     if (c.mode === 'mic') S.micRise = S.micKind === 'bass' && heard.kept.length ? median(heard.kept.map((k) => k.level)) : null;
     save(S);
     ui.error = null; // der Hinweis „ohne Kalibrierung" gilt nicht mehr
-    let sub = 'Versatz für ' + MODE_NAME[c.mode] + ' gespeichert, auf etwa ±' + r.unc + ' ms genau.\n' + r.n + ' Schläge gemessen, Streuung ±' + r.scatter + ' ms.';
+    let sub = 'Versatz für ' + MODE_NAME[c.mode] + ' gespeichert, auf etwa ±' + r.unc + ' ms genau.\n' + r.n + ' Schläge gemessen in Tempo ' + c.bpm + ', Streuung ±' + r.scatter + ' ms.';
+    if (r.dupes > 0 && c.mode === 'mic') sub += '\n' + r.dupes + '× zwei Ereignisse zu einem Klick, gezählt hat jeweils das passendere.';
     if (r.warn) sub += '\nDas ist recht ungenau. Am besten wiederholen.';
     const reported = Math.round(audio.outputLatency() * 1000);
     if (reported) sub += '\nZum Vergleich: Der Browser meldet ' + reported + ' ms Tonverzögerung.';
@@ -1358,7 +1377,7 @@ function finishCal() {
 // Messen ohne Spielen: Zu jedem Messton zählt das Erste, was das Mikrofon danach hört. Das ist
 // der Schall auf direktem Weg; was später kommt, ist Nachhall. Der Abstand zum geplanten Ton
 // ist die Verzögerung von Ausgabe und Eingabe zusammen, ohne dass ein Spieler dazwischen ist.
-function finishLoop(c) {
+function finishLoop(c, route) {
   const r = evaluateLoop(c.taps.map((t) => t - c.t0));
   const settings = c.mic && c.mic.settings ? '\n' + micSettingsLine(c.mic.settings) : '';
   if (!r.ok && r.reason !== 'streuung') {
@@ -1368,12 +1387,13 @@ function finishLoop(c) {
   } else {
     S.cal.mic = r.offset;
     S.calHand.mic = 0;
-    S.calUnc.mic = Math.max(1, Math.round((2 * 1.57 * r.scatter) / Math.sqrt(r.n)));
-    S.calRoute.mic = currentRoute(c.mic);
+    S.calUnc.mic = uncertainty(r.scatter, r.n);
+    S.calRoute.mic = route;
     S.micAuto = true;
     save(S);
     ui.error = null;
     let sub = 'Versatz für Mikrofon gespeichert, ohne Spielen gemessen.\n' + r.n + ' von ' + LOOP_N + ' Messtönen gehört, Streuung ±' + r.scatter + ' ms.';
+    sub += '\nGenau heißt damit: Dein Ton kommt am Mikrofon gleichzeitig mit dem Klick an. Liegen deine Töne beim Üben dauerhaft etwas daneben, obwohl sie sich richtig anfühlen, den Versatz von Hand nachstellen.';
     if (r.offset > 300) sub += '\nDas ist eine große Verzögerung. Läuft der Ton über Bluetooth? Mit Kabel oder Lautsprecher des Geräts wird es genauer.';
     if (S.micKind === 'bass' && S.micRise === null) sub += '\nWie laut du spielst, lernt die App in deiner ersten Runde mit Mikrofon.';
     ui.calResult = { big: fmtMs(S.cal.mic), sub };
@@ -1448,9 +1468,26 @@ function ensureTick() {
   requestAnimationFrame(tick);
 }
 
+// Hat sich der Tonweg während der Runde geändert (Kopfhörer eingesteckt, Bluetooth verbunden)?
+// Einmal je Sekunde und sofort nach einem Gerätewechsel.
+function checkRoute() {
+  const now = performance.now();
+  if (now - (session.routeAt || 0) < 1000) return;
+  session.routeAt = now;
+  const w = routeChanged(S.calRoute[session.mode], currentRoute(session.mic, session.mode));
+  if (w) {
+    session.routeWarn = w;
+    renderEval();
+  }
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', () => { if (session) session.routeAt = 0; });
+}
+
 function tick() {
   if (loop.timer) {
     paintLoop();
+    if (session && !session.routeWarn) checkRoute();
     if (session) {
       if (evalAdvance()) {
         renderBars();

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAL_BARS, CAL_MIN, CAL_REJECT, LOOP_N, LOOP_MIN, loopPings, uncertainty, selectHits,
-  evaluatePlayed, evaluateLoop, learnedLoudness, routeChanged,
+  evaluatePlayed, evaluateLoop, learnedLoudness, routeChanged, calBpm,
 } from '../public/js/calib.js';
 import { sanitize } from '../public/js/store.js';
 
@@ -64,6 +64,57 @@ test('Kalibrierung: großer Versatz über einen halben Schlag wird richtig zugeo
   const r = evaluatePlayed(hits(0.55, 0.01), T_RUN, BEAT);
   assert.equal(r.ok, true);
   assert.ok(Math.abs(r.offset - 550) <= 6, 'Versatz ' + r.offset);
+});
+
+test('Kalibrierung: zwei Ereignisse zu einem Klick zählen einmal, das nähere zählt', () => {
+  seed = 21;
+  const base = hits(0.06, 0.012);
+  // Nachschwingen 150 ms nach jedem zweiten Anschlag, dazu ein Doppeltipp
+  const all = base.concat(base.filter((_, i) => i % 2 === 0).map((t) => t + 0.15), [base[5] + 0.03]).sort((a, b) => a - b);
+  const r = evaluatePlayed(all, T_RUN, BEAT, CAL_BARS * 4);
+  assert.equal(r.ok, true);
+  assert.equal(r.n, 32, 'ein Wert je Klick');
+  assert.equal(r.dupes, all.length - 32);
+  assert.ok(Math.abs(r.offset - 60) <= 6, 'Versatz ' + r.offset);
+  // Anschläge nach dem letzten gewerteten Klick zählen nicht
+  const late = evaluatePlayed(base.concat([T_RUN + 32 * BEAT + 0.06]), T_RUN, BEAT, 32);
+  assert.equal(late.n, 32);
+});
+
+test('Kalibrierung: früh gespielte Schläge werden nicht auf den nächsten Klick gefaltet', () => {
+  seed = 8;
+  const r = evaluatePlayed(hits(-0.09, 0.025), T_RUN, BEAT, 32);
+  assert.equal(r.ok, true);
+  assert.ok(Math.abs(r.offset + 90) <= 10, 'Versatz ' + r.offset);
+  assert.ok(Math.min(...r.devs) < -120, 'auch Schläge früher als −120 ms bleiben beim richtigen Klick');
+  assert.ok(Math.max(...r.devs) < 100);
+});
+
+test('Kalibrierung: Genauigkeit stimmt auch, wenn Schläge dem vorigen folgen', () => {
+  seed = 13;
+  let inside = 0;
+  let plain = 0;
+  const runs = 400;
+  for (let k = 0; k < runs; k++) {
+    let e = 0;
+    const list = [];
+    for (let i = 0; i < 32; i++) {
+      e = 0.7 * e + Math.sqrt(1 - 0.49) * 0.015 * gauss(); // wer hinten liegt, bleibt eine Weile hinten
+      list.push(T_RUN + i * BEAT + 0.05 + e);
+    }
+    const r = evaluatePlayed(list, T_RUN, BEAT, 32);
+    if (Math.abs(r.offset - 50) <= r.unc) inside++;
+    if (Math.abs(r.offset - 50) <= uncertainty(r.scatter, r.n)) plain++;
+  }
+  assert.ok(inside / runs > 0.86, Math.round((100 * inside) / runs) + ' % innerhalb');
+  assert.ok(plain < inside, 'ohne Berücksichtigung wäre die Angabe zu optimistisch');
+});
+
+test('Kalibrierung: Tempo folgt dem Übe-Tempo in Grenzen', () => {
+  assert.equal(calBpm(90), 90);
+  assert.equal(calBpm(160), 100);
+  assert.equal(calBpm(30), 50);
+  assert.equal(calBpm(undefined), 72);
 });
 
 test('Kalibrierung Bass: leise Geräusche zwischen den Tönen zählen nicht', () => {
@@ -147,4 +198,27 @@ test('Gespeicherte Daten: unsinnige Werte werden nicht als Kalibrierung oder Erg
   assert.equal(t.cal.tap, 12);
   assert.equal(t.calUnc.tap, 4);
   assert.deepEqual(t.calRoute.tap, { rate: 48000, out: 40 });
+});
+
+test('Gespeicherte Daten: Bass-Kalibrierung aus 0.20 und älter gilt nicht mehr', () => {
+  const old = sanitize({ format: 3, micKind: 'bass', micRise: 0.05, cal: { tap: 20, mic: 80 }, calUnc: { mic: 5 }, calHand: { mic: 10 } });
+  assert.equal(old.cal.mic, null, 'ohne Tonweg: vor 0.21 gespielt');
+  assert.equal(old.calUnc.mic, null);
+  assert.equal(old.calHand.mic, 0);
+  assert.equal(old.cal.tap, 20, 'Tippen bleibt');
+  const auto = sanitize({ format: 3, micKind: 'bass', micAuto: true, cal: { mic: 80 } });
+  assert.equal(auto.cal.mic, 80, 'ohne Spielen gemessen hängt nicht von der Bass-Erkennung ab');
+  const hell = sanitize({ format: 3, micKind: 'hell', cal: { mic: 80 } });
+  assert.equal(hell.cal.mic, 80, 'Klatschen wurde nicht geändert');
+  const now = sanitize({ format: 3, micKind: 'bass', micRise: 0.05, cal: { mic: 80 }, calRoute: { mic: { rate: 48000, bpm: 90 } } });
+  assert.equal(now.cal.mic, 80);
+  assert.deepEqual(now.calRoute.mic, { rate: 48000, bpm: 90 });
+});
+
+test('Tonweg: Wechsel der Tipp-Zeitquelle wird gemeldet, unbekannte nicht', () => {
+  assert.match(routeChanged({ rate: 48000, stamp: 'b' }, { rate: 48000, stamp: 'p' }), /Programm/);
+  assert.equal(routeChanged({ rate: 48000, stamp: 'b' }, { rate: 48000 }), null, 'noch nicht bekannt');
+  assert.equal(routeChanged({ rate: 48000, bpm: 72 }, { rate: 48000 }), null, 'Tempo ist kein Tonweg');
+  const t = sanitize({ format: 3, cal: { tap: 12 }, calRoute: { tap: { rate: 48000, stamp: 'x', bpm: 900 } } });
+  assert.deepEqual(t.calRoute.tap, { rate: 48000 });
 });

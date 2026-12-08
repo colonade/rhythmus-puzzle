@@ -126,7 +126,10 @@ export function at(stamp) {
   const best = stampLags.reduce((m, v) => (Math.abs(v) < Math.abs(m) ? v : m), Infinity);
   const trusted = stampLags.length < 3 || (best >= -2 && best <= STAMP_MAX_MS);
   stampSource = trusted ? 'Browser' : 'Programm (Zeitstempel des Browsers unbrauchbar)';
-  const usable = trusted && stamp > 0 && lag >= -2 && lag < 150;
+  // Passen die Uhren zusammen, gilt der Stempel auch dann, wenn das Programm erst spät drankommt
+  // (Seite hing kurz): Gerade dann ist er genauer als „jetzt". Nur mehr als eine Sekunde alte
+  // Stempel sind verdächtig.
+  const usable = trusted && stamp > 0 && lag >= -2 && lag < 1000;
   return (usable ? stamp : p) / 1000 + base;
 }
 
@@ -134,10 +137,32 @@ export function outputLatency() {
   return ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0;
 }
 
+// Wie lange ein Ton von der Audio-Uhr bis zum Lautsprecher braucht, für die Anzeige. Meldet der
+// Browser keine Tonverzögerung (Safari), sagt getOutputTimestamp, welcher Zeitpunkt der Audio-Uhr
+// gerade zu hören ist. Einzelne Werte schwanken um einige Millisekunden; es gilt der Median der
+// letzten. Unplausible Werte zählen nicht. null: nichts bekannt.
+const lagRing = [];
+export function heardLag() {
+  if (!ctx) return null;
+  if (ctx.outputLatency > 0) return ctx.outputLatency;
+  try {
+    const o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+    if (o && o.performanceTime > 0 && o.contextTime > 0) {
+      const d = ctx.currentTime - (o.contextTime + (performance.now() - o.performanceTime) / 1000);
+      if (d > -0.005 && d < 0.5) {
+        lagRing.push(d);
+        if (lagRing.length > 31) lagRing.shift();
+      }
+    }
+  } catch (err) { /* nicht verfügbar */ }
+  if (lagRing.length >= 5) return Math.max(0, lagRing.slice().sort((a, b) => a - b)[lagRing.length >> 1]);
+  return ctx.baseLatency > 0 ? ctx.baseLatency : null;
+}
+
 // Angaben des Browsers, nur für die Diagnose.
 export function info() {
   if (!ctx) return null;
-  const out = { state: ctx.state, sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, raster, resets, stampSource };
+  const out = { state: ctx.state, sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, raster, resets, stampSource, stampOk: stampLags.length < 3 ? null : stampSource === 'Browser' };
   try {
     const o = ctx.getOutputTimestamp();
     if (o && o.performanceTime > 0) out.positionBehind = ctx.currentTime - (o.contextTime + (performance.now() - o.performanceTime) / 1000);

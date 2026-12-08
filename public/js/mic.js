@@ -1,7 +1,7 @@
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.21';
-import { audioSession } from './audio.js?v=0.21';
+import { SENSITIVITY } from './sensitivity.js?v=0.22';
+import { audioSession } from './audio.js?v=0.22';
 
 export { SENSITIVITY };
 
@@ -10,7 +10,7 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.21';
+const VERSION = '0.22';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
@@ -45,7 +45,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, sens,
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.21', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.22', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];

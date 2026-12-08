@@ -1,5 +1,5 @@
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.21';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.22';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -22,7 +22,7 @@ export function defaults() {
     calHand: { tap: 0, mic: 0 }, // was vom Versatz von Hand nachgestellt ist, in ms
     cal: { tap: null, mic: null }, // gemessener Versatz in ms je Eingabe, null = noch nicht kalibriert
     calUnc: { tap: null, mic: null }, // wie genau der Versatz gemessen ist (± ms, 95 %)
-    calRoute: { tap: null, mic: null }, // Tonweg beim Kalibrieren: { rate, base, out, mic }
+    calRoute: { tap: null, mic: null }, // Tonweg beim Kalibrieren: { rate, base, out, mic, stamp, bpm }
     stats: {}, // je Teil: { total, ok, n, sumAbs, best }
     // Erkennen: Vorrat ('alle' oder 'auswahl'), die eigene Auswahl und wie viele Teile je Aufgabe
     quiz: { pool: 'alle', pick: ['1000', '1010', '1100', '1111'], len: 1 },
@@ -44,6 +44,8 @@ function cleanRoute(r) {
   if (ms(r.base) !== undefined) out.base = ms(r.base);
   if (ms(r.out) !== undefined) out.out = ms(r.out);
   if (typeof r.mic === 'string' && r.mic) out.mic = r.mic.slice(0, 40);
+  if (r.stamp === 'b' || r.stamp === 'p') out.stamp = r.stamp; // Tipp-Zeit vom Browser oder vom Programm
+  if (typeof r.bpm === 'number' && r.bpm >= 30 && r.bpm <= 300) out.bpm = Math.round(r.bpm); // Tempo der Kalibrierung
   return Object.keys(out).length ? out : null;
 }
 
@@ -76,6 +78,14 @@ export function sanitize(raw) {
     const unc = raw.calUnc ? raw.calUnc[mode] : null;
     s.calUnc = { ...s.calUnc, [mode]: s.cal[mode] !== null && typeof unc === 'number' && unc >= 1 && unc <= 500 ? Math.round(unc) : null };
     s.calRoute = { ...s.calRoute, [mode]: s.cal[mode] !== null ? cleanRoute(raw.calRoute && raw.calRoute[mode]) : null };
+  }
+  // Bis 0.20 wurde die Zeit eines Basstons anders bestimmt, im Mittel rund 4 ms anders: Eine damit
+  // gespielte Kalibrierung passt nicht mehr. Erkennbar daran, dass ihr der Tonweg fehlt (den gibt
+  // es seit 0.21). Ohne Spielen gemessene Kalibrierungen hängen nicht davon ab.
+  if (s.cal.mic !== null && s.micKind === 'bass' && raw.micAuto !== true && !s.calRoute.mic) {
+    s.cal.mic = null;
+    s.calHand = { ...s.calHand, mic: 0 };
+    s.calUnc = { ...s.calUnc, mic: null };
   }
   s.micAuto = raw.micAuto === true && s.cal.mic !== null;
   if (raw.stats && typeof raw.stats === 'object') {

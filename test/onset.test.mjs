@@ -326,6 +326,19 @@ test('Bass: vor jedem gewerteten Ton kommt eine vorläufige Meldung', () => {
   for (const o of onsets) assert.ok(lastPending.some((p) => Math.abs(p - o) < 0.04), 'keine vorläufige Meldung zu ' + o.toFixed(3));
 });
 
+test('Bass: nach Stille liegt schon die vorläufige Meldung auf der genauen Zeit', () => {
+  // Der erste Ton jedes Paars kommt nach dem Abdämpfen aus der Stille.
+  const { signal, played } = paare(0.5);
+  const onsets = detect(signal, 'bass');
+  const first = played.filter((_, i) => i % 2 === 0);
+  for (const p of first) {
+    const o = onsets.find((x) => Math.abs(x - p) < 0.04);
+    const pre = lastPending.find((x) => Math.abs(x - p) < 0.06);
+    assert.ok(o !== undefined && pre !== undefined, 'Ton bei ' + p.toFixed(3));
+    assert.ok(Math.abs(pre - o) < 0.004, 'vorläufig ' + Math.round((pre - o) * 1000) + ' ms neben der genauen Zeit');
+  }
+});
+
 test('Bass: arbeitet bei 44,1, 96 und 192 kHz wie bei 48 kHz', () => {
   const { signal, played } = paare(0.5);
   const step = 60 / 120 / 4;

@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.21">
+<meta name="rp-version" content="0.22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.21">
+<link rel="stylesheet" href="css/app.css?v=0.22">
 </head>
 <body>
 <div class="app">
@@ -194,8 +194,8 @@
 <button type="button" id="settings-back" class="link back">‹ Zurück</button>
 <div class="card settings">
 <h2>Kalibrierung</h2>
-<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Beim Kalibrieren spielst du acht Takte lang jeden Schlag genau auf den Klick, in ruhigem Tempo; die App misst den Versatz und zieht ihn beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren.</p>
-<p class="hint">Der Versatz enthält dabei auch deine Spielweise: Wer beim Kalibrieren laid back spielt, bei dem gilt laid back später als genau. Wer das nicht will, misst das Mikrofon ohne Spielen oder stellt den Versatz von Hand nach. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
+<p class="hint">Jedes Gerät verzögert Ton und Eingabe unterschiedlich. Beim Kalibrieren spielst du acht Takte lang jeden Schlag genau auf den Klick, im eingestellten Tempo (zwischen 50 und 100); die App misst den Versatz und zieht ihn beim Bewerten ab. So aufbauen wie später beim Üben (Lautsprecher oder Kopfhörer) und nach einem Wechsel neu kalibrieren.</p>
+<p class="hint">Der Versatz enthält dabei auch deine Spielweise: Wer beim Kalibrieren laid back spielt, bei dem gilt laid back später als genau. Wer das nicht will, misst das Mikrofon ohne Spielen oder stellt den Versatz von Hand nach. Ohne Spielen gemessen gilt ein Ton als genau, wenn er am Mikrofon gleichzeitig mit dem Klick ankommt; ob die App einen Basston genauso früh erkennt wie den Klick, ist darin nicht enthalten. Kleinerer Versatz heißt: Dieselben Schläge gelten als später.</p>
 <div class="row">
 <span id="cal-tap-text">Tippen: nicht kalibriert</span>
 <button type="button" class="btn" data-cal="tap">Kalibrieren</button>
@@ -287,7 +287,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.21"></script>
-<script src="js/boot.js?v=0.21"></script>
+<script type="module" src="js/app.js?v=0.22"></script>
+<script src="js/boot.js?v=0.22"></script>
 </body>
 </html>

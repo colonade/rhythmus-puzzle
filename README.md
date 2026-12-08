@@ -92,19 +92,30 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   unter dem Takt.
 - **Einstellungen:** Oben führt „Zurück" in den Bereich, aus dem man gekommen ist.
 - **Einstellungen, Kalibrierung:** Vor dem ersten Bewerten nötig. Acht Takte lang (32 Schläge) jeden Schlag
-  genau auf den Klick, immer bei 72 BPM; mindestens 20 Schläge müssen ankommen, und sie dürfen im Mittel
+  genau auf den Klick, im eingestellten Tempo, aber nicht langsamer als 50 und nicht schneller als 100 BPM
+  (wer bei 90 übt, spielt bei 90 anders auf den Klick als bei 72). Weicht das Übe-Tempo später um 20 BPM
+  oder mehr ab, steht das neben dem Versatz. Jeder Klick zählt höchstens einmal: Meldet das Mikrofon zu
+  einem Klick zwei Ereignisse (Anschlag und Nachschwingen), zählt das, das näher an der üblichen Lage
+  liegt. Mindestens 20 Schläge müssen ankommen, und sie dürfen im Mittel
   höchstens ±35 ms streuen (ab ±20 ms gilt das Ergebnis als ungenau). Die App misst, wie stark das Gerät Ton
   und Eingabe verzögert, und zieht das beim Bewerten ab, getrennt für Tippen und Mikrofon. Neben dem Versatz
   steht, auf wie viele Millisekunden genau er gemessen ist (95 %): Je gleichmäßiger die Schläge, desto genauer.
-  Die App merkt sich dabei den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon). Hat er
-  sich beim Start einer Runde deutlich geändert (Kopfhörer, Bluetooth), weist sie darauf hin.
+  Folgt ein Schlag dem vorigen (wer hinten liegt, bleibt eine Weile hinten), zählen weniger Schläge als
+  unabhängig, und die Angabe wird entsprechend größer.
+  Die App merkt sich dabei den Tonweg (Abtastrate, vom Browser gemeldete Tonverzögerung, Mikrofon, beim
+  Tippen auch, ob die Zeit vom Zeitstempel des Browsers kommt). Ändert er sich deutlich (Kopfhörer,
+  Bluetooth), weist sie darauf hin, auch mitten in einer Runde.
+  Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr: Die
+  Zeit eines Basstons wird seit 0.21 anders bestimmt, im Mittel rund 4 ms anders. Also einmal neu kalibrieren.
   Der so gemessene Versatz enthält auch die Spielweise: Wer beim Kalibrieren laid back spielt, bei dem
   gilt laid back später als genau. Zwei Wege daran vorbei:
   - **Mikrofon ohne Spielen messen:** Die App spielt zwölf kurze Töne und hört sie über das Mikrofon
     selbst. Nach dem ersten Ton folgt gut eine Sekunde Stille; daran wird die Verzögerung grob bestimmt,
     bis zu einer Sekunde (Bluetooth). Bei den weiteren Tönen zählt das Erste, was um diese Verzögerung
     herum ankommt (der direkte Schall, nicht der Nachhall). Das ergibt die Verzögerung von Ausgabe und
-    Eingabe ohne Spieler. Geht nur über Lautsprecher und in
+    Eingabe ohne Spieler. Genau heißt danach: Der Ton kommt am Mikrofon gleichzeitig mit dem Klick an.
+    Ob die App einen Basston genauso früh erkennt wie den harten Messton, steckt darin nicht; liegen die
+    Töne dauerhaft etwas daneben, obwohl sie sich richtig anfühlen, von Hand nachstellen. Geht nur über Lautsprecher und in
     stiller Umgebung. In der Hörweise „Bass" lernt die App die Lautstärke des Spielers dann in der
     ersten Runde mit Mikrofon.
   - **Von Hand nachstellen:** in Schritten von 5 ms, für Tippen und Mikrofon getrennt. Kleinerer Versatz
@@ -130,9 +141,13 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     Abdämpfen einer klingenden Saite sortiert die App zusätzlich daran aus, dass danach kein Ton klingt.
     Die genaue Zeit bestimmt sie an der Energie unter 900 Hz: über eine ganze Schwingung des tiefen E
     gemittelt, damit das Pulsieren eines noch klingenden Tons nicht wie ein Anschlag aussieht, und an
-    einem klaren Sprung aus der Stille, wenn die Saite vorher abgedämpft war. Beides steht gut 0,15 s nach
-    dem Anschlag fest. Bis dahin zeigt die Anzeige als Ring, ungefähr wo der Schlag lag.
-    Die Erkennung rechnet bei jeder Abtastrate (44,1 bis 192 kHz) mit denselben Zeitspannen.
+    einem klaren Sprung aus der Stille, wenn die Saite vorher abgedämpft war. Klingt beim Saitenwechsel die
+    alte Saite weiter, sucht die App deren Schwingungsdauer und zählt nur, was nicht in diesem Takt
+    weiterschwingt; so hält sie das Pulsieren der alten Saite nicht für den neuen Ton. Alles steht gut 0,15 s
+    nach dem Anschlag fest. Bis dahin zeigt die Anzeige als Ring, ungefähr wo der Schlag lag; kommt der Ton
+    aus der Stille, liegt schon der Ring auf der genauen Zeit.
+    Die Erkennung rechnet bei jeder Abtastrate (44,1 bis 192 kHz) mit denselben Zeitspannen; über
+    48 kHz rechnet sie das Signal vorher herunter, damit 96 und 192 kHz das Gerät nicht mehr belasten.
   - **Mikrofon-Empfindlichkeit** (Hörweise Bass): „hoch" wertet auch sehr leise gezupfte Töne, löst aber
     eher einmal mitten in einem klingenden Ton aus; „niedrig" verlangt deutliche Anschläge.
   - Kommen beim Kalibrieren zu wenige Schläge an, nennt die App den Grund: wie viele Ansätze sie gehört,
@@ -187,9 +202,12 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - Das Abdämpfen wird nicht immer aussortiert: Ist der Ton schon fast verklungen, wirkt das Geräusch wie ein
   leiser neuer Anschlag. Umgekehrt kann ein sehr leiser Ton direkt nach einem lauten als Abdämpfen gelten.
 - Die genaue Zeit eines Anschlags trifft die Erkennung meist auf wenige Millisekunden. In Folgen echter
-  Basstöne (abgedämpft, im Moment des Anschlags gestoppt, auf zwei Saiten abwechselnd) lagen 6 bis 7 % der
-  Töne mehr als 5 ms daneben (bis 0.20: 17 bis 20 %). Klingen alle Saiten ungedämpft weiter, sind es noch gut
-  20 %, einzelne bis etwa 30 ms; das beste Mittel dagegen ist Abdämpfen.
+  Basstöne (abgedämpft, im Moment des Anschlags gestoppt, auf zwei Saiten abwechselnd, direkt vom
+  Instrument und über ein nachgestelltes Handymikrofon) lagen in 0.22 knapp 4 % der Töne mehr als 5 ms
+  daneben (0.21: rund 10 %, bis 0.20: 17 bis 20 %), unter 1 % mehr als 20 ms. Am schwersten ist der
+  Wechsel zwischen A und E, wenn die alte Saite ungedämpft weiterklingt: dort noch 8 bis 17 % mehr als
+  5 ms daneben. Das beste Mittel ist Abdämpfen.
+  Geprüft ist das an künstlich gemischten Folgen; eine echte Aufnahme dieses Falls fehlt noch.
 - Tiefe Geräusche im Raum (Schritte, Stimme, Musik) zählen als Anschläge, wenn sie ähnlich laut sind wie
   das Instrument. Sehr laute App-Töne neben einem leisen Bass stören.
 - Das Messen ohne Spielen ist nur mit Tondateien als Mikrofon geprüft, nicht mit echtem Lautsprecher
