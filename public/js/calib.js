@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Auswertung der Messungen (Tippen, Tonweg, mitgehörter Klick). Reine Rechnungen ohne Oberfläche
 // und ohne Audio, damit sie sich außerhalb des Browsers prüfen lassen (test/calib.test.mjs).
-import { median, spread } from './judge.js?v=0.29';
+import { median, spread } from './judge.js?v=0.30';
 
 export const CAL_REL = 0.25; // Hörweise Bass: Was nicht mindestens ein Viertel so laut ist wie die lauten Töne, war kein Ton
 

@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.29';
+import { makeChirp } from './loopback.js?v=0.30';
 
 let ctx = null;
 const live = new Set();
@@ -35,12 +35,14 @@ export function audioSession(type) {
   } catch (err) { /* dann bleibt es bei der Vorgabe des Browsers */ }
 }
 
-// Tonpuffer. Vorgabe 'playback': Mit 'interactive' und 'balanced' riss der Ton auf einem
-// Android-Handy ab und knackte. 'playback' schickt den Ton auf Android aber über den Energiespar-Weg
-// (rund 200 ms mehr). Zum Ausprobieren lässt sich der Puffer über die Adresse einstellen, etwa
-// ?puffer=0.05 (Sekunden) oder ?puffer=balanced; die Wahl bleibt gespeichert, auch für die
-// installierte App. ?puffer=standard nimmt sie zurück. Zahlen bleiben in Chrome auf dem schnellen Weg.
+// Tonpuffer. Vorgabe 0,03 s: Auf einem Android-Handy (Chrome 156) knackte es mit 'interactive' und
+// 'balanced'; 'playback' lief sauber, schickt den Ton auf Android aber über den Energiespar-Weg
+// (240 statt 49 ms Tonverzögerung, 334 statt 162 ms vom Lautsprecher zum Mikrofon). 0,03 s bleibt
+// auf dem schnellen Weg und lief dort ohne Aussetzer. Über die Adresse lässt sich der Puffer
+// ändern, etwa ?puffer=0.05 (Sekunden) oder ?puffer=playback; die Wahl bleibt gespeichert, auch
+// für die installierte App. ?puffer=standard nimmt sie zurück.
 const PUFFER_KEY = 'rhythmus-puzzle.puffer';
+const DEFAULT_HINT = 0.03;
 const HINTS = ['interactive', 'balanced', 'playback'];
 function readHint(v) {
   if (HINTS.includes(v)) return v;
@@ -55,7 +57,7 @@ export const LATENCY_HINT = (() => {
     const stored = readHint(localStorage.getItem(PUFFER_KEY));
     if (stored !== null) return stored;
   } catch (err) { /* ohne Speicher: Vorgabe */ }
-  return 'playback';
+  return DEFAULT_HINT;
 })();
 
 export function getCtx() {

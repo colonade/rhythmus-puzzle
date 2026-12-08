@@ -240,14 +240,22 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - Das Mikrofon wird bei jedem Start einer Runde neu geöffnet und danach wieder geschlossen. In Chromium-Browsern
   kann die Verzögerung dabei von Start zu Start um einige Millisekunden schwanken. Wie stark, zeigt mehrmaliges
   „Messen ohne Spielen". Dauerhaft offen bleibt das Mikrofon bewusst nicht.
-- Ton: Die App fordert seit 0.26 den großen Puffer an (`latencyHint: 'playback'`). Mit dem kleinsten
-  (bis 0.24) und dem mittleren (0.25) riss der Ton auf einem Android-Handy ab und knackte (Diagnose: „Uhr nach
-  Aussetzer neu"). 'playback' schickt den Ton in Chrome auf Android aber über den Energiespar-Weg von Android:
-  rund 240 ms Tonverzögerung statt 20 bis 40 ms. Zum Ausprobieren lässt sich der Puffer seit 0.29 über die
-  Adresse einstellen, etwa `?puffer=0.05` (Sekunden; Zahlen bleiben auf dem schnellen Weg) oder
-  `?puffer=balanced`. Die Wahl bleibt gespeichert, auch für die installierte App; `?puffer=standard` nimmt sie
-  zurück. Die Diagnose zeigt den Puffer und, wo der Browser sie zählt (`AudioContext.playbackStats`, Chrome ab
-  146), die Aussetzer insgesamt und in der letzten Runde. Nach einem Wechsel des Puffers neu messen.
+- Ton: Die App fordert seit 0.30 einen Puffer von 0,03 s an (`latencyHint: 0.03`). Gemessen auf einem
+  Android-Handy mit Chrome 156:
+
+  | Puffer | Tonverzögerung (Browser) | Lautsprecher → Mikrofon | Aussetzer |
+  |---|---|---|---|
+  | 'interactive' (bis 0.24) | 20 ms | 116–146 ms, schwankend | ja |
+  | 'balanced' (0.25) | 40 ms | 117 → 130 ms, sprang | ja |
+  | 'playback' (0.26–0.29) | 240 ms | 334 ms | keine |
+  | 0,03 s (seit 0.30) | 49 ms | 162 ms | keine in 184 s |
+
+  'playback' schickt den Ton in Chrome auf Android über den Energiespar-Weg von Android; eine Zahl bleibt
+  auf dem schnellen Weg. Der Puffer lässt sich über die Adresse ändern, etwa `?puffer=0.05` oder
+  `?puffer=playback`; die Wahl bleibt gespeichert, auch für die installierte App, und `?puffer=standard`
+  nimmt sie zurück. Die Diagnose zeigt den Puffer und, wo der Browser sie zählt (`AudioContext.playbackStats`,
+  Chrome ab 146), die Aussetzer insgesamt und in der letzten Runde. Nach einem Wechsel des Puffers neu
+  messen; die App weist darauf hin, weil sich die gemeldete Tonverzögerung ändert.
 - Klänge: Seit 0.29 werden Klick, Hi-Hat, Snare und Vorspiel-Ton beim Start einmal in einem
   `OfflineAudioContext` fertig berechnet (Hi-Hat und Snare in vier Fassungen) und je Note als ein einziger
   Knoten abgespielt. Vorher entstanden je Note zwei bis vier neue Knoten, eine Last für den Audio-Thread und
