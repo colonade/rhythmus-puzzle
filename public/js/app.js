@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.41';
-import * as audio from './audio.js?v=0.41';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.41';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.41';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.41';
-import { startMic, SENSITIVITY } from './mic.js?v=0.41';
-import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.41';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.42';
+import * as audio from './audio.js?v=0.42';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.42';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.42';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.42';
+import { startMic, SENSITIVITY } from './mic.js?v=0.42';
+import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.42';
 
-const VERSION = '0.41';
+const VERSION = '0.42';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt

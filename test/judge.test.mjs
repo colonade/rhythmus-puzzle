@@ -38,8 +38,11 @@ test('singleBar: Teil, Pause, Teil, Pause', () => {
 test('gridOf: Unterteilung für den Stützklick', () => {
   assert.equal(gridOf(['1010', '111', REST, '0001'], 0), 4);
   assert.equal(gridOf(['1010', '111', REST, '0001'], 1), 3);
-  assert.equal(gridOf(['1010', '111', REST, '0001'], 2), 3); // Pause übernimmt das Teil davor
-  assert.equal(gridOf([REST, '101', REST, REST], 0), 3); // im Kreis gesucht
+  assert.equal(gridOf(['1010', '111', REST, '0001'], 2), 4); // Pause bereitet das Teil danach vor
+  assert.equal(gridOf([REST, '101', REST, REST], 0), 3);
+  assert.equal(gridOf([REST, '101', REST, REST], 2), 3); // im Kreis gesucht: über die 1 hinweg
+  assert.equal(gridOf(['1010', '1010', '111', REST], 3), 4); // letzte Pause: wie die 1 des nächsten Takts
+  assert.equal(gridOf(['111', REST, REST, '1010'], 1), 4);
   assert.equal(gridOf([REST, REST, REST, REST], 1), 4);
 });
 

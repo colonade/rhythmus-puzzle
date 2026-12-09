@@ -30,10 +30,11 @@ export function isSlot(code) {
 }
 
 // Unterteilung eines Schlags für den Stützklick: 4 bei Sechzehntel-Teilen, 3 bei Triolen.
-// Eine Pause übernimmt die Unterteilung des Teils davor (im Kreis gesucht).
+// Eine Pause übernimmt die Unterteilung des Teils danach, damit man den nächsten Schlag schon hört
+// (im Kreis gesucht: nach dem letzten Schlag die 1 des nächsten Durchgangs).
 export function gridOf(bar, i) {
   for (let k = 0; k < bar.length; k++) {
-    const code = bar[(i - k + bar.length) % bar.length];
+    const code = bar[(i + k) % bar.length]; // ab hier vorwärts, nach dem letzten Schlag wieder die 1
     if (isPiece(code)) return code.length;
   }
   return 4;

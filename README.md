@@ -92,7 +92,8 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Üben, ein Teil:** Ein Teil wählen; es wechselt sich mit einem Schlag Pause ab (Teil, Pause, Teil, Pause).
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
-  Triolen bei Triolen-Teilen. Eine Pause übernimmt die Unterteilung des Teils davor.
+  Triolen bei Triolen-Teilen. Eine Pause übernimmt die Unterteilung des Teils danach
+  (seit 0.42; vorher des Teils davor), eine Pause auf der 4 also die der 1 im nächsten Durchgang.
 - **Bewerten** ist eine Option beim Üben: Aus, Tippen oder Mikrofon. Ist sie an, zählt die App einen Takt ein
   und bewertet dann jeden Schlag, solange die Schleife läuft.
   Die Anzeige unter dem Takt zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
