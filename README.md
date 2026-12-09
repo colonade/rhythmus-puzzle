@@ -91,10 +91,6 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 - **Stützklick:** Aus, Viertel (Klick auf jede Zählzeit) oder Hi-Hat. Bei Hi-Hat spielt eine Snare die 1 und
   eine Hi-Hat die Unterteilung jedes Schlags, betont auf der Zählzeit: Sechzehntel bei Sechzehntel-Teilen,
   Triolen bei Triolen-Teilen. Eine Pause übernimmt die Unterteilung des Teils davor.
-- **Klang des Klicks (Einstellungen, seit 0.37):** Woodblock (Vorgabe), Snare oder Hi-Hat, betont auf der
-  Eins. Gilt für das Einzählen, den Stützklick „Viertel" und das Erkennen; antippen spielt ihn vor. Der
-  Woodblock liegt höher als der Holzblock beim Vorspielen. In der Hörweise Bass liegen alle drei über 2 kHz
-  (Woodblock höher gestimmt, Snare ohne tiefen Kessel-Ton).
 - **Bewerten** ist eine Option beim Üben: Aus, Tippen oder Mikrofon. Ist sie an, zählt die App einen Takt ein
   und bewertet dann jeden Schlag, solange die Schleife läuft.
   Die Anzeige unter dem Takt zeigt sofort beim Spielen, wie der Schlag lag: ein Punkt links der Mitte heißt zu früh,
