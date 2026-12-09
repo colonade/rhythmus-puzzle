@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.35';
-import * as audio from './audio.js?v=0.35';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.35';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.35';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.35';
-import { startMic, SENSITIVITY } from './mic.js?v=0.35';
-import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.35';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.36';
+import * as audio from './audio.js?v=0.36';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.36';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.36';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.36';
+import { startMic, SENSITIVITY } from './mic.js?v=0.36';
+import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.36';
 
-const VERSION = '0.35';
+const VERSION = '0.36';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -1196,8 +1196,17 @@ const quiz = {
   error: null,
 };
 
+// Die Triole 100 klingt genau wie das Sechzehntel-Teil 1000: ein Schlag auf der Eins, sonst nichts.
+// Beim Erkennen gilt deshalb beides als richtig, und gefragt wird nur nach 1000.
+const SAME_SOUND = { '100': '1000' };
+const soundOf = (c) => SAME_SOUND[c] || c;
+const heardRight = (target, answer) => !!answer && soundOf(answer) === soundOf(target);
+const QUIZ_ALL = ALL.filter((c) => !SAME_SOUND[c]); // 21 unterscheidbare Teile
+
 function quizPool() {
-  return S.quiz.pool === 'auswahl' ? ALL.filter((c) => S.quiz.pick.includes(c)) : ALL;
+  if (S.quiz.pool !== 'auswahl') return QUIZ_ALL;
+  const p = ALL.filter((c) => S.quiz.pick.includes(c));
+  return p.filter((c) => !SAME_SOUND[c] || !p.includes(SAME_SOUND[c]));
 }
 
 // „Alle einmal": alle Teile in zufälliger Reihenfolge, jedes genau einmal. Der Durchgang bleibt
@@ -1212,8 +1221,14 @@ function shuffled(a) {
 }
 
 function runChunk() {
+  // Durchgang aus 0.35 mit 22 Teilen: das gleich klingende Teil fällt weg, wenn es noch nicht dran war
+  const r = S.run;
+  if (r) {
+    const k = r.order.findIndex((c) => SAME_SOUND[c]);
+    if (k >= r.pos) r.order.splice(k, 1);
+  }
   if (!S.run || S.run.pos >= S.run.order.length) {
-    S.run = { order: shuffled(ALL), pos: 0, ok: 0, start: Date.now(), wrong: [] };
+    S.run = { order: shuffled(QUIZ_ALL), pos: 0, ok: 0, start: Date.now(), wrong: [] };
     quiz.runDone = null;
     save(S);
   }
@@ -1227,7 +1242,7 @@ function runAnswered() {
   const n = quiz.target.length;
   if (r.order.slice(r.pos, r.pos + n).join() !== quiz.target.join()) return;
   quiz.target.forEach((c, i) => {
-    if (quiz.answer[i] === c) r.ok++;
+    if (heardRight(c, quiz.answer[i])) r.ok++;
     else r.wrong.push(c);
   });
   r.pos += n;
@@ -1283,7 +1298,7 @@ function quizStatus() {
   if (!quiz.target) return 'Für eine Aufgabe braucht es mindestens zwei Teile in der Auswahl.';
   if (quiz.checked) {
     // bleibt auch stehen, wenn die Lösung noch einmal vorgespielt wird
-    const right = quiz.target.every((c, i) => quiz.answer[i] === c);
+    const right = quiz.target.every((c, i) => heardRight(c, quiz.answer[i]));
     const text = right ? 'Richtig!' : 'Nicht ganz. Richtig ist: ' + quiz.target.join(' ');
     const d = quiz.runDone;
     return d ? text + (right ? ' ' : '. ') + 'Durchgang fertig: ' + d.ok + ' von ' + d.total + ' richtig.' : text;
@@ -1324,9 +1339,11 @@ function renderQuiz() {
   const p = quizPool();
   $('#quiz-pick-card').hidden = S.quiz.pool !== 'auswahl';
   $('#quiz-pick-edit').textContent = quiz.editing ? 'Fertig' : 'Ändern';
+  const picked = ALL.filter((c) => S.quiz.pick.includes(c)).length;
+  const twin = p.length < picked ? ' 100 klingt wie 1000 und kommt deshalb nicht eigens dran.' : '';
   $('#quiz-pick-hint').textContent = quiz.editing
-    ? 'Teile unten antippen, um sie aus- oder abzuwählen. ' + p.length + ' von ' + ALL.length + ' gewählt.'
-    : p.length + ' von ' + ALL.length + ' Teilen gewählt. Nur sie kommen dran.' + (p.length < 2 ? ' Bitte mindestens zwei wählen.' : '');
+    ? 'Teile unten antippen, um sie aus- oder abzuwählen. ' + picked + ' von ' + ALL.length + ' gewählt.' + twin
+    : picked + ' von ' + ALL.length + ' Teilen gewählt. Nur sie kommen dran.' + twin + (p.length < 2 ? ' Bitte mindestens zwei wählen.' : '');
   $('#quiz-pick-quick').hidden = !quiz.editing;
   $('#quiz-card').hidden = quiz.editing;
   $('#quiz-transport').hidden = quiz.editing;
@@ -1340,7 +1357,7 @@ function renderQuiz() {
     b.type = 'button';
     b.dataset.qslot = String(i);
     if (quiz.checked && quiz.target) {
-      const right = a === quiz.target[i];
+      const right = heardRight(quiz.target[i], a);
       b.classList.add(right ? 'clean' : 'off');
       b.append(cells(quiz.target[i]), el('span', 'code', quiz.target[i]), el('span', 'dev', right ? 'richtig' : a ? 'du: ' + a : 'offen'));
       b.setAttribute('aria-label', 'Teil ' + (i + 1) + ': ' + quiz.target[i] + (right ? ', richtig' : ', falsch'));
@@ -1371,7 +1388,7 @@ function renderQuiz() {
   if (quiz.checked && quiz.target) {
     quiz.target.forEach((c, i) => {
       const a = quiz.answer[i];
-      if (a !== c && !pairs.some((m) => m.right === c && m.wrong === a)) pairs.push({ right: c, wrong: a });
+      if (!heardRight(c, a) && !pairs.some((m) => m.right === c && m.wrong === a)) pairs.push({ right: c, wrong: a });
     });
   }
   fix.hidden = !pairs.length;
@@ -1451,11 +1468,11 @@ function checkQuiz() {
   stopQuiz(); // wer schon während des Vorspielens antwortet, braucht den Rest nicht mehr
   quiz.checked = true;
   quiz.score.total++;
-  if (quiz.target.every((c, i) => quiz.answer[i] === c)) quiz.score.ok++;
+  if (quiz.target.every((c, i) => heardRight(c, quiz.answer[i]))) quiz.score.ok++;
   quiz.target.forEach((c, i) => {
     const h = S.heard[c] || (S.heard[c] = { total: 0, ok: 0 });
     h.total++;
-    if (quiz.answer[i] === c) h.ok++;
+    if (heardRight(c, quiz.answer[i])) h.ok++;
     else noteMix(c, quiz.answer[i]);
   });
   runAnswered();
