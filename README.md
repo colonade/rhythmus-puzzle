@@ -73,7 +73,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 ## Bedienung
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.
-  „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick.
+  „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick, und
+  beim Bewerten mit Tippen klingt jeder eigene Tipp im Ton des Vorspielens (seit 0.41; um die
+  Ausgabe-Verzögerung des Geräts später).
   Seit 0.25 ist der Vorspiel-Ton kurz und perkussiv (wie ein Holzblock, 1047 und 2794 Hz, 35 ms; in der
   Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
   Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
