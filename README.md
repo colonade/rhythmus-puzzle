@@ -78,8 +78,8 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
   Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
   „Takt verdecken" (unter „Bewerten"): Während einer bewerteten Runde blenden die Teile im Takt in den ersten
-  zwei Takten nach dem Einzählen langsam aus (seit 0.33; vorher sofort weg); danach sind nur die Nummern, der
-  laufende Schlag und der Befund je Schlag zu sehen. So spielt man aus dem Kopf. Ein Tipp auf den Takt deckt
+  zwei Takten nach dem Einzählen langsam aus (seit 0.33; vorher sofort weg), seit 0.39 auch der
+  mitlaufende Rahmen; danach sind nur die Nummern und der Befund je Schlag zu sehen. So spielt man aus dem Kopf. Ein Tipp auf den Takt deckt
   ihn während der Runde auf oder wieder zu.
 - **Eingangsanzeige (Mikrofon, seit 0.33):** In einer Runde mit Mikrofon zeigt das Feld unten einen Takt von
   links nach rechts: blaue Streifen sind die Soll-Schläge (so breit wie die Toleranz), darunter der Pegel des

@@ -411,5 +411,7 @@ body.judging .transport { margin-top: auto; }
 /* --shown setzt die App: in den ersten zwei Takten von 1 langsam auf 0 */
 body.covered .slot .cells,
 body.covered .slot .code { opacity: var(--shown, 1); }
+/* Der mitlaufende Rahmen blendet mit aus (seit 0.39) */
+body.covered .slot.live { outline-color: rgba(255, 255, 255, var(--shown, 1)); }
 body.covered .slot { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.04) 8px 16px); }
 .eval .btn.toggle { flex: 1; }
