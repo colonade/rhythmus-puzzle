@@ -379,12 +379,6 @@ body.judging .transport { margin-top: auto; }
 .meter i { display: block; height: 100%; background: var(--blue); }
 .meter.k3 i { background: var(--teal); }
 .meter.heard i { background: var(--ink); }
-.runs { display: flex; flex-direction: column; }
-.run { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
-.run-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-.run-title { font-weight: 700; }
-.run-val { font-weight: 600; font-variant-numeric: tabular-nums; }
-.run .text { font-size: 14px; color: var(--muted); font-family: var(--mono); }
 
 /* Leiste unten: dunkle Gerätefläche, der aktive Bereich als helles Feld */
 .tabs {
@@ -415,3 +409,71 @@ body.covered .slot .code { opacity: var(--shown, 1); }
 body.covered .slot.live { outline-color: rgba(255, 255, 255, var(--shown, 1)); }
 body.covered .slot { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(0, 0, 0, 0.04) 8px 16px); }
 .eval .btn.toggle { flex: 1; }
+
+/* ---------- Fortschritt ---------- */
+/* Die Tafel: alle Teile auf der Gerätefläche. Eine Kachel füllt sich von unten, so weit das Teil
+   richtig war; dünn gefüllt heißt noch wenig gezählt. Gewählt: weißer Rahmen wie beim Takt. */
+.board-card { padding: 16px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.board-sum { margin: 0 2px; font-size: 15px; font-weight: 600; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#board3 { margin-top: 8px; }
+.tile {
+  --fill: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  min-height: 64px; padding: 8px 0 7px; border: 0; border-radius: 12px; color: #FFFFFF;
+  background:
+    linear-gradient(to top, rgba(157, 176, 255, 0.42) calc(var(--fill) * 1%), transparent 0),
+    var(--deck-tile);
+}
+.tile.k3 { background: linear-gradient(to top, rgba(95, 211, 193, 0.40) calc(var(--fill) * 1%), transparent 0), var(--deck-tile); }
+.tile.few { background: linear-gradient(to top, rgba(157, 176, 255, 0.18) calc(var(--fill) * 1%), transparent 0), var(--deck-tile); }
+.tile.k3.few { background: linear-gradient(to top, rgba(95, 211, 193, 0.18) calc(var(--fill) * 1%), transparent 0), var(--deck-tile); }
+.tile.empty { background: transparent; box-shadow: inset 0 0 0 2px var(--deck-tile); }
+.tile .dot { width: 11px; height: 11px; }
+.tile .cells { gap: 3px; }
+.tile .dot.on { background: var(--blue-lit); }
+.tile .dot.rest { border-color: var(--deck-muted); }
+.tile.k3 .dot.on { background: var(--teal-lit); }
+.tile.k3 .dot.rest { border-color: var(--teal-lit); }
+.tile-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile.empty .tile-val, .tile.few .tile-val { color: var(--deck-muted); font-weight: 600; }
+.tile[aria-pressed="true"] { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+
+/* Das gewählte Teil */
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.detail-id { display: flex; align-items: center; gap: 10px; }
+.detail-id .dot { width: 16px; height: 16px; }
+.detail-id .code { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+#prog-detail .text { font-size: 14px; color: var(--muted); }
+.mixed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.detail-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-acts .btn { flex: 1 1 140px; border-color: var(--line); }
+
+/* kleines Teil als Knopf */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.piece-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 20px; background: var(--card); font-size: 14px;
+}
+.piece-chip .dot { width: 9px; height: 9px; }
+.piece-chip .cells { gap: 3px; }
+.piece-chip .code { font-family: var(--mono); font-weight: 700; }
+
+/* Durchgänge: Säulen, je Durchgang richtig von allen; der gewählte dunkel */
+.runs { display: flex; flex-direction: column; gap: 14px; }
+.run-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.run-now .btn { min-height: 40px; border-color: var(--line); }
+.runchart { display: flex; align-items: flex-end; gap: 6px; height: 148px; }
+.runcol {
+  flex: 1 1 0; max-width: 44px; height: 100%; padding: 0; border: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.runtrack { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 4px; background: var(--blue-soft); overflow: hidden; }
+.runtrack i { display: block; width: 100%; background: var(--blue); border-radius: 4px 4px 0 0; }
+.runcol[aria-pressed="true"] .runtrack i { background: var(--ink); }
+.runval { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rundate { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.run-info { display: flex; flex-direction: column; gap: 8px; }
+.run-title { margin: 0; font-weight: 700; font-size: 15px; }
+
+.prog-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; }

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.39';
-import * as audio from './audio.js?v=0.39';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.39';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.39';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.39';
-import { startMic, SENSITIVITY } from './mic.js?v=0.39';
-import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.39';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.40';
+import * as audio from './audio.js?v=0.40';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.40';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.40';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.40';
+import { startMic, SENSITIVITY } from './mic.js?v=0.40';
+import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.40';
 
-const VERSION = '0.39';
+const VERSION = '0.40';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -375,83 +375,225 @@ function statPart(name, value, pct, cls, detail) {
 }
 
 const DAY = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const DATE = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric' });
 
-function runRow(title, ok, total, wrong, pct) {
-  const row = el('div', 'run');
-  const head = el('div', 'run-head');
-  head.append(el('span', 'run-title', title), el('span', 'run-val', ok + ' von ' + total + ' richtig'));
-  row.append(head);
-  const meter = el('div', 'meter heard');
-  const fill = el('i');
-  fill.style.width = pct + '%';
-  meter.append(fill);
-  row.append(meter);
-  if (wrong.length) row.append(el('div', 'text', 'falsch: ' + wrong.join(', ')));
-  return row;
+// ---------- Fortschritt ----------
+// Oben die Teile als Tafel (Sechzehntel 4×4 nach erster und zweiter Hälfte geordnet, darunter die
+// Triolen; oben links wäre die Pause, die nicht zählt), jede Kachel so voll, wie oft das Teil richtig war. Darunter das gewählte Teil genauer,
+// die wackeligsten Teile mit einem Knopf zum Üben und die Durchgänge beim Erkennen.
+const BOARD4 = [null, '0001', '0010', '0011', '0100', '0101', '0110', '0111', '1000', '1001', '1010', '1011', '1100', '1101', '1110', '1111'];
+const BOARD3 = ['001', '010', '011', '100', '101', '110', '111'];
+const PROG_MIN = { played: 8, heard: 3 }; // darunter ist der Anteil noch Zufall
+const prog = { mode: null, sel: null, run: 0 };
+
+// Anteil richtig für ein Teil, oder null, wenn es dazu nichts gibt
+function progValue(code, mode) {
+  if (mode === 'heard') {
+    if (SAME_SOUND[code]) return null;
+    const h = S.heard[code];
+    return h && h.total ? { ok: h.ok, total: h.total, pct: Math.round((100 * h.ok) / h.total) } : null;
+  }
+  const st = S.stats[code];
+  return st && st.total ? { ok: st.ok, total: st.total, pct: Math.round((100 * st.ok) / st.total) } : null;
 }
 
-function renderRuns() {
-  const rows = [];
-  const r = S.run;
-  if (r && r.pos > 0) {
-    rows.push(runRow('Läuft: ' + r.pos + ' von ' + r.order.length + ' gehört', r.ok, r.pos, r.wrong, Math.round((100 * r.ok) / r.pos)));
-  }
-  for (const d of S.runs) {
-    rows.push(runRow(d.end ? DAY.format(new Date(d.end)) : 'Durchgang', d.ok, d.total, d.wrong, Math.round((100 * d.ok) / d.total)));
-  }
-  if (!rows.length) rows.push(el('p', 'muted', 'Noch kein Durchgang.'));
-  $('#runs').replaceChildren(...rows);
+function progTile(code, mode) {
+  const v = progValue(code, mode);
+  const b = el('button', 'tile ' + kind(code));
+  b.type = 'button';
+  b.dataset.code = code;
+  b.setAttribute('aria-pressed', String(code === prog.sel));
+  b.append(cells(code));
+  let txt = '–';
+  let say = 'noch nichts';
+  if (mode === 'heard' && SAME_SOUND[code]) { txt = '= ' + SAME_SOUND[code]; say = 'klingt wie ' + SAME_SOUND[code]; }
+  else if (v) {
+    txt = v.pct + ' %';
+    say = mode === 'heard' ? v.ok + ' von ' + v.total + ' Malen erkannt' : v.pct + ' % getroffen bei ' + v.total + ' Schlägen';
+    b.style.setProperty('--fill', String(v.pct));
+    if (v.total < PROG_MIN[mode]) b.classList.add('few');
+  } else b.classList.add('empty');
+  b.append(el('span', 'tile-val', txt));
+  b.setAttribute('aria-label', label(code) + ': ' + say);
+  return b;
+}
+
+function progWeak(mode) {
+  return ALL.map((c) => ({ c, v: progValue(c, mode) }))
+    .filter((x) => x.v && x.v.total >= PROG_MIN[mode] && x.v.pct < 80)
+    .sort((a, b) => a.v.pct - b.v.pct || b.v.total - a.v.total)
+    .slice(0, 4)
+    .map((x) => x.c);
 }
 
 function renderStats() {
-  // Überblick übers Erkennen
-  let asked = 0;
-  let answers = 0;
-  let right = 0;
-  for (const code of ALL) {
-    const h = S.heard[code];
-    if (!h || !h.total) continue;
-    asked++;
-    answers += h.total;
-    right += h.ok;
+  const has = (m) => ALL.some((c) => progValue(c, m));
+  if (!prog.mode) prog.mode = has('played') || !has('heard') ? 'played' : 'heard';
+  const mode = prog.mode;
+  $$('#prog-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.prog === mode)));
+
+  let ok = 0;
+  let total = 0;
+  let seen = 0;
+  const pool = mode === 'heard' ? QUIZ_ALL : ALL;
+  for (const c of pool) {
+    const v = progValue(c, mode);
+    if (!v) continue;
+    seen++;
+    ok += v.ok;
+    total += v.total;
   }
-  $('#stats-sum').textContent = asked
-    ? 'Erkennen insgesamt: ' + right + ' von ' + answers + ' Antworten richtig, ' + asked + ' von ' + ALL.length + ' Teilen kamen schon dran.'
-    : 'Beim Erkennen ist noch nichts gezählt.';
+  $('#prog-sum').textContent = !total
+    ? (mode === 'heard' ? 'Beim Erkennen ist noch nichts gezählt.' : 'Gespielt wird gezählt, wenn beim Üben „Bewerten" an ist.')
+    : mode === 'heard'
+      ? ok + ' von ' + total + ' Antworten richtig, ' + seen + ' von ' + pool.length + ' Teilen schon gefragt'
+      : Math.round((100 * ok) / total) + ' % von ' + total + ' Schlägen getroffen, ' + seen + ' von ' + pool.length + ' Teilen gespielt';
 
+  if (!prog.sel || !ALL.includes(prog.sel)) prog.sel = progWeak(mode)[0] || '1000';
+  $('#board4').replaceChildren(...BOARD4.map((c) => (c ? progTile(c, mode) : el('span', 'tile-gap'))));
+  $('#board3').replaceChildren(...BOARD3.map((c) => progTile(c, mode)));
+  renderProgDetail();
+  renderProgNext();
   renderRuns();
-  $('#stats').replaceChildren(...ALL.map((code) => {
-    const row = el('div', 'stat');
-    const id = el('div', 'id');
-    id.append(cells(code), el('span', 'code', code));
-    const body = el('div', 'stat-body');
+}
 
-    const st = S.stats[code];
-    if (st && st.total) {
-      const pct = Math.round((100 * st.ok) / st.total);
-      const more = [];
-      if (st.n) more.push('im Schnitt ' + Math.round(st.sumAbs / st.n) + ' ms daneben');
-      if (st.best) more.push('sauber bis ' + st.best + ' BPM');
-      body.append(statPart('Gespielt', pct + ' % getroffen bei ' + st.total + ' Schlägen', pct, kind(code), more.join(', ')));
-    } else {
-      body.append(statPart('Gespielt', 'noch nicht', null));
-    }
+function progRow(name, value, pct, cls, text) {
+  const row = statPart(name, value, pct, cls, '');
+  if (text) row.append(text);
+  return row;
+}
 
-    const h = S.heard[code];
-    if (h && h.total) {
-      // Womit das Teil verwechselt wurde, steht in der Liste aus „Erkennen".
-      const mixed = S.mix.filter((m) => m.right === code && m.wrong).map((m) => m.wrong + (m.n > 1 ? ' (' + m.n + '×)' : ''));
-      const blank = S.mix.filter((m) => m.right === code && !m.wrong).reduce((a, m) => a + m.n, 0);
-      const more = [];
-      if (mixed.length) more.push('verwechselt mit ' + mixed.join(', '));
-      if (blank) more.push(blank + '× ohne Antwort');
-      body.append(statPart('Erkannt', h.ok + ' von ' + h.total + ' Malen', Math.round((100 * h.ok) / h.total), 'heard', more.join('; ')));
-    } else {
-      body.append(statPart('Erkannt', 'noch nicht gefragt', null));
+// kleines Teil als Knopf: wählt es auf der Tafel
+function pieceChip(code, extra) {
+  const b = el('button', 'piece-chip');
+  b.type = 'button';
+  b.dataset.pick = code;
+  b.append(cells(code), el('span', 'code', label(code)));
+  if (extra) b.append(el('span', 'muted', extra));
+  b.setAttribute('aria-label', label(code) + ' auf der Tafel zeigen');
+  return b;
+}
+
+function renderProgDetail() {
+  const code = prog.sel;
+  const box = $('#prog-detail');
+  const head = el('div', 'detail-head');
+  const id = el('div', 'detail-id');
+  id.append(cells(code), el('span', 'code', label(code)));
+  head.append(id, el('span', 'muted', code.length === 3 ? 'Triole' : code === REST ? 'Pause' : 'Sechzehntel'));
+
+  const st = S.stats[code];
+  let played;
+  if (st && st.total) {
+    const pct = Math.round((100 * st.ok) / st.total);
+    const more = [];
+    if (st.n) more.push('im Schnitt ' + Math.round(st.sumAbs / st.n) + ' ms daneben');
+    if (st.best) more.push('sauber bis ' + st.best + ' BPM');
+    played = progRow('Spielen', pct + ' % von ' + st.total + ' Schlägen', pct, kind(code), more.length ? el('div', 'text', more.join(', ')) : null);
+  } else played = progRow('Spielen', 'noch nicht bewertet', null);
+
+  let heard;
+  const h = S.heard[code];
+  if (SAME_SOUND[code]) heard = progRow('Erkennen', 'wird nicht gefragt', null, '', el('div', 'text', 'Klingt genau wie ' + SAME_SOUND[code] + '.'));
+  else if (h && h.total) {
+    const mixed = S.mix.filter((m) => m.right === code && m.wrong);
+    const blank = S.mix.filter((m) => m.right === code && !m.wrong).reduce((a, m) => a + m.n, 0);
+    let text = null;
+    if (mixed.length || blank) {
+      text = el('div', 'mixed');
+      if (mixed.length) {
+        text.append(el('span', 'text', 'Gehalten für'));
+        for (const m of mixed) text.append(pieceChip(m.wrong, m.n + '×'));
+      }
+      if (blank) text.append(el('span', 'text', blank + '× ohne Antwort'));
     }
-    row.append(id, body);
-    return row;
-  }));
+    heard = progRow('Erkennen', h.ok + ' von ' + h.total + ' Malen', Math.round((100 * h.ok) / h.total), 'heard', text);
+  } else heard = progRow('Erkennen', 'noch nicht gefragt', null);
+
+  const acts = el('div', 'detail-acts');
+  const go = el('button', 'btn', 'Im Takt üben');
+  go.type = 'button';
+  go.dataset.progPlay = code;
+  acts.append(go);
+  const worst = S.mix.filter((m) => m.right === code && m.wrong).sort((a, b) => b.n - a.n)[0];
+  if (worst) {
+    const cmp = el('button', 'btn', 'Mit ' + label(worst.wrong) + ' vergleichen');
+    cmp.type = 'button';
+    cmp.dataset.progCompare = worst.wrong;
+    acts.append(cmp);
+  }
+  box.replaceChildren(head, played, heard, acts);
+}
+
+function renderProgNext() {
+  const mode = prog.mode;
+  const weak = progWeak(mode);
+  const box = $('#prog-next');
+  const h = el('h2', null, mode === 'heard' ? 'Am wackeligsten beim Erkennen' : 'Am wackeligsten beim Spielen');
+  if (!weak.length) {
+    const any = ALL.some((c) => { const v = progValue(c, mode); return v && v.total >= PROG_MIN[mode]; });
+    box.replaceChildren(h, el('p', 'hint', any ? 'Alle oft genug gezählten Teile sind zu 80 % oder mehr richtig.' : 'Noch zu wenig gezählt. Ab ' + PROG_MIN[mode] + (mode === 'heard' ? ' Antworten' : ' Schlägen') + ' je Teil stehen hier die schwächsten.'));
+    return;
+  }
+  const list = el('div', 'chip-row');
+  for (const c of weak) list.append(pieceChip(c, progValue(c, mode).pct + ' %'));
+  const can = mode === 'heard' ? weak.length >= 2 : true;
+  const b = el('button', 'btn primary', mode === 'heard' ? 'Diese beim Erkennen üben' : weak.length > 1 ? 'Diese in den Takt legen' : 'Im Takt üben');
+  b.type = 'button';
+  b.id = 'prog-go';
+  b.disabled = !can;
+  box.replaceChildren(h, list, b);
+  if (!can) box.append(el('p', 'hint', 'Zum Erkennen braucht es mindestens zwei Teile.'));
+}
+
+function renderRuns() {
+  const box = $('#runs');
+  const parts = [];
+  const r = S.run;
+  if (r && r.pos > 0) {
+    const row = el('div', 'run-now');
+    row.append(el('span', null, 'Angefangen: ' + r.pos + ' von ' + r.order.length + ' gehört, ' + r.ok + ' richtig'));
+    const b = el('button', 'btn', 'Weiter');
+    b.type = 'button';
+    b.id = 'run-go';
+    row.append(b);
+    parts.push(row);
+  }
+  if (!S.runs.length) {
+    parts.push(el('p', 'hint', 'Noch kein Durchgang. Unter „Erkennen" mit „Alle einmal" kommt jedes Teil genau einmal dran, in zufälliger Reihenfolge.'));
+    box.replaceChildren(...parts);
+    return;
+  }
+  const shown = S.runs.slice(0, 10).reverse(); // älteste links
+  if (prog.run >= S.runs.length) prog.run = 0;
+  const chart = el('div', 'runchart');
+  chart.setAttribute('role', 'group');
+  chart.setAttribute('aria-label', 'Richtige je Durchgang, der neueste rechts');
+  shown.forEach((d) => {
+    const k = S.runs.indexOf(d);
+    const col = el('button', 'runcol');
+    col.type = 'button';
+    col.dataset.run = String(k);
+    col.setAttribute('aria-pressed', String(k === prog.run));
+    col.setAttribute('aria-label', (d.end ? DAY.format(new Date(d.end)) : 'Durchgang') + ': ' + d.ok + ' von ' + d.total + ' richtig');
+    const track = el('span', 'runtrack');
+    const fill = el('i');
+    fill.style.height = Math.round((100 * d.ok) / d.total) + '%';
+    track.append(fill);
+    col.append(el('span', 'runval', String(d.ok)), track, el('span', 'rundate', d.end ? DATE.format(new Date(d.end)) : ''));
+    chart.append(col);
+  });
+  parts.push(chart);
+  const d = S.runs[prog.run];
+  const info = el('div', 'run-info');
+  info.append(el('p', 'run-title', (d.end ? DAY.format(new Date(d.end)) : 'Durchgang') + ': ' + d.ok + ' von ' + d.total + ' richtig'));
+  if (d.wrong.length) {
+    const row = el('div', 'chip-row');
+    for (const c of d.wrong) row.append(pieceChip(c));
+    info.append(el('p', 'hint', 'Falsch waren:'), row);
+  } else info.append(el('p', 'hint', 'Alles richtig.'));
+  parts.push(info);
+  box.replaceChildren(...parts);
 }
 
 // Das Worklet gehört zu einer anderen Fassung (Seite blieb über ein Update offen): alles anhalten
@@ -2177,6 +2319,73 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => switchView(b
 
 $('#tol').addEventListener('change', (e) => { S.tol = Number(e.target.value); save(S); });
 $('#sens').addEventListener('change', (e) => { S.sens = e.target.value; save(S); });
+
+// Fortschritt: Tafel, Teil wählen, üben
+$$('#prog-mode button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.prog === prog.mode) return;
+  prog.mode = b.dataset.prog;
+  prog.sel = null;
+  renderStats();
+}));
+$('#view-fortschritt').addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  const code = t.dataset.code || t.dataset.pick;
+  if (code) {
+    prog.sel = code;
+    renderStats();
+    if (t.dataset.pick) $('#prog-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  if (t.dataset.run !== undefined) {
+    prog.run = Number(t.dataset.run);
+    renderRuns();
+    return;
+  }
+  if (t.dataset.progPlay) {
+    practiceMix({ right: t.dataset.progPlay, wrong: null });
+    return;
+  }
+  if (t.dataset.progCompare) {
+    practiceMix({ right: prog.sel, wrong: t.dataset.progCompare });
+    return;
+  }
+  if (t.id === 'prog-go') {
+    const weak = progWeak(prog.mode);
+    if (prog.mode === 'heard') {
+      S.quiz.pool = 'auswahl';
+      S.quiz.pick = weak.slice();
+      quiz.editing = false;
+      quiz.target = null;
+      save(S);
+      switchView('erkennen');
+    } else if (weak.length === 1) practiceMix({ right: weak[0], wrong: null });
+    else {
+      stopQuiz();
+      ui.compare = null;
+      S.single = false;
+      S.bar = Array.from({ length: BEATS }, (_, k) => weak[k % weak.length]);
+      ui.active = 0;
+      ui.slots = [];
+      ui.last = null;
+      ui.summary = null;
+      ui.error = null;
+      save(S);
+      switchView('ueben');
+      renderPractice();
+      renderTray();
+      startLoop();
+    }
+    return;
+  }
+  if (t.id === 'run-go') {
+    S.quiz.pool = 'durchgang';
+    quiz.editing = false;
+    quiz.target = null;
+    save(S);
+    switchView('erkennen');
+  }
+});
 
 $('#reset-stats').addEventListener('click', () => {
   if (!window.confirm('Fortschritt löschen: alle Teile, die Durchgänge und die Liste der falsch erkannten?')) return;

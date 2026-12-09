@@ -217,11 +217,21 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     richtige Lösung, Pause, eigene Antwort, Pause; von dort führt „Zurück zu Erkennen" wieder her.
     Derselbe Knopf erscheint direkt nach einer falschen Antwort. Die Liste merkt sich bis zu 40 Einträge.
 - **Farben:** Sechzehntel-Teile sind blau, Triolen grün, die Pause grau.
-- **Fortschritt:** Je Teil zwei Angaben mit Balken. „Gespielt": Trefferquote, mittlere Abweichung und höchstes
-  sauber gespieltes Tempo. „Erkannt": wie oft das Teil beim Erkennen richtig benannt wurde und womit es
-  verwechselt wurde. Darüber steht die Summe über alle Antworten beim Erkennen. Ganz oben stehen die
-  Durchgänge aus „Alle einmal" (Datum, richtig von 21, welche Teile falsch waren; die letzten 30) und ein
-  laufender Durchgang. „Zurücksetzen" löscht auch diese.
+- **Fortschritt (neu gestaltet in 0.40):**
+  - Oben wählt man „Spielen" (bewertete Schläge beim Üben) oder „Erkennen" (Antworten beim Erkennen).
+  - Darunter die Tafel: alle Teile als Kacheln auf der dunklen Fläche, die Sechzehntel als 4×4 (Zeile =
+    erste Hälfte, Spalte = zweite Hälfte, oben links wäre die Pause), darunter die sieben Triolen. Eine
+    Kachel füllt sich von unten so weit, wie das Teil richtig war, mit Prozentzahl; blass gefüllt heißt
+    noch wenig gezählt (unter 8 Schlägen bzw. 3 Antworten), leer heißt noch nichts. Die Triole 100 zeigt
+    beim Erkennen „= 1000".
+  - Antippen einer Kachel zeigt das Teil genauer: Trefferquote, mittlere Abweichung, sauber bis welches
+    Tempo, wie oft erkannt und wofür es gehalten wurde. Knöpfe: „Im Takt üben" und „Mit … vergleichen"
+    (richtiges und häufigstes falsches Teil abwechselnd mit Pausen).
+  - „Am wackeligsten": bis zu vier Teile unter 80 %, mit Knopf „Diese in den Takt legen" (Spielen; läuft
+    sofort los) bzw. „Diese beim Erkennen üben" (setzt sie als eigene Auswahl).
+  - „Durchgänge beim Erkennen": Säulen der letzten zehn Durchgänge (richtig von 21, neuester rechts),
+    antippen zeigt Datum und die falschen Teile; ein angefangener Durchgang mit „Weiter".
+  - „Fortschritt löschen" löscht alles davon. Gespeichert wird nur auf dem Gerät.
 
 ## Bekannte Grenzen
 
