@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.36';
+import { makeChirp } from './loopback.js?v=0.37';
 
 let ctx = null;
 const live = new Set();
@@ -232,6 +232,13 @@ export function setHigh(on) {
   high = !!on;
 }
 
+// Klang des Klicks: Woodblock, Snare oder Hi-Hat
+const SOUNDS = ['wood', 'snare', 'hat'];
+let clickSound = 'wood';
+export function setClickSound(k) {
+  if (SOUNDS.includes(k)) clickSound = k;
+}
+
 // Anstieg in Form einer halben Kosinuswelle
 const RISE = Float32Array.from({ length: 33 }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / 32));
 const SOFT_LEAD = 0.004;
@@ -273,18 +280,26 @@ let bank = null;
 let out = null; // ein fester Ausgang für alle fertigen Klänge
 
 const RECIPES = {
-  'click-a-l': (c, d) => blip(LEAD, 2000, 0.03, 0.2, 'sine', false, c, d),
-  'click-n-l': (c, d) => blip(LEAD, 1500, 0.03, 0.2, 'sine', false, c, d),
-  'click-a-h': (c, d) => blip(LEAD, 3951, 0.04, 0.2, 'sine', true, c, d),
-  'click-n-h': (c, d) => blip(LEAD, 3136, 0.04, 0.2, 'sine', true, c, d),
-  'tone-l': (c, d) => { blip(LEAD, 1047, 0.035, 0.32, 'sine', false, c, d); blip(LEAD, 2794, 0.018, 0.14, 'sine', false, c, d); },
-  'tone-h': (c, d) => { blip(LEAD, 2349, 0.035, 0.3, 'sine', true, c, d); blip(LEAD, 3729, 0.02, 0.12, 'sine', true, c, d); },
-  'hat-a': (c, d) => burst(LEAD, 0.05, 0.3, 7000, c, d),
-  'hat-n': (c, d) => burst(LEAD, 0.03, 0.14, 7000, c, d),
-  'snare-h': (c, d) => burst(LEAD, 0.14, 0.45, 3000, c, d),
-  'snare-l': (c, d) => { burst(LEAD, 0.14, 0.45, 1500, c, d); blip(LEAD, 190, 0.09, 0.4, 'triangle', false, c, d); },
+  'tone-l': (c, d, t = LEAD) => { blip(t, 1047, 0.035, 0.32, 'sine', false, c, d); blip(t, 2794, 0.018, 0.14, 'sine', false, c, d); },
+  'tone-h': (c, d, t = LEAD) => { blip(t, 2349, 0.035, 0.3, 'sine', true, c, d); blip(t, 3729, 0.02, 0.12, 'sine', true, c, d); },
+  // Klick als Woodblock: zwei nicht harmonische Teiltöne, höher als der Holzblock beim Vorspielen
+  'wood-a-l': (c, d, t = LEAD) => { blip(t, 1661, 0.04, 0.32, 'sine', false, c, d); blip(t, 4186, 0.02, 0.12, 'sine', false, c, d); },
+  'wood-n-l': (c, d, t = LEAD) => { blip(t, 1319, 0.035, 0.24, 'sine', false, c, d); blip(t, 3322, 0.018, 0.09, 'sine', false, c, d); },
+  'wood-a-h': (c, d, t = LEAD) => { blip(t, 3136, 0.04, 0.3, 'sine', true, c, d); blip(t, 5274, 0.02, 0.12, 'sine', true, c, d); },
+  'wood-n-h': (c, d, t = LEAD) => { blip(t, 2637, 0.035, 0.22, 'sine', true, c, d); blip(t, 4435, 0.018, 0.09, 'sine', true, c, d); },
+  // Klick als Snare und als Hi-Hat (betont auf der Eins)
+  'snr-a-l': (c, d, t = LEAD) => { burst(t, 0.12, 0.42, 1500, c, d); blip(t, 190, 0.08, 0.35, 'triangle', false, c, d); },
+  'snr-n-l': (c, d, t = LEAD) => { burst(t, 0.09, 0.26, 1500, c, d); blip(t, 190, 0.06, 0.2, 'triangle', false, c, d); },
+  'snr-a-h': (c, d, t = LEAD) => burst(t, 0.12, 0.45, 3000, c, d),
+  'snr-n-h': (c, d, t = LEAD) => burst(t, 0.09, 0.28, 3000, c, d),
+  'hck-a': (c, d, t = LEAD) => burst(t, 0.06, 0.4, 7000, c, d),
+  'hck-n': (c, d, t = LEAD) => burst(t, 0.04, 0.25, 7000, c, d),
+  'hat-a': (c, d, t = LEAD) => burst(t, 0.05, 0.3, 7000, c, d),
+  'hat-n': (c, d, t = LEAD) => burst(t, 0.03, 0.14, 7000, c, d),
+  'snare-h': (c, d, t = LEAD) => burst(t, 0.14, 0.45, 3000, c, d),
+  'snare-l': (c, d, t = LEAD) => { burst(t, 0.14, 0.45, 1500, c, d); blip(t, 190, 0.09, 0.4, 'triangle', false, c, d); },
 };
-const NOISY = new Set(['hat-a', 'hat-n', 'snare-h', 'snare-l']);
+const NOISY = new Set(['hat-a', 'hat-n', 'snare-h', 'snare-l', 'snr-a-l', 'snr-n-l', 'snr-a-h', 'snr-n-h', 'hck-a', 'hck-n']);
 
 async function prerender() {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -323,9 +338,10 @@ function play(name, t) {
 }
 
 export function click(t, accent) {
-  if (play('click-' + (accent ? 'a' : 'n') + '-' + (high ? 'h' : 'l'), t)) return;
-  if (high) blip(t, accent ? 3951 : 3136, 0.04, 0.2, 'sine', true);
-  else blip(t, accent ? 2000 : 1500, 0.03, 0.2, 'sine');
+  const a = accent ? 'a' : 'n';
+  const name = clickSound === 'hat' ? 'hck-' + a : (clickSound === 'snare' ? 'snr-' : 'wood-') + a + '-' + (high ? 'h' : 'l');
+  if (play(name, t)) return;
+  RECIPES[name](ctx, ctx.destination, t); // noch nicht fertig berechnet: direkt
 }
 
 // Vorspielen: kurz und perkussiv wie ein Holzblock. Ein langer, weicher Ton wird später gehört,
