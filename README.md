@@ -76,23 +76,15 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   vorher 40–200), Zufallstakt. Der Tempo-Regler reagiert mit dem Finger nur auf Wischen zur Seite: Wer über ihn
   hinweg scrollt oder ihn antippt, verstellt nichts; gezogen wird vom bisherigen Wert aus.
 - **Noten (seit 0.43):** Der Knopf „Noten" bei „Dein Takt" zeigt den Takt zusätzlich in Notenschrift: eine
-  Linie, 4/4, Wiederholungszeichen; Sechzehntel mit Balken, punktierte Achtel (der Punkt rechts vom
-  Fähnchen, wenn die Note allein steht), Pausen am Anfang (drei Sechzehntel Pause als Achtel- plus
-  Sechzehntelpause, nicht punktiert, seit 0.44), Triolen mit 3
-  (Klammer, wo nicht alle Noten am Balken hängen; 100 als Viertel). Beim Abspielen wird der laufende Schlag
-  blau, bei „Takt verdecken" blenden die Noten mit aus. Beim Erkennen erscheinen die Noten erst nach dem
-  Auflösen, so wie vorgespielt (ein Teil also im Wechsel mit Pausen). Gezeichnet mit der Notenschrift
-  Bravura (nur die nötigen Zeichen, 5 KB).
-  „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick, und
-  beim Bewerten mit Tippen klingt jeder eigene Tipp im Ton des Vorspielens (seit 0.41; um die
-  Ausgabe-Verzögerung des Geräts später).
-  Seit 0.25 ist der Vorspiel-Ton kurz und perkussiv (wie ein Holzblock, 1047 und 2794 Hz, 35 ms; in der
-  Hörweise Bass 2349 und 3729 Hz). Vorher war er ein langer, weicher Ton (196 und 784 Hz, bis 160 ms); solche
-  Töne hört man später, als sie beginnen, und mit ihm wurde spürbar ungenauer gespielt.
-  „Takt verdecken" (unter „Bewerten"): Während einer bewerteten Runde blenden die Teile im Takt in den ersten
-  zwei Takten nach dem Einzählen langsam aus (seit 0.33; vorher sofort weg), seit 0.39 auch der
-  mitlaufende Rahmen; danach sind nur die Nummern und der Befund je Schlag zu sehen. So spielt man aus dem Kopf. Ein Tipp auf den Takt deckt
-  ihn während der Runde auf oder wieder zu.
+  Linie, 4/4, Wiederholungszeichen. Seit 0.45 ist jede Stelle eines Teils ein eigener Wert wie auf den
+  Puzzleteilen: bei vier Stellen jede 1 eine Sechzehntel, jede 0 eine Sechzehntelpause; bei Triolen jede 1
+  eine Triolenachtel, jede 0 eine Achtelpause. Punktierte Noten gibt es deshalb nicht. Zwei Sechzehntelpausen
+  auf derselben Hälfte des Schlags stehen als Achtelpause, ein ganzer Schlag als Viertelpause. Ab zwei Noten
+  hängen alle Noten eines Schlags an einem Balken, auch über Pausen; einzelne Sechzehntel bekommen einen
+  Stummel des zweiten Balkens. Triolen immer mit 3, mit Klammer, wenn der Balken nicht durchgeht. Beim
+  Abspielen wird der laufende Schlag blau, bei „Takt verdecken" blenden die Noten mit aus. Beim Erkennen
+  erscheinen die Noten erst nach dem Auflösen, so wie vorgespielt (ein Teil also im Wechsel mit Pausen).
+  Gezeichnet mit der Notenschrift Bravura (nur die nötigen Zeichen, 5 KB).
 - **Eingangsanzeige (Mikrofon, seit 0.33):** In einer Runde mit Mikrofon zeigt das Feld unten einen Takt von
   links nach rechts: blaue Streifen sind die Soll-Schläge (so breit wie die Toleranz), darunter der Pegel des
   Mikrofons, darüber die erkannten Anschläge (blau genau, orange daneben, orange Ring zu viel, grauer Ring
@@ -349,7 +341,7 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
     test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung
     test/loopback.test.mjs      Tests für das Messen ohne Spielen (nachgebaute Aufnahmen)
-    test/notation.test.mjs      Tests für den Notensatz (Werte, Punkte, Pausen, Balken, Triolen jedes Teils)
+    test/notation.test.mjs      Tests für den Notensatz (Noten und Pausen je Stelle, Balken, Triolen jedes Teils)
     test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
     tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
 

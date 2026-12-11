@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Der Takt in Noten: eine Linie (Rhythmus ohne Tonhöhe), 4/4, Wiederholungszeichen, je Schlag ein Teil.
+// Der Takt in Noten: eine Linie (Rhythmus ohne Tonhöhe), 4/4, Wiederholungszeichen, je Schlag ein Teil;
+// jede Stelle eines Teils ist eine Note oder Pause (Sechzehntel bzw. Triolenachtel).
 // Gezeichnet als SVG mit den Zeichen der Notenschrift Bravura (SMuFL, OFL-Lizenz, nur die nötigen
 // Zeichen in fonts/bravura-rhythm.woff2). Maße in Linienabständen (SP) wie in SMuFL; dort zeigt y
 // nach oben, im SVG nach unten.
@@ -20,7 +21,6 @@ const G = {
 };
 
 const HEAD_W = 1.18; // Breite des Notenkopfs
-const FLAG_W = 1.06; // Breite des Fähnchens
 const STEM_W = 0.12;
 const STEM_TOP = 3.5; // Hals nach oben, Länge vom Kopf aus
 const BEAM_H = 0.5;
@@ -28,50 +28,49 @@ const BEAM_GAP = 0.25;
 const THIN = 0.16;
 const THICK = 0.5;
 
-// Werte je Länge (in Stellen des Teils): Sechzehntel-Teile (4 Stellen) und Triolen (3 Stellen)
-const NOTE = {
-  4: { 1: { flags: 2 }, 2: { flags: 1 }, 3: { flags: 1, dot: true }, 4: { flags: 0 } },
-  3: { 1: { flags: 1 }, 2: { flags: 0 }, 3: { flags: 0 } },
-};
-// Pausen als Folge [Zeichen, Stellen]. Drei Sechzehntel Pause im geraden Takt nicht punktiert, sondern
-// so, dass die Mitte des Schlags sichtbar bleibt: Achtelpause, dann Sechzehntelpause (Gould, Behind Bars).
-export const REST_OF = {
-  4: { 1: [['rest16th', 1]], 2: [['rest8th', 2]], 3: [['rest8th', 2], ['rest16th', 1]], 4: [['restQuarter', 4]] },
-  3: { 1: [['rest8th', 1]], 2: [['restQuarter', 2]], 3: [['restQuarter', 3]] },
-};
+// Jede Stelle eines Teils ist eine Sechzehntel (4 Stellen) bzw. eine Triolenachtel (3 Stellen):
+// 1 eine Note, 0 eine Pause dieses Werts. Punktierte Noten gibt es deshalb nicht. Pausen werden nur
+// zusammengefasst, wo die Hälften des Schlags sichtbar bleiben: zwei Sechzehntelpausen auf einer
+// Hälfte zur Achtelpause, ein ganzer Schlag Pause zur Viertelpause. In Triolen bleibt jede Pause einzeln.
+const REST_GLYPH = { 4: { 1: 'rest16th', 2: 'rest8th', 4: 'restQuarter' }, 3: { 1: 'rest8th' } };
 
-// Ein Teil zerlegt in Pause am Anfang und Noten: [{ k, len, rest }]
+// Ein Teil zerlegt in Noten und Pausen: [{ k, len, rest }]; Noten haben immer len 1
 export function events(code) {
   const n = code.length;
+  if (!code.includes('1')) return [{ k: 0, len: n, rest: true }];
   const out = [];
-  const on = [];
-  for (let k = 0; k < n; k++) if (code[k] === '1') on.push(k);
-  if (!on.length) return [{ k: 0, len: n, rest: true }];
-  if (on[0] > 0) out.push({ k: 0, len: on[0], rest: true });
-  on.forEach((k, j) => out.push({ k, len: (j + 1 < on.length ? on[j + 1] : n) - k, rest: false }));
+  let k = 0;
+  while (k < n) {
+    if (code[k] === '1') { out.push({ k, len: 1, rest: false }); k++; continue; }
+    let end = k;
+    while (end < n && code[end] === '0') end++;
+    while (k < end) {
+      const len = n === 4 && k % 2 === 0 && end - k >= 2 ? 2 : 1;
+      out.push({ k, len, rest: true });
+      k += len;
+    }
+  }
   return out;
 }
 
-// Balken eines Schlags: alle Noten mit Fähnchen, wenn es mindestens zwei sind. Zweiter Balken für
-// Sechzehntel: über benachbarte Sechzehntel ganz, eine einzelne als Stummel zur Nachbarnote hin.
+// Balken: Ab zwei Noten hängen alle Noten eines Schlags an einem Balken, auch über Pausen hinweg.
+// Zweiter Balken bei Sechzehnteln: über direkt benachbarte Noten ganz, eine einzelne Note bekommt
+// einen Stummel nach innen (die letzte nach links, sonst nach rechts).
 export function beams(code) {
-  const n = code.length;
   const notes = events(code).filter((e) => !e.rest);
-  const flagged = notes.filter((e) => NOTE[n][e.len].flags > 0);
-  if (flagged.length < 2) return { beamed: [], second: [] };
+  if (notes.length < 2) return { beamed: [], second: [] };
   const second = [];
-  if (n === 4) {
+  if (code.length === 4) {
     let j = 0;
-    while (j < flagged.length) {
-      if (NOTE[4][flagged[j].len].flags < 2) { j++; continue; }
+    while (j < notes.length) {
       let e = j;
-      while (e + 1 < flagged.length && NOTE[4][flagged[e + 1].len].flags === 2) e++;
+      while (e + 1 < notes.length && notes[e + 1].k === notes[e].k + 1) e++;
       if (e > j) second.push({ from: j, to: e });
-      else second.push({ from: j, to: j, stub: j === flagged.length - 1 ? 'left' : 'right' });
+      else second.push({ from: j, to: j, stub: j === notes.length - 1 ? 'left' : 'right' });
       j = e + 1;
     }
   }
-  return { beamed: flagged, second };
+  return { beamed: notes, second };
 }
 
 const f = (v) => Math.round(v * 100) / 100;
@@ -82,8 +81,8 @@ const rect = (x, y, w, h) => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" heig
 function beat(code, x, w, y0) {
   const n = code.length;
   const out = [];
-  const pad = 0.6 * SP;
-  const cell = (w - 2 * pad - HEAD_W * SP) / (n === 4 ? 3.4 : 2.4); // Platz für den letzten Kopf lassen
+  const pad = 0.5 * SP; // Luft zwischen den Schlägen
+  const cell = (w - 2 * pad - 1.8 * SP) / (n - 1); // gleiche Abstände; hinten Platz für Kopf und Fähnchen
   const at = (k) => x + pad + k * cell;
   const up = (v) => y0 - v * SP; // SMuFL-Höhe in SVG-y
   const evs = events(code);
@@ -93,23 +92,18 @@ function beat(code, x, w, y0) {
   }
   const { beamed, second } = beams(code);
   const stemX = (e) => at(e.k) + (HEAD_W - STEM_W) * SP;
+  let flagEnd = -Infinity; // eine Pause nicht ins Fähnchen der Note davor setzen
   for (const e of evs) {
     if (e.rest) {
-      let k = e.k;
-      for (const [g, len] of REST_OF[n][e.len]) {
-        out.push(text(at(k), y0, G[g]));
-        k += len;
-      }
+      out.push(text(Math.max(at(e.k), flagEnd), y0, G[REST_GLYPH[n][e.len]]));
       continue;
     }
-    const v = NOTE[n][e.len];
     out.push(text(at(e.k), y0, G.head));
     out.push(rect(stemX(e), up(STEM_TOP), STEM_W * SP, (STEM_TOP - 0.168) * SP));
-    const flag = v.flags && !beamed.some((b) => b.k === e.k);
-    if (flag) out.push(text(stemX(e), up(STEM_TOP + 0.04), v.flags === 2 ? G.flag16 : G.flag8));
-    // Punkt im Zwischenraum über der Linie, rechts vom Kopf; hat die Note ein Fähnchen, reicht dieses
-    // bis fast auf die Linie herab, dann steht der Punkt rechts vom Fähnchen
-    if (v.dot) out.push(text(flag ? stemX(e) + (FLAG_W + 0.3) * SP : at(e.k) + (HEAD_W + 0.35) * SP, up(0.5), G.dot));
+    if (!beamed.length) {
+      out.push(text(stemX(e), up(STEM_TOP + 0.04), n === 4 ? G.flag16 : G.flag8));
+      flagEnd = stemX(e) + 1.35 * SP;
+    }
   }
   if (beamed.length) {
     const x1 = stemX(beamed[0]);
@@ -124,14 +118,13 @@ function beat(code, x, w, y0) {
       out.push(rect(a, y2, b - a, BEAM_H * SP));
     }
   }
-  // Triole: eine 3 darüber; eine Klammer, wenn nicht alle Noten am Balken hängen
-  const plainQuarter = evs.length === 1;
-  if (n === 3 && !plainQuarter) {
+  // Triole: immer eine 3; eine Klammer, wenn der Balken nicht von der ersten bis zur letzten Stelle reicht
+  if (n === 3) {
     const top = up(STEM_TOP + 1.1);
     const left = x + pad;
     const right = at(n - 1) + HEAD_W * SP;
     const mid = (left + right) / 2;
-    const allBeamed = beamed.length === evs.length; // keine Pause, keine Viertel in der Triole
+    const allBeamed = code[0] === '1' && code[n - 1] === '1';
     out.push(text(mid - 0.63 * SP, top + 0.25 * SP, G.three, ' class="tuplet"'));
     if (!allBeamed) {
       const gap = 1.1 * SP;
@@ -166,7 +159,7 @@ const TIME_W = 2.6 * SP;
 export function barSvg(bar) {
   const y0 = 6.5 * SP;
   const height = 10 * SP;
-  const W = 40 * SP; // skaliert per CSS auf die Breite; bei 340 px sind das gut 8 px je Linienabstand
+  const W = 46 * SP; // skaliert per CSS auf die Breite; bei 340 px knapp 8 px je Linienabstand, Platz für Fähnchen vor einer Pause
   const lead = REPEAT_W + TIME_W;
   const tail = REPEAT_W;
   const bw = (W - lead - tail) / bar.length;
