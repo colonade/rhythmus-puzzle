@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.45';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.46';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
 export const BPM_MIN = 30; // Tempo-Bereich
 export const BPM_MAX = 160;
+// Schneller wird es Schritt für Schritt: Anfangs geht es bis 60 BPM. Wer dreimal eine Runde mit
+// mindestens 90 % nahe an der Grenze schafft, bekommt 20 BPM dazu (80, 100 … 160).
+export const BPM_START = 60;
+export const BPM_STEP = 20;
+export const UNLOCK = { rounds: 3, pct: 90, near: 10, notes: 8 };
 export const RUNS_MAX = 30; // so viele fertige Durchgänge beim Erkennen bleiben im Fortschritt
 export const MIX_MAX = 40; // so viele Verwechslungen merkt sich die App höchstens
 
@@ -15,6 +20,8 @@ export function defaults() {
     bar: ['1000', '1010', '1101', '0100'],
     single: false, // true: ein einzelnes Teil im Wechsel mit Pause üben
     bpm: 50,
+    bpmLimit: BPM_START, // bis hierher ist das Tempo frei
+    unlock: 0, // Runden mit mindestens 90 % an der Grenze, seit sie zuletzt stieg
     notes: false, // den Takt zusätzlich in Noten zeigen
     clickMode: 'beat', // Stützklick: 'off', 'beat' (Viertel) oder 'sub' (Hi-Hat auf der Unterteilung, Snare auf der 1)
     tone: true, // Takt vorspielen
@@ -69,7 +76,12 @@ export function sanitize(raw) {
   const s = { ...d };
   if (Array.isArray(raw.bar) && raw.bar.length === BEATS && raw.bar.every(isSlot)) s.bar = raw.bar.slice();
   s.single = raw.single === true;
-  s.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(num(raw.bpm, d.bpm))));
+  const lim = Number(raw.bpmLimit);
+  // Wer schon vor der Grenze schneller geübt hat, behält sein Tempo (aufgerundet auf die nächste Stufe)
+  const had = Math.min(BPM_MAX, Math.max(BPM_START, BPM_START + Math.ceil((num(raw.bpm, d.bpm) - BPM_START) / BPM_STEP) * BPM_STEP));
+  s.bpmLimit = lim >= BPM_START && lim <= BPM_MAX && (lim - BPM_START) % BPM_STEP === 0 ? lim : had;
+  s.unlock = Math.min(UNLOCK.rounds - 1, count(raw.unlock));
+  s.bpm = Math.min(s.bpmLimit, Math.max(BPM_MIN, Math.round(num(raw.bpm, d.bpm))));
   if (['off', 'beat', 'sub'].includes(raw.clickMode)) s.clickMode = raw.clickMode;
   else if (raw.click === false) s.clickMode = 'off';
   s.notes = raw.notes === true;

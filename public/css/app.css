@@ -214,6 +214,19 @@ main { flex: 1; padding: 0 20px 20px; }
 .range:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
 .range-track { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--line); }
 .range-track i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 3px; background: var(--blue); }
+/* noch nicht freier Teil: gestrichelt hinter der Grenze */
+.range { --lim: 1; }
+.range-track { overflow: visible; }
+.range-lock {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--lim) * 100%); right: 0; border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(90deg, var(--card) 0 3px, transparent 3px 7px);
+}
+.range-lock::before {
+  content: ''; position: absolute; left: -1px; top: -6px; width: 2px; height: 18px; border-radius: 1px; background: var(--muted);
+}
+.bpm-unlock { margin: -4px 2px 0; }
+.bpm-unlock:empty { display: none; }
+body.judging #view-ueben .bpm-unlock { display: none; }
 .range-thumb {
   position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 22px; height: 22px; margin: -11px 0 0 -11px;
   border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px var(--card);

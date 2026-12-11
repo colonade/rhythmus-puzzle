@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.45';
-import { barSvg } from './notation.js?v=0.45';
-import * as audio from './audio.js?v=0.45';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.45';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.45';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.45';
-import { startMic, SENSITIVITY } from './mic.js?v=0.45';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX } from './store.js?v=0.45';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.46';
+import { barSvg } from './notation.js?v=0.46';
+import * as audio from './audio.js?v=0.46';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.46';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.46';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.46';
+import { startMic, SENSITIVITY } from './mic.js?v=0.46';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.46';
 
-const VERSION = '0.45';
+const VERSION = '0.46';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -222,6 +222,9 @@ function renderControls() {
   r.setAttribute('aria-valuenow', String(S.bpm));
   r.setAttribute('aria-valuetext', S.bpm + ' BPM');
   r.style.setProperty('--p', String((S.bpm - BPM_MIN) / (BPM_MAX - BPM_MIN)));
+  r.style.setProperty('--lim', String((S.bpmLimit - BPM_MIN) / (BPM_MAX - BPM_MIN)));
+  r.setAttribute('aria-valuemax', String(S.bpmLimit));
+  $('#bpm-unlock').textContent = unlockText();
   const playing = !!loop.timer || startingFor === 'loop';
   $('#play').classList.toggle('playing', playing);
   $('#play').setAttribute('aria-label', loop.timer ? 'Stopp' : playing ? 'Start abbrechen' : 'Abspielen');
@@ -250,6 +253,29 @@ const POS_NAME = { zz: 'auf der Zählzeit', und: 'auf dem Und', s16: 'auf den Se
 // Zusammenfassung einer Runde: Treffer, dann getrennt Tendenz (wo du im Mittel liegst) und
 // Gleichmäßigkeit (wie stark du darum streust). Beides ist etwas anderes: Wer gleichmäßig 20 ms
 // hinter dem Klick spielt, hat ein Gefühl, keinen Wackler.
+// ---------- Tempo Schritt für Schritt ----------
+function unlockNeed() {
+  return S.bpmLimit - UNLOCK.near; // ab diesem Tempo zählt eine Runde
+}
+
+function unlockText() {
+  if (S.bpmLimit >= BPM_MAX) return '';
+  const left = UNLOCK.rounds - S.unlock;
+  return 'Frei bis ' + S.bpmLimit + ' BPM. Für ' + (S.bpmLimit + BPM_STEP) + ': noch ' + left + (left === 1 ? ' Runde' : ' Runden')
+    + ' mit mindestens ' + UNLOCK.pct + ' % ab ' + unlockNeed() + ' BPM.';
+}
+
+// Nach einer bewerteten Runde: zählt sie für die nächste Stufe? Gibt { counted, left, freed } oder null.
+function countUnlock(t) {
+  if (S.bpmLimit >= BPM_MAX || t.total < UNLOCK.notes || S.bpm < unlockNeed()) return null;
+  if (score(t.ok, t.total, t.extra) < UNLOCK.pct) return null;
+  S.unlock++;
+  if (S.unlock < UNLOCK.rounds) return { left: UNLOCK.rounds - S.unlock };
+  S.unlock = 0;
+  S.bpmLimit = Math.min(BPM_MAX, S.bpmLimit + BPM_STEP);
+  return { freed: S.bpmLimit };
+}
+
 function summaryText(t) {
   // Median statt Mittelwert: Ein einzelner weit daneben gegangener Schlag verschiebt ihn kaum.
   const devs = t.devs || [];
@@ -270,6 +296,8 @@ function summaryText(t) {
     }
   }
   if (devs.length >= 8 && Math.abs(mid) > 40) sub += '\nDauerhaft daneben? Dann in den Einstellungen neu messen.';
+  if (t.unlock && t.unlock.freed) sub += '\nNeu frei: Tempo bis ' + t.unlock.freed + ' BPM.';
+  else if (t.unlock) sub += '\nDiese Runde zählt: noch ' + t.unlock.left + (t.unlock.left === 1 ? ' Runde' : ' Runden') + ' bis ' + (S.bpmLimit + BPM_STEP) + ' BPM.';
   if (t.echo) sub += '\nDas Mikrofon hört den Klick der App mit (immer ' + Math.round(t.echo * 1000) + ' ms nach dem Klick). Er zählt dann als Schlag: Beim Klatschen Kopfhörer verwenden.';
   return sub;
 }
@@ -1034,7 +1062,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     learnLoudness(session);
     const t = session.totals;
-    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t) } : null;
+    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t), unlock: countUnlock(t) } : null;
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
@@ -2020,7 +2048,7 @@ function tickBody() {
 // ---------- Ereignisse ----------
 
 function setBpm(value, persist = true) {
-  S.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(value)));
+  S.bpm = Math.min(S.bpmLimit, Math.max(BPM_MIN, Math.round(value)));
   if (persist) save(S);
   renderControls();
 }
@@ -2128,7 +2156,7 @@ const SLIDE_START = 10; // so viele Pixel zur Seite, bevor der Regler mitgeht
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
     if (step) setBpm(S.bpm + step);
     else if (e.key === 'Home') setBpm(BPM_MIN);
-    else if (e.key === 'End') setBpm(BPM_MAX);
+    else if (e.key === 'End') setBpm(S.bpmLimit);
     else return;
     e.preventDefault();
   });

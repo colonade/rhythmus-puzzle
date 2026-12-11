@@ -324,3 +324,14 @@ test('alle Programmteile sind gültiges JavaScript', async () => {
     execFileSync(process.execPath, ['--check', copy]); // wirft bei Syntaxfehlern
   }
 });
+
+test('Tempo-Grenze: frisch 60, alter Stand aufgerundet, ungültige Werte', () => {
+  assert.equal(sanitize({}).bpmLimit, 60);
+  assert.equal(sanitize({}).bpm, 50);
+  assert.deepEqual([sanitize({ bpm: 72 }).bpmLimit, sanitize({ bpm: 72 }).bpm], [80, 72]); // Stand von vor 0.46
+  assert.deepEqual([sanitize({ bpm: 130 }).bpmLimit, sanitize({ bpm: 61 }).bpmLimit], [140, 80]);
+  assert.deepEqual([sanitize({ bpm: 90, bpmLimit: 60 }).bpm, sanitize({ bpm: 90, bpmLimit: 60 }).bpmLimit], [60, 60]); // über der Grenze
+  assert.equal(sanitize({ bpmLimit: 70, bpm: 40 }).bpmLimit, 60); // keine Stufe: neu bestimmt
+  assert.equal(sanitize({ bpmLimit: 200 }).bpmLimit, 60);
+  assert.equal(sanitize({ unlock: 7 }).unlock, 2);
+});

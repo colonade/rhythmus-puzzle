@@ -73,7 +73,13 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 ## Bedienung
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 30–160 BPM (seit 0.43,
-  vorher 40–200), Zufallstakt. Der Tempo-Regler reagiert mit dem Finger nur auf Wischen zur Seite: Wer über ihn
+  vorher 40–200), Zufallstakt.
+- **Tempo Schritt für Schritt (seit 0.46):** Anfangs ist das Tempo bis 60 BPM frei. Drei bewertete Runden mit
+  mindestens 90 % (ab 8 Soll-Schlägen) bei höchstens 10 BPM unter der Grenze schalten 20 BPM mehr frei: 80, 100
+  … bis 160. Unter dem Regler steht, was noch fehlt; der gesperrte Teil des Reglers ist gestrichelt, eine
+  Runde, die zählt, steht im Ergebnis („Diese Runde zählt", „Neu frei"). Wer vorher schon schneller geübt
+  hat, behält sein Tempo (Grenze auf die nächste Stufe aufgerundet). Die Grenze gilt auch beim Erkennen,
+  das dasselbe Tempo nutzt. Der Tempo-Regler reagiert mit dem Finger nur auf Wischen zur Seite: Wer über ihn
   hinweg scrollt oder ihn antippt, verstellt nichts; gezogen wird vom bisherigen Wert aus.
 - **Noten (seit 0.43):** Der Knopf „Noten" bei „Dein Takt" zeigt den Takt zusätzlich in Notenschrift: eine
   Linie, 4/4, Wiederholungszeichen. Seit 0.45 ist jede Stelle eines Teils ein eigener Wert wie auf den
