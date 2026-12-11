@@ -20,6 +20,7 @@ const G = {
 };
 
 const HEAD_W = 1.18; // Breite des Notenkopfs
+const FLAG_W = 1.06; // Breite des Fähnchens
 const STEM_W = 0.12;
 const STEM_TOP = 3.5; // Hals nach oben, Länge vom Kopf aus
 const BEAM_H = 0.5;
@@ -32,9 +33,11 @@ const NOTE = {
   4: { 1: { flags: 2 }, 2: { flags: 1 }, 3: { flags: 1, dot: true }, 4: { flags: 0 } },
   3: { 1: { flags: 1 }, 2: { flags: 0 }, 3: { flags: 0 } },
 };
-const REST_OF = {
-  4: { 1: [G.rest16th], 2: [G.rest8th], 3: [G.rest8th, 'dot'], 4: [G.restQuarter] },
-  3: { 1: [G.rest8th], 2: [G.restQuarter], 3: [G.restQuarter] },
+// Pausen als Folge [Zeichen, Stellen]. Drei Sechzehntel Pause im geraden Takt nicht punktiert, sondern
+// so, dass die Mitte des Schlags sichtbar bleibt: Achtelpause, dann Sechzehntelpause (Gould, Behind Bars).
+export const REST_OF = {
+  4: { 1: [['rest16th', 1]], 2: [['rest8th', 2]], 3: [['rest8th', 2], ['rest16th', 1]], 4: [['restQuarter', 4]] },
+  3: { 1: [['rest8th', 1]], 2: [['restQuarter', 2]], 3: [['restQuarter', 3]] },
 };
 
 // Ein Teil zerlegt in Pause am Anfang und Noten: [{ k, len, rest }]
@@ -92,16 +95,21 @@ function beat(code, x, w, y0) {
   const stemX = (e) => at(e.k) + (HEAD_W - STEM_W) * SP;
   for (const e of evs) {
     if (e.rest) {
-      const [g, dot] = REST_OF[n][e.len];
-      out.push(text(at(e.k), y0, g));
-      if (dot) out.push(text(at(e.k) + 1.3 * SP, up(0.5), G.dot));
+      let k = e.k;
+      for (const [g, len] of REST_OF[n][e.len]) {
+        out.push(text(at(k), y0, G[g]));
+        k += len;
+      }
       continue;
     }
     const v = NOTE[n][e.len];
     out.push(text(at(e.k), y0, G.head));
     out.push(rect(stemX(e), up(STEM_TOP), STEM_W * SP, (STEM_TOP - 0.168) * SP));
-    if (v.dot) out.push(text(at(e.k) + (HEAD_W + 0.35) * SP, up(0.5), G.dot));
-    if (v.flags && !beamed.some((b) => b.k === e.k)) out.push(text(stemX(e), up(STEM_TOP + 0.04), v.flags === 2 ? G.flag16 : G.flag8));
+    const flag = v.flags && !beamed.some((b) => b.k === e.k);
+    if (flag) out.push(text(stemX(e), up(STEM_TOP + 0.04), v.flags === 2 ? G.flag16 : G.flag8));
+    // Punkt im Zwischenraum über der Linie, rechts vom Kopf; hat die Note ein Fähnchen, reicht dieses
+    // bis fast auf die Linie herab, dann steht der Punkt rechts vom Fähnchen
+    if (v.dot) out.push(text(flag ? stemX(e) + (FLAG_W + 0.3) * SP : at(e.k) + (HEAD_W + 0.35) * SP, up(0.5), G.dot));
   }
   if (beamed.length) {
     const x1 = stemX(beamed[0]);

@@ -76,7 +76,9 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   vorher 40–200), Zufallstakt. Der Tempo-Regler reagiert mit dem Finger nur auf Wischen zur Seite: Wer über ihn
   hinweg scrollt oder ihn antippt, verstellt nichts; gezogen wird vom bisherigen Wert aus.
 - **Noten (seit 0.43):** Der Knopf „Noten" bei „Dein Takt" zeigt den Takt zusätzlich in Notenschrift: eine
-  Linie, 4/4, Wiederholungszeichen; Sechzehntel mit Balken, punktierte Achtel, Pausen am Anfang, Triolen mit 3
+  Linie, 4/4, Wiederholungszeichen; Sechzehntel mit Balken, punktierte Achtel (der Punkt rechts vom
+  Fähnchen, wenn die Note allein steht), Pausen am Anfang (drei Sechzehntel Pause als Achtel- plus
+  Sechzehntelpause, nicht punktiert, seit 0.44), Triolen mit 3
   (Klammer, wo nicht alle Noten am Balken hängen; 100 als Viertel). Beim Abspielen wird der laufende Schlag
   blau, bei „Takt verdecken" blenden die Noten mit aus. Beim Erkennen erscheinen die Noten erst nach dem
   Auflösen, so wie vorgespielt (ein Teil also im Wechsel mit Pausen). Gezeichnet mit der Notenschrift
@@ -347,6 +349,7 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
     test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung
     test/loopback.test.mjs      Tests für das Messen ohne Spielen (nachgebaute Aufnahmen)
+    test/notation.test.mjs      Tests für den Notensatz (Werte, Punkte, Pausen, Balken, Triolen jedes Teils)
     test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
     tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
 

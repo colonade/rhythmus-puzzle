@@ -28,7 +28,7 @@ jobs:
       - name: Auschecken
         uses: actions/checkout@v5
       - name: Tests
-        run: node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs
+        run: node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs test/notation.test.mjs
       - name: Pages einrichten
         uses: actions/configure-pages@v5
       - name: Ordner public/ hochladen
