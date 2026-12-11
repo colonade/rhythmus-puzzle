@@ -163,14 +163,22 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
   Abstand) und weist darauf hin; sauber werten kann sie die Runde dann nicht.
 - **„Mikrofon hört auf" (Einstellungen, seit 0.34 auch beim Üben unter „Hört auf", wenn mit Mikrofon
   bewertet wird):** Bass oder Klatschen. Gemessen wird für beide gleich.
-  - **Bass:** Die App wertet nur tiefe Töne aus (etwa 90 bis 1300 Hz) und spielt Klick, Hi-Hat, Snare und
+  - **Bass:** Die App wertet nur tiefe Töne aus (seit 0.47 etwa 40 bis 1300 Hz, vorher ab 90 Hz) und spielt Klick, Hi-Hat, Snare und
     den vorgespielten Takt hoch (über 2 kHz). So darf der Ton über Lautsprecher laufen, ohne dass die App
     sich selbst bewertet. Ein kleiner Rest dieser hohen Töne kommt über den Handylautsprecher trotzdem in
     den Tiefen an (Klirren). Seit 0.34 lernt die Erkennung beim Einzählen, wo nur die App spielt, wie groß
-    dieser Rest im Verhältnis zu den Höhen ist (Mittelwert der Töne im Einzählen, gespeichert für die
-    nächste Runde). Spielt die App gerade, zählt ein Anschlag nur, wenn er mindestens dreimal so viel
+    dieser Rest im Verhältnis zu den Höhen ist (seit 0.47 das untere Viertel der Töne im Einzählen, höchstens 0,25;
+    gespeichert für die nächste Runde). Spielt die App gerade, zählt ein Anschlag nur, wenn er mindestens dreimal so viel
     ist wie dieser Rest. Vorher hat die App ihre eigenen Töne als Treffer gewertet, sobald man eine Weile
-    nicht spielte. Die Diagnose zeigt den gelernten Rest unter „Sperre gegen App-Töne". Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
+    nicht spielte. Die Diagnose zeigt den gelernten Rest unter „Sperre gegen App-Töne".
+    **Erwartete Töne (seit 0.47):** Die App teilt der Erkennung mit, wann laut Takt ein Ton kommen soll
+    (um den gemessenen Versatz verschoben). Wird derselbe Ton noch einmal angeschlagen, während er klingt
+    (etwa 1100: zweimal dieselbe Saite), kommt im Frequenzbild nur ein Drittel bis die Hälfte des sonst
+    nötigen Neuen dazu; an einer Aufnahme mit Bass über Verstärker gingen so alle zweiten Töne verloren.
+    Von 60 ms vor bis 120 ms nach einem erwarteten Ton reicht deshalb weniger (Zuwachs 3 in 2 Abschnitten
+    statt 5 in 4), und die Echo-Sperre nach dem vorigen Ton gilt dort nicht; jeder erwartete Ton wird
+    höchstens einmal verbraucht. Außerhalb dieser Fenster bleibt alles streng, ein nur klingender Ton
+    zählt nicht doppelt (Test). Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
     ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie

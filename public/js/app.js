@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.46';
-import { barSvg } from './notation.js?v=0.46';
-import * as audio from './audio.js?v=0.46';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.46';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.46';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.46';
-import { startMic, SENSITIVITY } from './mic.js?v=0.46';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.46';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.47';
+import { barSvg } from './notation.js?v=0.47';
+import * as audio from './audio.js?v=0.47';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.47';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.47';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.47';
+import { startMic, SENSITIVITY } from './mic.js?v=0.47';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.47';
 
-const VERSION = '0.46';
+const VERSION = '0.47';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -884,6 +884,7 @@ function pump() {
           if (Math.floor(p) !== i) return;
           const tt = t + (p - i) * beatDur;
           session.judge.addTarget({ t: tt, before: wins[j].before, after: wins[j].after, slot: i, code, bar: k, frac: p - i });
+          if (session.mic && S.micKind === 'bass') session.mic.expect(tt + session.cal); // so sieht das Mikrofon den Ton
           session.recent.push(tt);
           if (session.recent.length > 32) session.recent.shift();
         });

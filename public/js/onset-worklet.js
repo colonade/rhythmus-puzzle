@@ -38,7 +38,7 @@ const RATE = sampleRate / DECIM; // Rate, mit der die Hörweise Bass rechnet
 const SIZE = SCALE >= 2 ? 1 : SCALE; // Größen in Abtastwerten wachsen nur unterhalb von 44,1 kHz mit
 const N = 2048 * SIZE; // Fensterlänge für das Frequenzbild (43 ms): trennt die Obertöne benachbarter Töne
 const HOP = 256 * SIZE; // alle gut 5 ms ein neues Bild
-const BAND = [90, 1300]; // Hz
+const BAND = [40, 1300]; // Hz: ab 40 Hz, damit der Grundton tiefer Töne (E 41 Hz, A 55 Hz) mitzählt
 
 // Zuwachs im Frequenzbild
 const LAG = 6; // verglichen wird mit dem Stand von vor sechs Bildern (gut 30 ms): So zählt der ganze Anstieg, nicht nur sein letzter Schritt
@@ -67,8 +67,17 @@ const APP_GATE = 0.01; // beim Kalibrieren: Spielt die App gerade, muss ein Ton 
 // die Erkennung beim Einzählen, wo nur die App spielt. Danach zählt ein Anschlag, während die App
 // spielt, nur, wenn er deutlich mehr ist als dieser Rest.
 const LEAK_MARGIN = 3; // so viel lauter als der zu erwartende Rest muss ein Anschlag sein
-const LEAK_MAX = 0.5; // mehr Rest ist unglaubwürdig (dann hat jemand im Einzählen gespielt)
+const LEAK_MAX = 0.25; // mehr Rest ist unglaubwürdig (dann hat jemand im Einzählen gespielt)
 const LEAK_MIN_N = 2; // so viele App-Töne im Einzählen braucht es zum Lernen
+// Erwartete Töne: Die App sagt, wann laut Takt ein Ton kommen soll (schon um den gemessenen Versatz
+// verschoben). Wird derselbe Ton noch einmal angeschlagen, während er klingt, kommt im Frequenzbild
+// kaum Neues dazu, oft nur ein Drittel bis die Hälfte des Üblichen (an einer Aufnahme mit dem Bass
+// über den Verstärker ausgemessen). In der Nähe eines erwarteten Tons reicht deshalb weniger Neues.
+// Außerhalb bleibt alles streng, damit ein klingender Ton nicht als zweiter zählt.
+const EXPECT_BEFORE = 0.06; // so lange vor einem erwarteten Ton (grobe Zeit liegt eher später) ...
+const EXPECT_AFTER = 0.12; // ... und bis so lange danach gilt die Erleichterung
+const EXPECT_FLUX = 3; // so viel Neues reicht dann
+const EXPECT_BREADTH = 2; // in so vielen Abschnitten des Bands
 const EARLY = 0.5; // liegt ein Ansatz schon beim Feststehen unter der Hälfte des Nötigen, wird er sofort verworfen
 const WEAK_MIN = 3; // ab diesem Zuwachs wird ein nicht gewerteter Ansatz für die Diagnose gemeldet
 
@@ -168,9 +177,10 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.stop) this.alive = false;
       if (e.data && e.data.capture === false) this.capturing = false;
       if (e.data && e.data.learnUntil !== undefined) this.learnUntil = e.data.learnUntil;
+      if (e.data && e.data.expect !== undefined) this.expectAt(e.data.expect);
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.46' });
+    this.port.postMessage({ ready: true, version: '0.47' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -415,7 +425,8 @@ class OnsetDetector extends AudioWorkletProcessor {
         for (let i = 0; i < n; i++) if (this.recentS[i] > best) { best = this.recentS[i]; coarse = this.recentT[i]; }
         // Ein tiefer Ton baut sich über Zehntelsekunden auf; das sieht wie ein zweiter, schwacher
         // Anschlag aus. Kurz nach einem Anschlag zählt deshalb nur, was ähnlich stark ist.
-        const echo = coarse - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
+        // Bei einem erwarteten Ton gilt das nicht: Schnelle Sechzehntel liegen näher beieinander.
+        const echo = !this.pending.near && coarse - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
         let hiNow = 0;
         for (let i = 0; i < RECENT; i++) if (this.his[i] > hiNow) hiNow = this.his[i];
         const need = this.needed(hiNow);
@@ -427,6 +438,8 @@ class OnsetDetector extends AudioWorkletProcessor {
         } else if (coarse - this.last >= REFRACTORY && !echo) {
           this.last = coarse;
           this.lastFlux = this.pending.flux;
+          const used = this.expectedNear(coarse);
+          if (used >= 0) this.expected.splice(used, 1); // dieser erwartete Ton ist gespielt
           this.waiting.push({ coarse, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
           this.port.postMessage({ pending: this.provisional(coarse), flux: this.pending.flux });
         }
@@ -436,8 +449,11 @@ class OnsetDetector extends AudioWorkletProcessor {
     }
     // Am Beginn eines Anschlags ist der Pegel noch klein; ob der Ton laut genug ist, entscheidet release().
     const gate = Math.max(this.threshold * 0.5, this.peak * RELATIVE_GATE);
-    if (flux >= this.fluxMin && breadth >= this.breadthMin && flux > FLUX_RATIO * usual && level > gate && t - this.last >= REFRACTORY) {
-      this.pending = { flux, waited: 0, base: before.slice(), rise: this.riseOver(amps, before) };
+    const near = this.expectedNear(t) >= 0;
+    const strong = flux >= this.fluxMin && breadth >= this.breadthMin;
+    const hinted = near && flux >= EXPECT_FLUX && breadth >= EXPECT_BREADTH;
+    if ((strong || hinted) && flux > FLUX_RATIO * usual && level > gate && t - this.last >= REFRACTORY) {
+      this.pending = { flux, waited: 0, base: before.slice(), rise: this.riseOver(amps, before), near };
       this.weak = null; // war nur der Anlauf zu diesem Anschlag
       return;
     }
@@ -742,6 +758,21 @@ class OnsetDetector extends AudioWorkletProcessor {
 
   // So laut muss ein Anschlag mindestens sein: fester Mindestpegel, ein Fünftel der Töne des
   // Spielers und, solange deren Lautstärke unbekannt ist, ein Hundertstel dessen, was die App gerade spielt.
+  // Erwartete Töne (Zeiten der Audio-Uhr), aufsteigend; jeder wird höchstens einmal verbraucht.
+  expectAt(t) {
+    if (!this.expected) this.expected = [];
+    this.expected.push(t);
+    if (this.expected.length > 64) this.expected.shift();
+  }
+
+  expectedNear(t) {
+    const e = this.expected;
+    if (!e) return -1;
+    while (e.length && e[0] < t - 1) e.shift(); // längst vorbei
+    for (let i = 0; i < e.length; i++) if (t - e[i] >= -EXPECT_BEFORE && t - e[i] <= EXPECT_AFTER) return i;
+    return -1;
+  }
+
   needed(hi) {
     return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate, hi * this.leak * LEAK_MARGIN);
   }
@@ -757,7 +788,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     const until = this.learnUntil;
     this.learnUntil = -1;
     const a = this.leaks.filter((e) => e.at <= until).map((e) => e.r).sort((x, y) => x - y);
-    if (a.length >= LEAK_MIN_N) this.leak = Math.min(LEAK_MAX, a[Math.floor((a.length - 1) / 2)]);
+    // unteres Viertel: Hat jemand im Einzählen doch gespielt, ziehen diese Töne den Wert nicht hoch
+    if (a.length >= LEAK_MIN_N) this.leak = Math.min(LEAK_MAX, a[Math.floor((a.length - 1) / 4)]);
     this.port.postMessage({ leak: this.leak, n: a.length });
     this.leaks = [];
   }

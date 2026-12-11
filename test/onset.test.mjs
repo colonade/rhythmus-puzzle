@@ -20,7 +20,7 @@ let lastPending = []; // vorläufige Meldungen des letzten Laufs
 // Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
 // reference: Lautstärke der Töne des Spielers, wie sie die App aus der Kalibrierung mitgibt.
 // rate: Abtastrate des Signals.
-function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS) {
+function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS, expect = []) {
   const onsets = [];
   const levels = [];
   const pending = [];
@@ -40,6 +40,7 @@ function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS) {
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   const proc = new sandbox.Processor({ processorOptions: { kind, ...SENS[kind][sens], reference } });
+  for (const e of expect) proc.port.onmessage({ data: { expect: e } }); // hier erwartet der Takt einen Ton
   for (let i = 0; i + 128 <= signal.length; i += 128) {
     sandbox.currentTime = i / rate;
     proc.process([[signal.subarray(i, i + 128)]]);
@@ -427,6 +428,24 @@ test('Bass: leises Rauschen allein löst nichts aus', () => {
 });
 
 // ---------- Hörweise "hell" ----------
+
+test('Bass: erwartete Töne – derselbe Ton noch einmal angeschlagen zählt, Klingen allein nicht', () => {
+  // Ein Ton klingt durch; an den erwarteten Stellen passiert nichts: kein zweiter Anschlag.
+  const ring = silence(3);
+  bassNote(ring, 0.5, 55, 1, Infinity, false);
+  assert.equal(detect(ring, 'bass', 'hoch', 0, FS, [0.5, 0.794, 1.088, 1.382]).length, 1);
+  // Rauschen und App-Töne lösen auch an erwarteten Stellen nichts aus
+  const quiet = silence(3);
+  appSounds(quiet, 51, 4, 0.3);
+  assert.equal(detect(quiet, 'bass', 'hoch', 0, FS, [0.5, 0.794, 1.676, 1.97]).length, 0);
+  // Derselbe Ton leiser nachgeschlagen, ohne abzudämpfen: mit Erwartung erkannt, genau genug
+  const re = silence(3);
+  bassNote(re, 0.5, 55, 1, Infinity, false);
+  bassNote(re, 0.794, 55, 0.35, Infinity, false);
+  const got = detect(re, 'bass', 'hoch', 0, FS, [0.5, 0.794]);
+  assert.equal(got.length, 2, 'zwei Töne: ' + got.map((t) => t.toFixed(3)));
+  assert.ok(Math.abs(got[1] - 0.794) < 0.03, 'Zeit ' + got[1].toFixed(3));
+});
 
 test('Hell: Klatschen in Achteln bei 120 BPM', () => {
   const played = Array.from({ length: 12 }, (_, i) => 0.5 + i * 0.25);

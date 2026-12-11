@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.46';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.47';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;

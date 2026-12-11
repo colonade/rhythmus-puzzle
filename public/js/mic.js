@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.46';
-import { audioSession } from './audio.js?v=0.46';
+import { SENSITIVITY } from './sensitivity.js?v=0.47';
+import { audioSession } from './audio.js?v=0.47';
 
 export { SENSITIVITY };
 
@@ -11,7 +11,7 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.46';
+const VERSION = '0.47';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
@@ -50,7 +50,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.46', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.47', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -87,6 +87,10 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     // Bis zu dieser Zeit (Audio-Uhr, wie das Mikrofon sie sieht) spielt nur die App: Rest ihrer Töne lernen
     learnUntil(t) {
       node.port.postMessage({ learnUntil: t });
+    },
+    // Hier soll laut Takt ein Ton kommen (Audio-Uhr, wie das Mikrofon sie sieht)
+    expect(t) {
+      node.port.postMessage({ expect: t });
     },
     // Aufnahme neben der Erkennung beenden (capture: true beim Start)
     stopCapture() {
