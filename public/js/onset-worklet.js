@@ -121,6 +121,14 @@ const REST_KEPT = 0.3; // ... und danach darf es nicht viel leiser werden als vo
 const BEFORE = [0.045, 0.008]; // Sekunden vor dem Ereignis: von, bis
 const AFTER = [0.06, 0.1]; // Sekunden nach dem Ereignis: von, bis
 const DAMP = 0.25; // bleibt weniger als ein Viertel der Energie, war es ein Abdämpfen
+// Kurzer dumpfer Schlag ohne Ton (Fuß, der mitklopft; Klopfen auf den Korpus): Er fällt nach dem
+// Anschlag schnell ab, ein Basston hält. Gemessen an einer Aufnahme (Bass über Verstärker, Fuß
+// auf dem Boden): 60–90 ms nach dem Anschlag waren Fußschläge 10 bis 12 dB leiser als in den ersten
+// 40 ms, Basstöne höchstens 3 dB, auch kurz nach einem Wiederanschlag.
+const THUMP_AT = [0.06, 0.09]; // hier wird nachgesehen (Sekunden nach dem Anschlag) ...
+const THUMP_RATIO = 0.2; // ... und ist weniger als ein Fünftel der Energie der ersten 40 ms übrig (−7 dB), zählt es nicht
+const THUMP_SPIKE = 8; // klang vorher ein Ton: Der Schlag war mindestens achtmal so laut wie er (ein Wiederanschlag derselben Saite: zwei- bis fünfmal) ...
+const THUMP_BACK = 1.3; // ... und danach ist es kaum lauter als vorher: nichts Neues klingt
 
 // Ein einzelner ungültiger Abtastwert (NaN, unendlich) würde die Filter für immer vergiften.
 const LIMIT = 8;
@@ -180,7 +188,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.expect !== undefined) this.expectAt(e.data.expect);
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.47' });
+    this.port.postMessage({ ready: true, version: '0.48' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -805,10 +813,18 @@ class OnsetDetector extends AudioWorkletProcessor {
       const kept = this.keptAt(this.firstJump(c.coarse));
       this.learnLeak(c.coarse, c.rise, c.hi);
       const gate = this.needed(c.hi);
+      // Kurzer Schlag: danach bleibt kaum etwas, oder es klingt nur weiter, was schon vorher klang
+      // (ein Ton klingt in die Pause, der Fuß klopft hinein)
+      const under = this.meanEnergy(t - 0.03, t - 0.005);
+      const head = this.meanEnergy(t, t + 0.04);
+      const tail = this.meanEnergy(t + THUMP_AT[0], t + THUMP_AT[1]);
+      const short = tail < THUMP_RATIO * head || (head > THUMP_SPIKE * under && tail < THUMP_BACK * under);
       if (c.rise <= gate) {
         this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'leise', gate });
       } else if (kept < DAMP) {
         this.port.postMessage({ damped: t, kept });
+      } else if (short) {
+        this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'kurz', gate: tail / (head + 1e-20) });
       } else {
         if (c.rise > this.ref) this.ref = c.rise;
         this.port.postMessage({ t, flux: c.flux, level: c.rise, kept, hi: c.hi });

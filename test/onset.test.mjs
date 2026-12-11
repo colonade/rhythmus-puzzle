@@ -447,6 +447,36 @@ test('Bass: erwartete Töne – derselbe Ton noch einmal angeschlagen zählt, Kl
   assert.ok(Math.abs(got[1] - 0.794) < 0.03, 'Zeit ' + got[1].toFixed(3));
 });
 
+// Fuß, der mitklopft: dumpfer Schlag auf den Boden, schwingt kurz bei gut 100 Hz nach (so in einer
+// echten Aufnahme: nach 60–90 ms schon 10 bis 12 dB leiser)
+function thump(s, at, amp) {
+  const start = Math.floor(at * FS);
+  for (let i = start; i < start + 0.25 * FS && i < s.length; i++) {
+    const t = (i - start) / FS;
+    s[i] += amp * Math.min(1, t / 0.002) * Math.exp(-t / 0.025) * (Math.sin(2 * Math.PI * 110 * t) + 0.6 * Math.sin(2 * Math.PI * 170 * t) + 0.4 * rand());
+  }
+}
+
+test('Bass: ein Fuß, der mitklopft, zählt nicht; Töne auf denselben Schlägen schon', () => {
+  const s = silence(4);
+  const played = [0.5, 1.7, 2.9];
+  for (const at of played) bassNote(s, at, 55, 1, at + 0.45); // nach knapp einer halben Sekunde abgedämpft
+  for (const at of [1.1, 2.3, 3.5]) thump(s, at, 0.5); // auf den leeren Schlägen
+  for (const at of played) thump(s, at, 0.5); // und gleichzeitig mit den Tönen
+  const r = compare(detect(s, 'bass', 'hoch'), played);
+  assert.equal(r.found, played.length);
+  assert.equal(r.extra, 0, r.extra + ' zu viel');
+  assert.ok(lastInfo.filter((m) => m.why === 'kurz').length >= 2, 'Fußschläge als kurz gemeldet');
+  // auch während ein Ton noch klingt (Viertel, dann Pause, der Ton klingt in die Pause hinein)
+  const ring = silence(4);
+  const notes = [0.5, 2.9];
+  for (const at of notes) bassNote(ring, at, 55, 0.4, at + 1.5); // leiser Ton, kräftiger Fuß
+  for (const at of [1.1, 1.7, 2.3, 3.5]) thump(ring, at, 0.8);
+  const r2 = compare(detect(ring, 'bass', 'hoch'), notes);
+  assert.equal(r2.found, notes.length);
+  assert.equal(r2.extra, 0, r2.extra + ' zu viel, während der Ton klingt');
+});
+
 test('Hell: Klatschen in Achteln bei 120 BPM', () => {
   const played = Array.from({ length: 12 }, (_, i) => 0.5 + i * 0.25);
   const s = silence(4);

@@ -178,7 +178,13 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     Von 60 ms vor bis 120 ms nach einem erwarteten Ton reicht deshalb weniger (Zuwachs 3 in 2 Abschnitten
     statt 5 in 4), und die Echo-Sperre nach dem vorigen Ton gilt dort nicht; jeder erwartete Ton wird
     höchstens einmal verbraucht. Außerhalb dieser Fenster bleibt alles streng, ein nur klingender Ton
-    zählt nicht doppelt (Test). Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
+    zählt nicht doppelt (Test).
+    **Fuß und Klopfen (seit 0.48):** Ein kurzer dumpfer Schlag ohne Ton (Fuß, der mitklopft) zählt nicht.
+    Erkannt daran, dass 60–90 ms nach dem Anschlag weniger als ein Fünftel der Energie der ersten 40 ms
+    übrig ist (Fußschläge in einer Aufnahme: 10–12 dB leiser, Basstöne höchstens 3 dB), oder dass ein
+    Schlag in einen klingenden Ton hinein mindestens achtmal so laut ist wie dieser und danach kaum
+    etwas Neues weiterklingt (ein Wiederanschlag derselben Saite bringt nur das Zwei- bis Fünffache).
+    Die Diagnose meldet solche Schläge als „kurzer Schlag ohne Ton, etwa der Fuß". Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
     ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie

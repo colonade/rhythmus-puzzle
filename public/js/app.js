@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.47';
-import { barSvg } from './notation.js?v=0.47';
-import * as audio from './audio.js?v=0.47';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.47';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.47';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.47';
-import { startMic, SENSITIVITY } from './mic.js?v=0.47';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.47';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.48';
+import { barSvg } from './notation.js?v=0.48';
+import * as audio from './audio.js?v=0.48';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.48';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.48';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.48';
+import { startMic, SENSITIVITY } from './mic.js?v=0.48';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.48';
 
-const VERSION = '0.47';
+const VERSION = '0.48';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -1128,7 +1128,7 @@ function missReason(s, t) {
   if (!best) return ' · nichts gehört';
   const where = fmtMs((best.at - t) * 1000);
   if (best.damped !== undefined) return ' · als Abdämpfen verworfen (' + where + ', Rest ' + Math.round(best.kept * 100) + ' %)';
-  const why = { leise: 'zu leise', schwach: 'zu wenig Neues', unruhig: 'geht im Klang davor unter' }[best.why] || best.why;
+  const why = { leise: 'zu leise', schwach: 'zu wenig Neues', unruhig: 'geht im Klang davor unter', kurz: 'kurzer Schlag ohne Ton, etwa der Fuß' }[best.why] || best.why;
   return ' · gehört, nicht gewertet (' + where + ', ' + why + ', Stärke ' + best.flux.toFixed(1) + ', Pegel ' + best.level.toFixed(4) + ' bei Schwelle ' + best.gate.toFixed(4) + ')';
 }
 
