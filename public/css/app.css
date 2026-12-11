@@ -206,8 +206,31 @@ main { flex: 1; padding: 0 20px 20px; }
 .deck .btn { min-height: 44px; background: transparent; border-color: var(--deck-line); color: #FFFFFF; }
 .deck .card-head .btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
 
-.range { display: block; margin: -6px 0 -8px; }
-.range input { width: 100%; height: 44px; margin: 0; accent-color: var(--blue); }
+/* Tempo-Regler (eigener, damit Scrollen ihn nicht verstellt): nur waagrechtes Wischen zieht */
+.range {
+  --p: 0.15;
+  position: relative; display: block; height: 44px; margin: -6px 11px -8px; touch-action: pan-y; cursor: pointer;
+}
+.range:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+.range-track { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--line); }
+.range-track i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 3px; background: var(--blue); }
+.range-thumb {
+  position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px var(--card);
+}
+.range.dragging .range-thumb { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+
+/* Noten: ein weißer Streifen wie Notenpapier, die Teile in Notenschrift Bravura */
+@font-face { font-family: 'Bravura'; src: url('../fonts/bravura-rhythm.woff2') format('woff2'); font-display: block; }
+.paper { margin-top: 10px; padding: 4px 10px; border-radius: 12px; background: #FFFFFF; color: var(--ink); }
+.paper .notes { display: block; width: 100%; height: auto; fill: currentColor; }
+.paper .notes text { font-family: 'Bravura'; font-size: 40px; }
+.paper .nb { transition: fill 0.08s; }
+.paper .nb.live { fill: var(--blue); }
+body.covered .paper .nb { opacity: var(--shown, 1); }
+.head-acts { display: flex; align-items: center; gap: 8px; }
+.deck .notes-toggle[aria-pressed="true"] { background: #FFFFFF; color: var(--ink); border-color: #FFFFFF; }
+@media (prefers-reduced-motion: reduce) { .paper .nb { transition: none; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {

@@ -7,13 +7,14 @@
 // der Service Worker nur ihre eigenen Adressen und ihre eigenen Caches an.
 
 const PREFIX = 'rhythmus-puzzle-';
-const CACHE = 'rhythmus-puzzle-0.42';
+const CACHE = 'rhythmus-puzzle-0.43';
 const ASSETS = [
   './',
   'index.html',
   'css/app.css',
   'fonts/atkinson-next.woff2',
   'fonts/atkinson-mono.woff2',
+  'fonts/bravura-rhythm.woff2',
   'js/boot.js',
   'js/app.js',
   'js/audio.js',
@@ -21,6 +22,7 @@ const ASSETS = [
   'js/loopback.js',
   'js/judge.js',
   'js/mic.js',
+  'js/notation.js',
   'js/onset-worklet.js',
   'js/pieces.js',
   'js/sensitivity.js',

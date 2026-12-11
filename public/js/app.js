@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.42';
-import * as audio from './audio.js?v=0.42';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.42';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.42';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.42';
-import { startMic, SENSITIVITY } from './mic.js?v=0.42';
-import { load, save, MIX_MAX, RUNS_MAX } from './store.js?v=0.42';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.43';
+import { barSvg } from './notation.js?v=0.43';
+import * as audio from './audio.js?v=0.43';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.43';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.43';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.43';
+import { startMic, SENSITIVITY } from './mic.js?v=0.43';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX } from './store.js?v=0.43';
 
-const VERSION = '0.42';
+const VERSION = '0.43';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -118,6 +119,16 @@ function setLive(sel, index) {
   if (liveCache[sel] === index) return;
   liveCache[sel] = index;
   $$(sel + ' .slot').forEach((n, k) => n.classList.toggle('live', k === index));
+  if (sel === '#bar') $$('#bar-notes .nb').forEach((n, k) => n.classList.toggle('live', k === index));
+}
+
+// Noten: SVG nur neu zeichnen, wenn sich der Inhalt geändert hat
+function showNotes(box, codes) {
+  box.hidden = !codes;
+  const key = codes ? codes.join() : '';
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = codes ? barSvg(codes) : '';
 }
 
 function startError(err) {
@@ -157,6 +168,8 @@ function renderBars() {
     }
     return b;
   }));
+  showNotes($('#bar-notes'), S.notes ? S.bar : null);
+  $$('.notes-toggle').forEach((b) => b.setAttribute('aria-pressed', String(S.notes)));
   const live = liveCache['#bar'];
   liveCache['#bar'] = -2;
   if (live >= 0) setLive('#bar', live);
@@ -205,7 +218,10 @@ function renderPractice() {
 
 function renderControls() {
   $$('[data-bpm-val]').forEach((n) => { n.textContent = String(S.bpm); });
-  $('#bpm-range').value = String(S.bpm);
+  const r = $('#bpm-range');
+  r.setAttribute('aria-valuenow', String(S.bpm));
+  r.setAttribute('aria-valuetext', S.bpm + ' BPM');
+  r.style.setProperty('--p', String((S.bpm - BPM_MIN) / (BPM_MAX - BPM_MIN)));
   const playing = !!loop.timer || startingFor === 'loop';
   $('#play').classList.toggle('playing', playing);
   $('#play').setAttribute('aria-label', loop.timer ? 'Stopp' : playing ? 'Start abbrechen' : 'Abspielen');
@@ -1467,6 +1483,9 @@ function renderQuizStatus() {
   }
   $$('#quiz-lamps i').forEach((n, k) => n.classList.toggle('on', k === lamp));
   $('#quiz-status').textContent = quizStatus();
+  // Noten erst nach dem Auflösen, sonst stünde die Lösung da
+  showNotes($('#quiz-notes'), S.notes && quiz.checked && quiz.target ? quizBar(quiz.target) : null); // so, wie es vorgespielt wurde
+  $$('.notes-toggle').forEach((b) => b.setAttribute('aria-pressed', String(S.notes)));
   $('#quiz-play').classList.toggle('playing', playing);
   $('#quiz-play').setAttribute('aria-label', playing ? 'Stopp' : quiz.plays ? 'Noch einmal vorspielen' : 'Vorspielen');
   $('#quiz-play').disabled = !quiz.target;
@@ -2001,7 +2020,7 @@ function tickBody() {
 // ---------- Ereignisse ----------
 
 function setBpm(value, persist = true) {
-  S.bpm = Math.min(200, Math.max(40, Math.round(value)));
+  S.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(value)));
   if (persist) save(S);
   renderControls();
 }
@@ -2059,8 +2078,68 @@ $('#tray').addEventListener('click', (e) => {
 $('#play').addEventListener('click', () => (loop.timer ? stopLoop() : startLoop()));
 
 $$('[data-bpm]').forEach((b) => b.addEventListener('click', () => setBpm(S.bpm + Number(b.dataset.bpm))));
-$('#bpm-range').addEventListener('input', (e) => setBpm(Number(e.target.value), false)); // beim Ziehen
-$('#bpm-range').addEventListener('change', () => save(S)); // beim Loslassen
+// Tempo-Regler: Mit dem Finger zählt nur ein Wischen zur Seite. Wer senkrecht wischt, scrollt die
+// Seite, und ein Antippen verstellt nichts. Gezogen wird vom Wert aus, den der Regler hatte, nicht von
+// der Stelle des Fingers, damit das Tempo beim Ansetzen nicht springt. Die Maus darf klicken und ziehen.
+const SLIDE_START = 10; // so viele Pixel zur Seite, bevor der Regler mitgeht
+{
+  const r = $('#bpm-range');
+  let drag = null;
+  const fromX = (x) => {
+    const box = r.getBoundingClientRect();
+    return BPM_MIN + ((x - box.left) / box.width) * (BPM_MAX - BPM_MIN);
+  };
+  r.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, bpm: S.bpm, on: false };
+    if (e.pointerType === 'mouse') {
+      drag.on = true;
+      r.setPointerCapture(e.pointerId);
+      setBpm(fromX(e.clientX), false);
+      drag.x = e.clientX;
+      drag.bpm = S.bpm;
+    }
+  });
+  r.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.on) {
+      const dy = e.clientY - drag.y;
+      if (Math.abs(dy) > SLIDE_START && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // scrollen
+      if (Math.abs(dx) < SLIDE_START || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+      drag.on = true;
+      drag.x = e.clientX; // ab hier zählt die Bewegung
+      r.setPointerCapture(e.pointerId);
+      r.classList.add('dragging');
+      return;
+    }
+    const w = r.getBoundingClientRect().width || 1;
+    setBpm(drag.bpm + (dx / w) * (BPM_MAX - BPM_MIN), false);
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.on) save(S);
+    drag = null;
+    r.classList.remove('dragging');
+  };
+  r.addEventListener('pointerup', end);
+  r.addEventListener('pointercancel', end); // der Browser hat das Scrollen übernommen
+  r.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (step) setBpm(S.bpm + step);
+    else if (e.key === 'Home') setBpm(BPM_MIN);
+    else if (e.key === 'End') setBpm(BPM_MAX);
+    else return;
+    e.preventDefault();
+  });
+}
+
+$$('.notes-toggle').forEach((b) => b.addEventListener('click', () => {
+  S.notes = !S.notes;
+  save(S);
+  renderBars();
+  renderQuizStatus();
+}));
 
 $('#shuffle').addEventListener('click', () => {
   const p = pool();

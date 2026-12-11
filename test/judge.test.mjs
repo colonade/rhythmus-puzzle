@@ -224,7 +224,7 @@ test('sanitize: Unsinn fällt auf Vorgaben zurück, Gültiges bleibt', () => {
   assert.deepEqual(sanitize(null), d);
   const s = sanitize({ format: 3, bar: ['111', REST, '1000', '0001'], bpm: 999, tol: 70, evalMode: 'mic', cal: { tap: 38, mic: 'x' }, stats: { 1010: { total: 4, ok: 'drei' }, quatsch: { total: 1 } } });
   assert.deepEqual(s.bar, ['111', REST, '1000', '0001']);
-  assert.equal(s.bpm, 200);
+  assert.equal(s.bpm, 160); // höchstes Tempo
   assert.equal(s.tol, 70);
   assert.equal(s.evalMode, 'mic');
   assert.deepEqual(s.cal, { tap: 38, mic: null });

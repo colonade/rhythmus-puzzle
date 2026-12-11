@@ -72,7 +72,15 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 
 ## Bedienung
 
-- **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 40–200 BPM, Zufallstakt.
+- **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 30–160 BPM (seit 0.43,
+  vorher 40–200), Zufallstakt. Der Tempo-Regler reagiert mit dem Finger nur auf Wischen zur Seite: Wer über ihn
+  hinweg scrollt oder ihn antippt, verstellt nichts; gezogen wird vom bisherigen Wert aus.
+- **Noten (seit 0.43):** Der Knopf „Noten" bei „Dein Takt" zeigt den Takt zusätzlich in Notenschrift: eine
+  Linie, 4/4, Wiederholungszeichen; Sechzehntel mit Balken, punktierte Achtel, Pausen am Anfang, Triolen mit 3
+  (Klammer, wo nicht alle Noten am Balken hängen; 100 als Viertel). Beim Abspielen wird der laufende Schlag
+  blau, bei „Takt verdecken" blenden die Noten mit aus. Beim Erkennen erscheinen die Noten erst nach dem
+  Auflösen, so wie vorgespielt (ein Teil also im Wechsel mit Pausen). Gezeichnet mit der Notenschrift
+  Bravura (nur die nötigen Zeichen, 5 KB).
   „Vorspielen" lässt die App den Rhythmus des Takts mitspielen; ausgeschaltet läuft nur der Stützklick, und
   beim Bewerten mit Tippen klingt jeder eigene Tipp im Ton des Vorspielens (seit 0.41; um die
   Ausgabe-Verzögerung des Geräts später).
@@ -332,7 +340,9 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       js/boot.js                Fehlermeldung, Notausgang „Neu laden", Anmeldung des Service Workers
       sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation als App
       favicon.ico, favicon.svg  Symbol im Browser-Tab
-      fonts/                    Schrift Atkinson Hyperlegible (Next und Mono), SIL Open Font License
+      fonts/                    Schrift Atkinson Hyperlegible (Next und Mono) und Notenschrift Bravura
+                                (Teilmenge, BRAVURA-OFL.txt), beide SIL Open Font License
+      js/notation.js            Takt in Noten als SVG
     test/judge.test.mjs         Tests für Katalog und Bewertung
     test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung

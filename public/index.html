@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.42">
+<meta name="rp-version" content="0.43">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.42">
+<link rel="stylesheet" href="css/app.css?v=0.43">
 </head>
 <body>
 <div class="app">
@@ -34,9 +34,13 @@
 <div class="card-head">
 <h2>Dein Takt</h2>
 <span class="sr-only" data-bar-code></span>
+<div class="head-acts">
+<button type="button" class="btn notes-toggle" aria-pressed="false" title="Den Takt zusätzlich in Noten zeigen">Noten</button>
 <button type="button" id="shuffle" class="btn">Zufall</button>
 </div>
+</div>
 <div id="bar" class="bar" role="group" aria-label="Takt mit vier Schlägen"></div>
+<div id="bar-notes" class="paper" hidden></div>
 <p class="hint" id="bar-hint">Schlag antippen, dann unten ein Teil wählen.</p>
 <button type="button" id="compare-back" class="link back" hidden>‹ Zurück zu Erkennen</button>
 </div>
@@ -78,10 +82,10 @@
 <button type="button" id="tone-toggle" class="btn toggle" aria-pressed="true" title="Die App spielt den Rhythmus des Takts mit. Aus: nur Stützklick; beim Tippen klingt dann dein Tipp in diesem Ton.">Vorspielen</button>
 </div>
 
-<label class="range">
-<span class="sr-only">Tempo in BPM</span>
-<input type="range" id="bpm-range" min="40" max="200" step="1" value="50">
-</label>
+<div class="range" id="bpm-range" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="30" aria-valuemax="160" aria-valuenow="50">
+<span class="range-track"><i></i></span>
+<span class="range-thumb"></span>
+</div>
 
 <div class="eval">
 <span class="eval-label" id="click-label">Stützklick</span>
@@ -164,11 +168,15 @@
 <div class="card deck" id="quiz-card">
 <div class="card-head">
 <h2>Was hörst du?</h2>
+<div class="head-acts">
 <span class="muted" id="quiz-score"></span>
+<button type="button" class="btn notes-toggle" aria-pressed="false" title="Nach dem Auflösen die Lösung in Noten zeigen">Noten</button>
+</div>
 </div>
 <div id="quiz-slots" class="bar quiz-slots" role="group" aria-label="Deine Antwort"></div>
 <div class="lamps" id="quiz-lamps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <p class="quiz-status" id="quiz-status" aria-live="polite"></p>
+<div id="quiz-notes" class="paper" hidden></div>
 <div class="quiz-fix" id="quiz-fix" hidden></div>
 </div>
 
@@ -305,7 +313,7 @@
 </div>
 
 <p class="hint version" id="version"></p>
-<p class="hint version">Freie Software unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener" target="_blank">GNU GPL v3</a>, ohne Gewährleistung. <a href="https://github.com/colonade/rhythmus-puzzle" rel="noopener" target="_blank">Quelltext</a></p>
+<p class="hint version">Freie Software unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener" target="_blank">GNU GPL v3</a>, ohne Gewährleistung. <a href="https://github.com/colonade/rhythmus-puzzle" rel="noopener" target="_blank">Quelltext</a>. Schriften Atkinson Hyperlegible und Bravura unter der SIL Open Font License.</p>
 </section>
 
 </main>
@@ -319,7 +327,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.42"></script>
-<script src="js/boot.js?v=0.42"></script>
+<script type="module" src="js/app.js?v=0.43"></script>
+<script src="js/boot.js?v=0.43"></script>
 </body>
 </html>

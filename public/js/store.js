@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.42';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.43';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
+export const BPM_MIN = 30; // Tempo-Bereich
+export const BPM_MAX = 160;
 export const RUNS_MAX = 30; // so viele fertige Durchgänge beim Erkennen bleiben im Fortschritt
 export const MIX_MAX = 40; // so viele Verwechslungen merkt sich die App höchstens
 
@@ -13,6 +15,7 @@ export function defaults() {
     bar: ['1000', '1010', '1101', '0100'],
     single: false, // true: ein einzelnes Teil im Wechsel mit Pause üben
     bpm: 50,
+    notes: false, // den Takt zusätzlich in Noten zeigen
     clickMode: 'beat', // Stützklick: 'off', 'beat' (Viertel) oder 'sub' (Hi-Hat auf der Unterteilung, Snare auf der 1)
     tone: true, // Takt vorspielen
     cover: false, // beim Bewerten den Takt verdecken
@@ -66,9 +69,10 @@ export function sanitize(raw) {
   const s = { ...d };
   if (Array.isArray(raw.bar) && raw.bar.length === BEATS && raw.bar.every(isSlot)) s.bar = raw.bar.slice();
   s.single = raw.single === true;
-  s.bpm = Math.min(200, Math.max(40, Math.round(num(raw.bpm, d.bpm))));
+  s.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(num(raw.bpm, d.bpm))));
   if (['off', 'beat', 'sub'].includes(raw.clickMode)) s.clickMode = raw.clickMode;
   else if (raw.click === false) s.clickMode = 'off';
+  s.notes = raw.notes === true;
   s.tone = raw.tone !== false;
   s.cover = raw.cover === true;
   s.evalMode = ['off', 'tap', 'mic'].includes(raw.evalMode) ? raw.evalMode : d.evalMode;
