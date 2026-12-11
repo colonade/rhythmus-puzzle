@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mikrofon-Eingang mit Anschlag-Erkennung. Die Aufnahme verlässt das Gerät nicht.
 
-import { SENSITIVITY } from './sensitivity.js?v=0.48';
-import { audioSession } from './audio.js?v=0.48';
+import { SENSITIVITY } from './sensitivity.js?v=0.49';
+import { audioSession } from './audio.js?v=0.49';
 
 export { SENSITIVITY };
 
@@ -11,7 +11,7 @@ let moduleLoaded = false;
 // Muss zur Fassung des Worklets passen (beide trägt tools/set-version.py ein). Bleibt eine Seite
 // über ein Update hinweg offen, lädt sie das Worklet erst beim ersten Mikrofon-Start nach und
 // bekäme sonst eine neue Erkennung zu altem Programm.
-const VERSION = '0.48';
+const VERSION = '0.49';
 
 // Startet Mikrofon und Anschlag-Erkennung. Rückrufe (alle außer onOnset freiwillig):
 //   onOnset(t, einzelheiten)  gewerteter Anschlag, t auf der Audio-Uhr
@@ -34,7 +34,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       // Alle Klangverbesserer aus: Sie verändern Lautstärke und Einsatz der Töne. Ein Kanal reicht.
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, channelCount: { ideal: 1 } },
     });
   } catch (err) {
     audioSession('playback');
@@ -50,7 +50,7 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
   let settings = {};
   try {
     if (!moduleLoaded) {
-      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.48', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./onset-worklet.js?v=0.49', import.meta.url));
       moduleLoaded = true;
     }
     const track = stream.getAudioTracks()[0];
@@ -91,6 +91,10 @@ export async function startMic(ctx, { onOnset, onPending, onInfo, onStale, onCap
     // Hier soll laut Takt ein Ton kommen (Audio-Uhr, wie das Mikrofon sie sieht)
     expect(t) {
       node.port.postMessage({ expect: t });
+    },
+    // Tempo der Runde: davon hängt ab, wie lange nach einem Ton ein schwacher Ansatz als Nachklang gilt
+    tempo(bpm) {
+      node.port.postMessage({ bpm });
     },
     // Aufnahme neben der Erkennung beenden (capture: true beim Start)
     stopCapture() {

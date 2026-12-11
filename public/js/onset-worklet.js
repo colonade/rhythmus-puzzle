@@ -57,6 +57,8 @@ const RELATIVE_GATE = 0.08; // schon beim Einsetzen mindestens 8 % so laut wie d
 const CONFIRM = 4; // so viele Bilder abwarten, bis ein Gipfel feststeht
 const REFRACTORY = 0.06; // Sekunden Sperrzeit nach einem Anschlag
 const ECHO = 0.14; // bis hierhin nach einem Anschlag (gemessen an der groben Zeit) zählt nur, was ähnlich stark ist ...
+const ECHO_MIN = 0.05; // bei schnellem Tempo kürzer, aber nie unter 50 ms
+const ECHO_SHARE = 0.6; // höchstens 60 % einer Sechzehntel (die App nennt das Tempo)
 const ECHO_RATIO = 0.4; // ... nämlich mindestens 40 % seiner Stärke
 const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst
 const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
@@ -186,9 +188,10 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.capture === false) this.capturing = false;
       if (e.data && e.data.learnUntil !== undefined) this.learnUntil = e.data.learnUntil;
       if (e.data && e.data.expect !== undefined) this.expectAt(e.data.expect);
+      if (e.data && e.data.bpm > 0) this.echo = Math.max(ECHO_MIN, Math.min(ECHO, (ECHO_SHARE * 15) / e.data.bpm));
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.48' });
+    this.port.postMessage({ ready: true, version: '0.49' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -434,7 +437,7 @@ class OnsetDetector extends AudioWorkletProcessor {
         // Ein tiefer Ton baut sich über Zehntelsekunden auf; das sieht wie ein zweiter, schwacher
         // Anschlag aus. Kurz nach einem Anschlag zählt deshalb nur, was ähnlich stark ist.
         // Bei einem erwarteten Ton gilt das nicht: Schnelle Sechzehntel liegen näher beieinander.
-        const echo = !this.pending.near && coarse - this.last < ECHO && this.pending.flux < ECHO_RATIO * this.lastFlux;
+        const echo = !this.pending.near && coarse - this.last < (this.echo || ECHO) && this.pending.flux < ECHO_RATIO * this.lastFlux;
         let hiNow = 0;
         for (let i = 0; i < RECENT; i++) if (this.his[i] > hiNow) hiNow = this.his[i];
         const need = this.needed(hiNow);
@@ -450,6 +453,9 @@ class OnsetDetector extends AudioWorkletProcessor {
           if (used >= 0) this.expected.splice(used, 1); // dieser erwartete Ton ist gespielt
           this.waiting.push({ coarse, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
           this.port.postMessage({ pending: this.provisional(coarse), flux: this.pending.flux });
+        } else if (echo) {
+          // für die Diagnose: kurz nach dem vorigen Ton und viel schwächer, als Nachklang verworfen
+          this.port.postMessage({ weak: coarse - COARSE_LATE, flux: this.pending.flux, level: this.pending.rise, why: 'echo', gate: ECHO_RATIO * this.lastFlux });
         }
         this.pending = null;
       }

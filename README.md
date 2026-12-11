@@ -184,7 +184,13 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     übrig ist (Fußschläge in einer Aufnahme: 10–12 dB leiser, Basstöne höchstens 3 dB), oder dass ein
     Schlag in einen klingenden Ton hinein mindestens achtmal so laut ist wie dieser und danach kaum
     etwas Neues weiterklingt (ein Wiederanschlag derselben Saite bringt nur das Zwei- bis Fünffache).
-    Die Diagnose meldet solche Schläge als „kurzer Schlag ohne Ton, etwa der Fuß". Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
+    Die Diagnose meldet solche Schläge als „kurzer Schlag ohne Ton, etwa der Fuß".
+    **Seit 0.49:** Die Sperre gegen Nachklang (ein schwacher Ansatz kurz nach einem Ton) richtet sich nach
+    dem Tempo: höchstens 60 % einer Sechzehntel, zwischen 50 und 140 ms. So verwerfen schnelle Sechzehntel
+    keine echten Töne mehr. Was als Nachklang verworfen wird, steht jetzt in der Diagnose („als Nachklang
+    verworfen"). War das Mikrofon in einer Runde übersteuert oder hörte es kaum etwas, sagt das Ergebnis
+    es und rät zum Abstand (30 bis 60 cm vom Verstärker, Verstärker auf Sprechlautstärke). Die Browser-
+    Einstellung `voiceIsolation` ist ausdrücklich aus. Die Testaufnahme läuft 30 statt 10 Sekunden. Sie erkennt einen Anschlag daran, dass im tiefen Bereich neue Töne dazukommen,
     und zwar in mehreren Teilen des Frequenzbands zugleich. Wie laut ein Anschlag sein muss, richtet sich
     nach dem Spieler: Beim Kalibrieren merkt sich die App die Lautstärke der Töne; was später weniger als
     ein Fünftel davon erreicht (Griffgeräusche, Abdämpfen), zählt nicht. Beim Kalibrieren selbst kennt sie

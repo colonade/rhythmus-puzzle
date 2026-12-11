@@ -20,7 +20,7 @@ let lastPending = []; // vorläufige Meldungen des letzten Laufs
 // Lässt den Prozessor außerhalb des Browsers über ein Signal laufen und sammelt die Anschläge.
 // reference: Lautstärke der Töne des Spielers, wie sie die App aus der Kalibrierung mitgibt.
 // rate: Abtastrate des Signals.
-function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS, expect = []) {
+function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS, expect = [], bpm = 0) {
   const onsets = [];
   const levels = [];
   const pending = [];
@@ -41,6 +41,7 @@ function detect(signal, kind, sens = 'mittel', reference = 0, rate = FS, expect 
   vm.runInContext(source, sandbox);
   const proc = new sandbox.Processor({ processorOptions: { kind, ...SENS[kind][sens], reference } });
   for (const e of expect) proc.port.onmessage({ data: { expect: e } }); // hier erwartet der Takt einen Ton
+  if (bpm) proc.port.onmessage({ data: { bpm } }); // Tempo der Runde
   for (let i = 0; i + 128 <= signal.length; i += 128) {
     sandbox.currentTime = i / rate;
     proc.process([[signal.subarray(i, i + 128)]]);
@@ -475,6 +476,26 @@ test('Bass: ein Fuß, der mitklopft, zählt nicht; Töne auf denselben Schlägen
   const r2 = compare(detect(ring, 'bass', 'hoch'), notes);
   assert.equal(r2.found, notes.length);
   assert.equal(r2.extra, 0, r2.extra + ' zu viel, während der Ton klingt');
+});
+
+test('Bass: bei schnellem Tempo ist das Nachklang-Fenster kürzer; verworfene Nachklänge werden gemeldet', () => {
+  // 150 BPM, Sechzehntel (100 ms), laut und etwas leiser im Wechsel, verschiedene Töne
+  const s = silence(3);
+  const played = [];
+  const tones = [55, 73.4, 82.4, 61.7];
+  for (let k = 0; k < 12; k++) {
+    const at = 0.5 + k * 0.1;
+    played.push(at);
+    bassNote(s, at, tones[k % 4], k % 2 ? 0.55 : 1, at + 0.1);
+  }
+  const slow = compare(detect(s, 'bass', 'hoch'), played);
+  const echoSlow = lastInfo.filter((m) => m.why === 'echo').length;
+  const fast = compare(detect(s, 'bass', 'hoch', 0, FS, [], 150), played);
+  const echoFast = lastInfo.filter((m) => m.why === 'echo').length;
+  assert.ok(echoSlow >= 1, 'ohne Tempo als Nachklang verworfen und gemeldet: ' + echoSlow);
+  assert.equal(echoFast, 0, 'mit Tempo 150 kein Nachklang bei 100 ms Abstand');
+  assert.ok(fast.found > slow.found, fast.found + ' gegen ' + slow.found);
+  assert.ok(fast.extra <= 1, fast.extra + ' zu viel');
 });
 
 test('Hell: Klatschen in Achteln bei 120 BPM', () => {

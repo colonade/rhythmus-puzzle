@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.48';
-import { barSvg } from './notation.js?v=0.48';
-import * as audio from './audio.js?v=0.48';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.48';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.48';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.48';
-import { startMic, SENSITIVITY } from './mic.js?v=0.48';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.48';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.49';
+import { barSvg } from './notation.js?v=0.49';
+import * as audio from './audio.js?v=0.49';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.49';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.49';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.49';
+import { startMic, SENSITIVITY } from './mic.js?v=0.49';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.49';
 
-const VERSION = '0.48';
+const VERSION = '0.49';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -21,7 +21,7 @@ const VIEW_NAME = { ueben: 'Üben', erkennen: 'Erkennen', fortschritt: 'Fortschr
 const KIND_NAME = { bass: 'Bass', hell: 'Klatschen' };
 const KIND_HINT = {
   none: 'Bitte wählen, bevor du das Mikrofon kalibrierst.',
-  bass: 'Die App hört nur auf tiefe Töne und spielt Klick, Hi-Hat und Ton hoch. So darf der Ton über Lautsprecher laufen. In der ersten Runde merkt sie sich, wie laut du spielst: Griffgeräusche und das Abdämpfen einer Saite, die viel leiser sind, zählen dann nicht als Anschlag.',
+  bass: 'Die App hört nur auf tiefe Töne und spielt Klick, Hi-Hat und Ton hoch. So darf der Ton über Lautsprecher laufen. In der ersten Runde merkt sie sich, wie laut du spielst: Griffgeräusche und das Abdämpfen einer Saite, die viel leiser sind, zählen dann nicht als Anschlag. Am besten liegt das Handy 30 bis 60 cm vom Verstärker, der Verstärker auf Sprechlautstärke.',
   hell: 'Für Klatschen und helle Schläge. Nur mit Kopfhörern, sonst hört das Mikrofon Klick und Hi-Hat mit.',
 };
 
@@ -253,6 +253,18 @@ const POS_NAME = { zz: 'auf der Zählzeit', und: 'auf dem Und', s16: 'auf den Se
 // Zusammenfassung einer Runde: Treffer, dann getrennt Tendenz (wo du im Mittel liegst) und
 // Gleichmäßigkeit (wie stark du darum streust). Beides ist etwas anderes: Wer gleichmäßig 20 ms
 // hinter dem Klick spielt, hat ein Gefühl, keinen Wackler.
+// ---------- Hinweise zum Mikrofon-Pegel ----------
+const CLIP_LEVEL = 0.98; // so voll ausgesteuert gilt als übersteuert
+const CLIP_MIN = 5; // ab so vielen übersteuerten Stellen (je ~11 ms) in einer Runde ein Hinweis
+const QUIET_LEVEL = 0.02; // lauter war nichts in der Runde: das Mikrofon hört kaum etwas (−34 dB)
+
+function inputNote(s) {
+  if (s.mode !== 'mic') return null;
+  if (s.clips >= CLIP_MIN) return 'Das Mikrofon war übersteuert (' + s.clips + ' Stellen). Dann stimmen die Zeiten nicht: Handy weiter weg vom Verstärker legen oder leiser spielen.';
+  if (s.loudest > 0 && s.loudest < QUIET_LEVEL) return 'Das Mikrofon hört kaum etwas. Handy näher an den Verstärker legen (30 bis 60 cm) oder lauter spielen.';
+  return null;
+}
+
 // ---------- Tempo Schritt für Schritt ----------
 function unlockNeed() {
   return S.bpmLimit - UNLOCK.near; // ab diesem Tempo zählt eine Runde
@@ -298,6 +310,7 @@ function summaryText(t) {
   if (devs.length >= 8 && Math.abs(mid) > 40) sub += '\nDauerhaft daneben? Dann in den Einstellungen neu messen.';
   if (t.unlock && t.unlock.freed) sub += '\nNeu frei: Tempo bis ' + t.unlock.freed + ' BPM.';
   else if (t.unlock) sub += '\nDiese Runde zählt: noch ' + t.unlock.left + (t.unlock.left === 1 ? ' Runde' : ' Runden') + ' bis ' + (S.bpmLimit + BPM_STEP) + ' BPM.';
+  if (t.input) sub += '\n' + t.input;
   if (t.echo) sub += '\nDas Mikrofon hört den Klick der App mit (immer ' + Math.round(t.echo * 1000) + ' ms nach dem Klick). Er zählt dann als Schlag: Beim Klatschen Kopfhörer verwenden.';
   return sub;
 }
@@ -953,6 +966,8 @@ async function startLoop() {
         leak: null, // Hörweise Bass: beim Einzählen gelernter Rest der App-Töne { v, n }
         mic: null,
         scope: { lv: [], marks: [] }, // Eingangsanzeige beim Mikrofon: Pegel und erkannte Anschläge
+        clips: 0, // so oft (je ~11 ms) war das Mikrofon voll ausgesteuert
+        loudest: 0, // höchster Pegel der Runde
       };
     }
     if (mode === 'mic') {
@@ -998,12 +1013,15 @@ async function startLoop() {
         },
         onLevel: (v, t) => {
           if (session !== fresh) return;
+          if (v >= CLIP_LEVEL) fresh.clips++;
+          if (v > fresh.loudest) fresh.loudest = v;
           const lv = fresh.scope.lv;
           lv.push({ t: t - fresh.cal, v });
           if (lv.length > 1500) lv.splice(0, 300); // gut zwei Takte bei 40 BPM reichen
         },
         onStale: staleWorklet,
       });
+      fresh.mic.tempo(S.bpm);
     }
     ctx = await audio.ready();
   } catch (err) {
@@ -1063,7 +1081,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     learnLoudness(session);
     const t = session.totals;
-    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t), unlock: countUnlock(t) } : null;
+    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t), unlock: countUnlock(t), input: inputNote(session) } : null;
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
@@ -1128,7 +1146,7 @@ function missReason(s, t) {
   if (!best) return ' · nichts gehört';
   const where = fmtMs((best.at - t) * 1000);
   if (best.damped !== undefined) return ' · als Abdämpfen verworfen (' + where + ', Rest ' + Math.round(best.kept * 100) + ' %)';
-  const why = { leise: 'zu leise', schwach: 'zu wenig Neues', unruhig: 'geht im Klang davor unter', kurz: 'kurzer Schlag ohne Ton, etwa der Fuß' }[best.why] || best.why;
+  const why = { leise: 'zu leise', schwach: 'zu wenig Neues', unruhig: 'geht im Klang davor unter', kurz: 'kurzer Schlag ohne Ton, etwa der Fuß', echo: 'kurz nach dem vorigen Ton und viel schwächer, als Nachklang verworfen' }[best.why] || best.why;
   return ' · gehört, nicht gewertet (' + where + ', ' + why + ', Stärke ' + best.flux.toFixed(1) + ', Pegel ' + best.level.toFixed(4) + ' bei Schwelle ' + best.gate.toFixed(4) + ')';
 }
 
@@ -2050,6 +2068,7 @@ function tickBody() {
 
 function setBpm(value, persist = true) {
   S.bpm = Math.min(S.bpmLimit, Math.max(BPM_MIN, Math.round(value)));
+  if (session && session.mic && session.mic.tempo) session.mic.tempo(S.bpm);
   if (persist) save(S);
   renderControls();
 }
@@ -2245,17 +2264,19 @@ $$('.mic-kind button').forEach((b) => b.addEventListener('click', () => {
   renderEval();
 }));
 
-// Testaufnahme: zehn Sekunden vom Mikrofon, während der Takt läuft. Die Datei bleibt auf dem Gerät,
+// Testaufnahme: 30 Sekunden vom Mikrofon, während der Takt läuft (endet früher, wenn die Runde endet).
+const REC_MS = 30000;
+// Die Datei bleibt auf dem Gerät,
 // bis man sie selbst weitergibt. Mit ihr lässt sich die Erkennung an echtem Klang prüfen.
 $('#record').addEventListener('click', () => {
   const button = $('#record');
   const stream = session && session.mic ? session.mic.stream : null;
   if (!stream || typeof MediaRecorder === 'undefined') {
     button.textContent = stream ? 'Aufnahme wird von diesem Browser nicht unterstützt' : 'Erst abspielen starten, dann aufnehmen';
-    setTimeout(() => { button.textContent = '10 Sekunden Mikrofon aufnehmen (zur Fehlersuche)'; }, 2500);
+    setTimeout(() => { button.textContent = '30 Sekunden Mikrofon aufnehmen (zur Fehlersuche)'; }, 2500);
     return;
   }
-  const label = '10 Sekunden Mikrofon aufnehmen (zur Fehlersuche)';
+  const label = '30 Sekunden Mikrofon aufnehmen (zur Fehlersuche)';
   const fail = (text) => {
     button.disabled = false;
     button.textContent = text;
@@ -2295,7 +2316,7 @@ $('#record').addEventListener('click', () => {
   }
   button.disabled = true;
   button.textContent = 'Nimmt auf … spiel weiter';
-  setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 10000);
+  setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, REC_MS);
 });
 
 // Erkennen
