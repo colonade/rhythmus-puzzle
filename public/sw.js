@@ -7,7 +7,7 @@
 // der Service Worker nur ihre eigenen Adressen und ihre eigenen Caches an.
 
 const PREFIX = 'rhythmus-puzzle-';
-const CACHE = 'rhythmus-puzzle-0.49';
+const CACHE = 'rhythmus-puzzle-0.50';
 const ASSETS = [
   './',
   'index.html',

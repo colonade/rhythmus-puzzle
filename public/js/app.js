@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.49';
-import { barSvg } from './notation.js?v=0.49';
-import * as audio from './audio.js?v=0.49';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.49';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.49';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.49';
-import { startMic, SENSITIVITY } from './mic.js?v=0.49';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.49';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.50';
+import { barSvg } from './notation.js?v=0.50';
+import * as audio from './audio.js?v=0.50';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.50';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.50';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.50';
+import { startMic, SENSITIVITY } from './mic.js?v=0.50';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.50';
 
-const VERSION = '0.49';
+const VERSION = '0.50';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -249,10 +249,8 @@ function posKey(frac) {
   return f === 3 || f === 9 ? 's16' : 'tri';
 }
 const POS_NAME = { zz: 'auf der Zählzeit', und: 'auf dem Und', s16: 'auf den Sechzehnteln dazwischen', tri: 'auf den Triolen dazwischen' };
+const POS_SHORT = { zz: 'Zählzeit', und: 'Und', s16: 'Sechzehntel', tri: 'Triolen' }; // für das kurze Ergebnis
 
-// Zusammenfassung einer Runde: Treffer, dann getrennt Tendenz (wo du im Mittel liegst) und
-// Gleichmäßigkeit (wie stark du darum streust). Beides ist etwas anderes: Wer gleichmäßig 20 ms
-// hinter dem Klick spielt, hat ein Gefühl, keinen Wackler.
 // ---------- Hinweise zum Mikrofon-Pegel ----------
 const CLIP_LEVEL = 0.98; // so voll ausgesteuert gilt als übersteuert
 const CLIP_MIN = 5; // ab so vielen übersteuerten Stellen (je ~11 ms) in einer Runde ein Hinweis
@@ -288,6 +286,10 @@ function countUnlock(t) {
   return { freed: S.bpmLimit };
 }
 
+// Zusammenfassung einer Runde: Treffer, dann getrennt Tendenz (wo du im Mittel liegst) und
+// Streuung (wie stark du darum streust). Beides ist etwas anderes: Wer gleichmäßig 20 ms
+// hinter dem Klick spielt, hat ein Gefühl, keinen Wackler. Kurz gehalten: Die Karte soll neben
+// Takt und Knöpfen auf den Bildschirm passen.
 function summaryText(t) {
   // Median statt Mittelwert: Ein einzelner weit daneben gegangener Schlag verschiebt ihn kaum.
   const devs = t.devs || [];
@@ -297,14 +299,14 @@ function summaryText(t) {
   if (t.extra) first += ' · ' + t.extra + ' zu viel';
   let sub = first;
   if (mid === null) return sub + '\nNoch kein Schlag erkannt.';
-  sub += '\nTendenz: ' + (Math.abs(mid) < 3 ? 'genau auf dem Klick' : tendText(mid));
-  if (devs.length >= 4) sub += ' · Gleichmäßigkeit ±' + Math.round(robustSd(devs)) + ' ms';
+  sub += '\n' + (Math.abs(mid) < 3 ? 'Genau auf dem Klick' : tendText(mid).replace(/^./, (c) => c.toUpperCase()));
+  if (devs.length >= 4) sub += ', Streuung ±' + Math.round(robustSd(devs)) + ' ms';
   // Tendenz je Lage im Schlag, wenn sie sich deutlich unterscheidet (z. B. Offbeats später)
   const groups = Object.keys(POS_NAME).filter((k) => t.byPos && t.byPos[k] && t.byPos[k].length >= 4);
   if (groups.length >= 2) {
     const meds = groups.map((k) => median(t.byPos[k]));
     if (Math.max(...meds) - Math.min(...meds) >= 8) {
-      sub += '\n' + groups.map((k, i) => POS_NAME[k] + ' ' + fmtMs(meds[i])).join(', ').replace(/^./, (c) => c.toUpperCase()) + '.';
+      sub += '\n' + groups.map((k, i) => POS_SHORT[k] + ' ' + fmtMs(meds[i])).join(', ');
     }
   }
   if (devs.length >= 8 && Math.abs(mid) > 40) sub += '\nDauerhaft daneben? Dann in den Einstellungen neu messen.';
@@ -312,7 +314,7 @@ function summaryText(t) {
   else if (t.unlock) sub += '\nDiese Runde zählt: noch ' + t.unlock.left + (t.unlock.left === 1 ? ' Runde' : ' Runden') + ' bis ' + (S.bpmLimit + BPM_STEP) + ' BPM.';
   if (t.input) sub += '\n' + t.input;
   if (t.echo) sub += '\nDas Mikrofon hört den Klick der App mit (immer ' + Math.round(t.echo * 1000) + ' ms nach dem Klick). Er zählt dann als Schlag: Beim Klatschen Kopfhörer verwenden.';
-  return sub;
+  return sub.replace(/ ms\b/g, '\u00a0ms'); // Zahl und Einheit nicht trennen
 }
 
 // Worauf das Mikrofon hört: wählbar in den Einstellungen und beim Üben (bei „Bewerten: Mikrofon")
@@ -371,12 +373,7 @@ function renderEval() {
   } else if (ui.summary) {
     big = score(ui.summary.ok, ui.summary.total, ui.summary.extra) + ' %';
     sub = summaryText(ui.summary);
-    const done = ui.summary.adopted;
-    if (done) sub += '\nÜbernommen: ' + MODE_NAME[done.mode] + ' um ' + fmtMs(done.ms) + ' verschoben. Zurück mit „auf 0" in den Einstellungen.';
   }
-  const ad = !session && ui.summary && ui.summary.adopt;
-  $('#adopt').hidden = !ad;
-  if (ad) $('#adopt').textContent = 'Tendenz (' + fmtMs(ad.ms) + ') als persönlichen Nullpunkt übernehmen';
   $('#result-big').textContent = big;
   $('#result-sub').textContent = sub;
 }
@@ -737,16 +734,6 @@ function currentRoute(mic, mode) {
 function measured(mode) {
   return S.cal[mode] !== null && (mode === 'mic' ? S.micAuto : S.tapAuto);
 }
-const TEND_MAX = 80; // ms: mehr ist kein Spielgefühl mehr, sondern ein anderer Aufbau
-
-// Lässt sich die Tendenz einer Runde als persönlicher Nullpunkt übernehmen? Dafür braucht es
-// genug Schläge, eine Tendenz, die man merkt, und keine, die nach falschem Aufbau aussieht.
-function adoptable(mode, t) {
-  if (!t.devs || t.devs.length < 8 || S.cal[mode] === null) return null;
-  const ms = Math.round(median(t.devs));
-  if (Math.abs(ms) < 5 || Math.abs(ms) > TEND_MAX) return null;
-  return { mode, ms };
-}
 
 function calLabel(mode) {
   if (S.cal[mode] === null) return 'nicht kalibriert';
@@ -1081,7 +1068,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     learnLoudness(session);
     const t = session.totals;
-    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, adopt: adoptable(session.mode, t), unlock: countUnlock(t), input: inputNote(session) } : null;
+    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, unlock: countUnlock(t), input: inputNote(session) } : null;
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
@@ -2422,18 +2409,6 @@ $$('[data-nudge]').forEach((b) => b.addEventListener('click', () => {
   ui.calResult = null;
   renderSettings();
 }));
-
-// Tendenz der letzten Runde als persönlichen Nullpunkt übernehmen: Wer so spielt, gilt als genau.
-$('#adopt').addEventListener('click', () => {
-  const a = ui.summary && ui.summary.adopt;
-  if (!a || session || S.cal[a.mode] === null) return;
-  S.calHand[a.mode] += a.ms;
-  S.cal[a.mode] += a.ms;
-  save(S);
-  ui.summary.adopt = null;
-  ui.summary.adopted = a;
-  renderEval();
-});
 
 // Ein versehentlicher zweiter Tipp kurz nach dem Start (der Knopf heißt dann schon „Abbrechen")
 // brach die Messung bisher stillschweigend ab. Abbrechen geht deshalb erst nach einer Sekunde.

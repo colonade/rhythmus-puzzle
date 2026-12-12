@@ -151,13 +151,12 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
     alles Nachgestellte und einen persönlichen Nullpunkt zurück. Kleinerer Versatz heißt: Dieselben
     Schläge gelten als später.
   - Seit 0.22 gilt eine in der Hörweise „Bass" gespielte Kalibrierung aus 0.20 oder älter nicht mehr.
-- **Auswertung einer Runde:** Neben den Treffern stehen getrennt die **Tendenz** (Median der Abweichungen:
-  wo man im Mittel liegt) und die **Gleichmäßigkeit** (robuste Standardabweichung, ±ms: wie stark man darum
-  streut). Wer gleichmäßig 20 ms hinter dem Klick spielt, hat ein Gefühl, keinen Wackler. Unterscheidet sich
-  die Tendenz je Lage im Schlag um 8 ms oder mehr (z. B. Zählzeit +2 ms, Und +15 ms), steht auch das da.
-  Nach einer Runde mit mindestens 8 gewerteten Schlägen und einer Tendenz zwischen 5 und 80 ms bietet die
-  Auswertung an, sie als **persönlichen Nullpunkt** zu übernehmen: Dann gilt die eigene Spielweise als genau.
-  Mehr als 80 ms sind kein Spielgefühl, sondern ein falscher Aufbau. Zurück mit „auf 0" in den Einstellungen.
+- **Auswertung einer Runde (kompakt seit 0.50):** Prozent groß, daneben die Treffer, dann die **Tendenz**
+  (Median der Abweichungen: wo man im Mittel liegt, „22 ms vor dem Klick") und die **Streuung** (robuste
+  Standardabweichung, ±ms: wie stark man darum streut). Wer gleichmäßig 20 ms hinter dem Klick spielt, hat ein
+  Gefühl, keinen Wackler. Unterscheidet sich die Tendenz je Lage im Schlag um 8 ms oder mehr, steht auch das
+  da (z. B. „Und −37 ms, Sechzehntel −27 ms"). Das Angebot, die Tendenz als persönlichen Nullpunkt zu
+  übernehmen, gibt es seit 0.50 nicht mehr; nachstellen geht weiter von Hand in den Einstellungen.
   Hört das Mikrofon in der Hörweise „Klatschen" den Klick der App mit (über Lautsprecher), erkennt die App das
   an seiner maschinellen Gleichmäßigkeit (bei mindestens 40 % der Klicks ein Ereignis auf ±1,5 ms im selben
   Abstand) und weist darauf hin; sauber werten kann sie die Runde dann nicht.
