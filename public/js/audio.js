@@ -7,7 +7,7 @@
 // Verzögerung. Wie viel später man einen Ton hört und ein Schlag ankommt, misst
 // allein die Kalibrierung.
 
-import { makeChirp } from './loopback.js?v=0.52';
+import { makeChirp } from './loopback.js?v=0.53';
 
 let ctx = null;
 const live = new Set();
@@ -283,6 +283,10 @@ const RECIPES = {
   'hat-n': (c, d) => burst(LEAD, 0.03, 0.14, 7000, c, d),
   'snare-h': (c, d) => burst(LEAD, 0.14, 0.45, 3000, c, d),
   'snare-l': (c, d) => { burst(LEAD, 0.14, 0.45, 1500, c, d); blip(LEAD, 190, 0.09, 0.4, 'triangle', false, c, d); },
+  // Erkennen: Klick und Rhythmus in zwei ganz verschiedenen Klangfarben, siehe quizClick und quizTone
+  'qclick-a': (c, d) => blip(LEAD, 2637, 0.025, 0.16, 'sine', false, c, d),
+  'qclick-n': (c, d) => blip(LEAD, 2637, 0.02, 0.09, 'sine', false, c, d),
+  'qtone': (c, d) => { blip(LEAD, 440, 0.06, 0.5, 'triangle', false, c, d); blip(LEAD, 880, 0.03, 0.14, 'sine', false, c, d); },
 };
 const NOISY = new Set(['hat-a', 'hat-n', 'snare-h', 'snare-l']);
 
@@ -343,6 +347,20 @@ export function tone(t) {
     blip(t, 1047, 0.035, 0.32, 'sine');
     blip(t, 2794, 0.018, 0.14, 'sine');
   }
+}
+
+// Beim Erkennen muss man den Rhythmus vom Klick trennen können. Beides sind kurze Töne, aber
+// weit auseinander: der Klick hoch (E7) und leise, der Rhythmus gut zwei Oktaven tiefer (A4, Dreieck
+// mit Oktave) und deutlich lauter. Gespielt wird beim Erkennen nicht, also gibt es keine hohe Fassung.
+export function quizClick(t, accent) {
+  if (play(accent ? 'qclick-a' : 'qclick-n', t)) return;
+  blip(t, 2637, accent ? 0.025 : 0.02, accent ? 0.16 : 0.09, 'sine');
+}
+
+export function quizTone(t) {
+  if (play('qtone', t)) return;
+  blip(t, 440, 0.06, 0.5, 'triangle');
+  blip(t, 880, 0.03, 0.14, 'sine');
 }
 
 // Messton für die Kalibrierung ohne Spielen: setzt schlagartig ein, damit das Mikrofon

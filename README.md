@@ -115,6 +115,10 @@ Hauptknopf über der Leiste.
   schmalen Geräten werden die Punkte kleiner. Texte: „2 fehlen", „Alle Schläge lagen außerhalb der
   Toleranz", „Das Mikrofon hat keinen Schlag erkannt".
 
+**0.53:** Beim Erkennen klingen Klick und Rhythmus deutlich verschieden, beides kurze Töne: der Klick hoch
+(E7, 2,6 kHz) und leise, der Rhythmus gut zwei Oktaven tiefer (A4, 440 Hz) und deutlich lauter.
+Beim Üben bleibt alles wie gehabt.
+
 Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
 anders sein.
 
