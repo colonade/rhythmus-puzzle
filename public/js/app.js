@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.51';
-import { barSvg } from './notation.js?v=0.51';
-import * as audio from './audio.js?v=0.51';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.51';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.51';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.51';
-import { startMic, SENSITIVITY } from './mic.js?v=0.51';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.51';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.52';
+import { barSvg } from './notation.js?v=0.52';
+import * as audio from './audio.js?v=0.52';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.52';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.52';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.52';
+import { startMic, SENSITIVITY } from './mic.js?v=0.52';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.52';
 
-const VERSION = '0.51';
+const VERSION = '0.52';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -38,7 +38,7 @@ if (pageVersion !== VERSION) {
 }
 
 const S = load(); // dauerhaft gespeichert
-const ui = { view: 'ueben', prev: 'ueben', compare: null, active: 0, filter: 'alle', slots: [], last: null, summary: null, done: false, barNo: 0, error: null, calResult: null, diag: null, calDiag: null };
+const ui = { view: 'ueben', prev: 'ueben', compare: null, active: 0, filter: 'alle', slots: [], last: null, summary: null, done: false, barNo: 0, agg: [], calReturn: false, recArm: false, error: null, calResult: null, diag: null, calDiag: null };
 const loop = { timer: null, nextT: 0, beat: 0, queue: [], history: [] };
 const liveCache = {};
 let session = null; // laufende Bewertung beim Üben
@@ -157,7 +157,8 @@ function renderBars() {
     const b = el('button', 'slot');
     b.type = 'button';
     b.dataset.slot = String(i);
-    b.setAttribute('aria-pressed', String(!S.single && i === ui.active));
+    // Der Schreib-Cursor nur beim Bauen, nicht in der Runde und nicht im Ergebnis
+    b.setAttribute('aria-pressed', String(!S.single && !session && !isDone() && i === ui.active));
     b.setAttribute('aria-label', 'Schlag ' + (i + 1) + ': ' + label(c));
     b.append(el('span', 'num', String(i + 1)), cells(c), el('span', 'code', label(c)));
     if (evaluating) {
@@ -185,7 +186,7 @@ function slotText(st) {
     return { text: clean ? 'genau' : Math.abs(ms) + ' ms ' + (ms < 0 ? 'früh' : 'spät'), cls: clean ? 'clean' : 'off' };
   }
   const parts = [];
-  if (st.total - st.n) parts.push((st.total - st.n) + ' fehlt');
+  if (st.total - st.n) parts.push((st.total - st.n) + (st.total - st.n === 1 ? ' fehlt' : ' fehlen'));
   if (st.n - st.ok) parts.push((st.n - st.ok) + ' daneben');
   if (st.extra) parts.push(st.extra + ' zu viel');
   return { text: parts.length ? parts.join('\n') : 'genau', cls: clean ? 'clean' : 'off' };
@@ -235,14 +236,40 @@ function renderControls() {
   const playing = !!loop.timer || startingFor === 'loop';
   const play = $('#play');
   const done = isDone();
+  const measure = !playing && needsCal();
   play.classList.toggle('playing', playing);
   play.classList.toggle('again', !playing && done);
-  $('#play-text').textContent = loop.timer ? 'Stopp' : playing ? 'Abbrechen' : done ? 'Nochmal' : 'Los';
-  play.setAttribute('aria-label', loop.timer ? 'Stopp' : playing ? 'Start abbrechen' : done ? 'Nochmal spielen' : 'Abspielen');
+  play.classList.toggle('measure', measure);
+  const text = loop.timer ? 'Stopp' : playing ? 'Abbrechen' : measure ? 'Erst messen' : done ? 'Nochmal' : 'Los';
+  const sub = playing ? '' : measure ? 'etwa eine halbe Minute, danach geht es los' : playLine();
+  $('#play-text').textContent = text;
+  $('#play-sub').textContent = sub;
+  play.setAttribute('aria-label', sub ? text + ', ' + sub : text);
   $('#tone-toggle').setAttribute('aria-checked', String(S.tone));
   $('#cover-toggle').setAttribute('aria-checked', String(S.cover));
   $$('#click-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.click === S.clickMode)));
   renderTop();
+}
+
+// Was „Los" spielt: Tempo und wie bewertet wird
+function playLine() {
+  if (ui.compare) return S.bpm + ' BPM, nur anhören';
+  const mode = S.evalMode;
+  return S.bpm + ' BPM, ' + (mode === 'off' ? 'ohne Bewertung' : mode === 'mic' ? KIND_NAME[S.micKind] || 'Mikrofon' : 'Tippen');
+}
+
+// Bewerten gewählt, aber dafür noch nicht gemessen: Dann misst „Los" erst.
+function needsCal() {
+  const mode = S.evalMode;
+  if (ui.compare || mode === 'off') return false;
+  return (mode === 'mic' && !S.micKind) || S.cal[mode] === null;
+}
+
+// Messen, danach zurück zum Üben
+function startMeasure() {
+  ui.calReturn = true;
+  gotoCal();
+  if (!cal && !starting) $('[data-cal="knock"]').click();
 }
 
 // Ansicht nach einer bewerteten Runde: Ergebnis und nächste Schritte statt Takt bauen
@@ -333,7 +360,10 @@ function summaryText(t, withUnlock = true) {
   if (t.total - t.n) first += ' · ' + (t.total - t.n) + ' nicht gespielt';
   if (t.extra) first += ' · ' + t.extra + ' zu viel';
   let sub = first;
-  if (mid === null) return sub + '\nNoch kein Schlag erkannt.';
+  if (mid === null) {
+    if (t.extra) return sub + '\nAlle Schläge lagen außerhalb der Toleranz.';
+    return sub + (t.mode === 'mic' ? '\nDas Mikrofon hat keinen Schlag erkannt.' : '\nNoch kein Schlag erkannt.');
+  }
   sub += '\n' + (Math.abs(mid) < 3 ? 'Genau auf dem Klick' : tendText(mid).replace(/^./, (c) => c.toUpperCase()));
   if (devs.length >= 4) sub += ', Streuung ±' + Math.round(robustSd(devs)) + ' ms';
   // Tendenz je Lage im Schlag, wenn sie sich deutlich unterscheidet (z. B. Offbeats später)
@@ -371,7 +401,6 @@ function renderEval() {
   $('#eval-panel').hidden = mode === 'off' || (!session && !done && !starting && !ui.error);
   document.body.classList.toggle('done', done);
   renderDone(done);
-  $('#cal-warn').hidden = mode === 'off' || S.cal[mode] !== null;
   document.body.classList.toggle('tapping', !!session && session.mode === 'tap');
   document.body.classList.toggle('listening', !!session && session.mode === 'mic');
   document.body.classList.toggle('judging', !!session); // die Ansicht schaltet auf „nur was beim Spielen zählt"
@@ -380,7 +409,6 @@ function renderEval() {
     document.body.style.removeProperty('--shown');
     ui.coverShown = undefined;
   }
-  $('#record').hidden = mode !== 'mic';
 
   let big = '–';
   let sub = 'Abspielen starten: ein Takt Einzählen,\ndann wird jeder Schlag sofort bewertet.';
@@ -388,12 +416,12 @@ function renderEval() {
   if (ui.error) {
     sub = ui.error;
   } else if (starting) {
-    sub = mode === 'mic' ? 'Warte auf die Freigabe des Mikrofons …\nNoch einmal auf Abspielen tippen bricht ab.' : 'Startet …';
+    sub = mode === 'mic' ? 'Warte auf die Freigabe des Mikrofons …\n„Abbrechen" unten bricht ab.' : 'Startet …';
   } else if (session) {
     const t = session.totals;
     if (session.countIn > 0) {
-      big = String(session.countIn);
-      sub = 'Einzählen';
+      big = '';
+      sub = '';
     } else if (t.total + t.extra > 0) {
       big = score(t.ok, t.total, t.extra) + ' %';
       sub = summaryText(t);
@@ -412,6 +440,7 @@ function renderEval() {
   }
   $('#result-big').textContent = big;
   $('#result-sub').textContent = sub;
+  $('#result-big').parentElement.hidden = !!session && session.countIn > 0 && !ui.error;
   renderControls();
 }
 
@@ -431,30 +460,41 @@ function renderDone(done) {
     $('#done-unlock-steps').replaceChildren(...Array.from({ length: UNLOCK.rounds }, (_, k) => el('i', k < got ? 'on' : '')));
     const left = UNLOCK.rounds - S.unlock;
     $('#done-unlock-text').textContent = freed ? UNLOCK.rounds + ' Runden mit mindestens ' + UNLOCK.pct + ' % geschafft.'
-      : 'Noch ' + left + (left === 1 ? ' Runde' : ' Runden') + ' mit mindestens ' + UNLOCK.pct + ' % ab ' + unlockNeed() + ' BPM.';
+      : 'Noch ' + left + (left === 1 ? ' Runde' : ' Runden') + ' mit mindestens ' + UNLOCK.pct + ' %. Es zählen Runden ab ' + unlockNeed() + ' BPM.';
   }
-  const faster = Math.min(S.bpmLimit, S.bpm + 4);
-  const fb = $('#done-faster');
-  fb.hidden = faster <= S.bpm;
-  fb.dataset.bpm = String(faster);
-  fb.querySelector('span').textContent = 'auf ' + faster + ' BPM';
-  const weak = weakestSlot();
+  // Was als Nächstes passt, hängt vom Ergebnis ab: sicher → schneller, wackelig → langsamer,
+  // gar nichts gehört → erst das Mikrofon prüfen.
+  const pct = score(t.ok, t.total, t.extra);
+  const micDead = t.mode === 'mic' && !t.n && !t.extra;
+  const tb = $('#done-tempo');
+  let to = null;
+  if (!micDead && pct >= UNLOCK.pct && S.bpm < S.bpmLimit) to = Math.min(S.bpmLimit, S.bpm + 4);
+  else if (!micDead && pct < 60 && S.bpm > BPM_MIN) to = Math.max(BPM_MIN, S.bpm - 4);
+  tb.hidden = to === null;
+  if (to !== null) {
+    tb.dataset.bpm = String(to);
+    tb.querySelector('b').textContent = to > S.bpm ? 'Schneller' : 'Langsamer';
+    tb.querySelector('span').textContent = 'gleich weiter mit ' + to + ' BPM';
+  }
+  const weak = micDead || S.single ? null : weakestSlot();
   const wb = $('#done-weak');
-  wb.hidden = !weak || S.single;
+  wb.hidden = !weak;
   if (weak) {
     wb.dataset.code = weak;
     wb.querySelector('b').textContent = weak + ' allein üben';
   }
-  $('.done-acts').hidden = fb.hidden && wb.hidden;
-  $('.done-acts').classList.toggle('one', fb.hidden !== wb.hidden);
+  $('#done-mic').hidden = !micDead;
+  const shown = [tb, wb, $('#done-mic')].filter((n) => !n.hidden).length;
+  $('.done-acts').hidden = !shown;
+  $('.done-acts').classList.toggle('one', shown === 1);
 }
 
-// Das Teil im Takt, das in der letzten Runde am häufigsten daneben ging; null, wenn alles saß.
+// Das Teil im Takt, das in der ganzen Runde am häufigsten daneben ging; null, wenn alles saß.
 function weakestSlot() {
   let best = null;
   let worst = 0.9;
   S.bar.forEach((c, i) => {
-    const st = ui.slots[i];
+    const st = ui.agg[i];
     if (!isPiece(c) || !st || !st.total) return;
     const share = st.ok / (st.total + st.extra);
     if (share < worst) { worst = share; best = c; }
@@ -472,6 +512,14 @@ function renderMeter() {
   const last = session ? session.last : ui.last;
   const dot = $('#meter-dot');
   let text = '–';
+  const counting = !!session && session.countIn > 0;
+  $('#meter-text').classList.toggle('count', counting);
+  $('.meter-head').textContent = counting ? 'Einzählen' : 'Letzter Schlag';
+  if (counting) {
+    dot.hidden = true;
+    $('#meter-text').textContent = String(session.countIn);
+    return;
+  }
   const pending = session && session.pending;
   dot.classList.toggle('pending', !!pending);
   dot.hidden = !pending && (!last || !!last.extra);
@@ -833,6 +881,7 @@ function calLabel(mode) {
 }
 
 function renderSettings() {
+  $('#cal-back').hidden = !ui.calReturn || !!cal || needsCal();
   for (const mode of ['tap', 'mic']) {
     $('#cal-' + mode + '-text').textContent = MODE_NAME[mode] + ': ' + calLabel(mode);
   }
@@ -888,8 +937,10 @@ function switchView(view) {
   abortCal();
   stopQuiz();
   if (view === 'einstellungen') ui.prev = ui.view; // dorthin führt „Zurück"
+  if (view !== 'ueben') restoreCompare();
   ui.view = view;
   ui.done = false;
+  document.body.classList.remove('done');
   document.body.dataset.view = view;
   $$('dialog[open]').forEach((d) => d.close());
   $$('.view').forEach((v) => { v.hidden = v.id !== 'view-' + view; });
@@ -962,7 +1013,7 @@ function pump() {
     if (session && session.judge.from === Infinity && b >= -1) session.judge.from = (b === -1 ? t + beatDur : t) - MAX_WINDOW;
     if (!countIn) {
       const code = S.bar[i];
-      if (S.tone) for (const f of onsets(code)) audio.tone(t + f * beatDur);
+      if (S.tone || ui.compare) for (const f of onsets(code)) audio.tone(t + f * beatDur);
       if (session) {
         const k = Math.floor(b / BEATS);
         if (!session.bars.has(k)) session.bars.set(k, newBar(S.bpm));
@@ -999,9 +1050,9 @@ async function startLoop() {
   scopeInk = null;
   ui.slots = [];
   ui.last = null;
-  let mode = S.evalMode;
+  let mode = ui.compare ? 'off' : S.evalMode; // Vergleich aus „Erkennen": nur anhören
   if (mode === 'mic' && !S.micKind) {
-    ui.error = 'Bitte zuerst wählen, worauf das Mikrofon hören soll:\nEinstellungen › Kalibrierung.';
+    ui.error = 'Bitte unter „Bewerten" wählen: Bass oder Klatschen.';
     mode = 'off';
   } else if (mode !== 'off' && S.cal[mode] === null) {
     // Der Takt läuft trotzdem, nur ohne Bewertung.
@@ -1027,6 +1078,7 @@ async function startLoop() {
         totals: { ok: 0, total: 0, n: 0, sum: 0, extra: 0, devs: [], byPos: {} },
         bars: new Map(),
         slots: [], // je Schlag das Ergebnis vom letzten Durchgang
+        agg: [], // je Schlag über die ganze Runde
         last: null, // der zuletzt gespielte Schlag, für die Sofort-Anzeige
         dirty: false,
         needSave: false,
@@ -1120,6 +1172,10 @@ async function startLoop() {
   // stimmt der Versatz vermutlich nicht mehr. Bewertet wird trotzdem, aber mit Hinweis.
   if (fresh) fresh.routeWarn = routeChanged(S.calRoute[mode], currentRoute(fresh.mic, mode));
   session = fresh;
+  if (fresh && fresh.mode === 'mic' && ui.recArm) {
+    ui.recArm = false;
+    startRecording();
+  }
   loop.nextT = ctx.currentTime + 0.15;
   loop.beat = session ? -BEATS : 0;
   loop.queue = [];
@@ -1161,6 +1217,7 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     learnLoudness(session);
     const t = session.totals;
+    ui.agg = session.agg;
     ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, unlock: countUnlock(t), input: inputNote(session), bpm: S.bpm, bars: ui.barNo } : null;
     ui.done = !!ui.summary;
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
@@ -1212,6 +1269,11 @@ function logEvent(s, text) {
 }
 
 // Ergebnis eines Schlags im laufenden Durchgang. Beginnt ein neuer Takt, fängt es neu an.
+// Ergebnis eines Schlags über die ganze Runde (für „am häufigsten daneben")
+function aggOf(s, i) {
+  return s.agg[i] || (s.agg[i] = { total: 0, ok: 0, extra: 0 });
+}
+
 function slotState(s, k, i) {
   let st = s.slots[i];
   if (!st || st.bar !== k) {
@@ -1389,7 +1451,10 @@ function applyEvent(e) {
     const h = loop.history.find((x) => e.t >= x.t - x.beatDur / 8 && e.t < x.t + (x.beatDur * 7) / 8);
     const bar = h && h.b >= 0 ? s.bars.get(Math.floor(h.b / BEATS)) : null;
     if (bar) bar.slots[h.i].extra++;
-    if (h && h.b >= 0) slotState(s, Math.floor(h.b / BEATS), h.i).extra++;
+    if (h && h.b >= 0) {
+      slotState(s, Math.floor(h.b / BEATS), h.i).extra++;
+      aggOf(s, h.i).extra++;
+    }
     let near = null;
     for (const tt of s.recent) if (near === null || Math.abs(e.t - tt) < Math.abs(near)) near = e.t - tt;
     const where = h && h.b >= 0 ? 'T' + (Math.floor(h.b / BEATS) + 1) + ' S' + (h.i + 1) : 'vor dem Takt';
@@ -1405,6 +1470,7 @@ function applyEvent(e) {
   t.total++;
   st.total++;
   shown.total++;
+  aggOf(s, tg.slot).total++;
   if (slot) slot.total++;
   if (e.type === 'hit') {
     const ms = e.dev * 1000;
@@ -1422,6 +1488,7 @@ function applyEvent(e) {
       t.ok++;
       st.ok++;
       shown.ok++;
+      aggOf(s, tg.slot).ok++;
       if (slot) slot.ok++;
     }
     logEvent(s, where + fmtMs(ms) + (e.ok ? ' Treffer' : ' daneben'));
@@ -1620,12 +1687,11 @@ function renderQuizStatus() {
   showNotes($('#quiz-notes'), S.notes && quiz.checked && quiz.target ? quizBar(quiz.target) : null); // so, wie es vorgespielt wurde
   $$('.notes-toggle').forEach((b) => b.setAttribute('aria-checked', String(S.notes)));
   $('#quiz-play').classList.toggle('playing', playing);
-  $('#quiz-play').setAttribute('aria-label', playing ? 'Stopp' : quiz.plays ? 'Noch einmal vorspielen' : 'Vorspielen');
+  $('#quiz-play').setAttribute('aria-label', playing ? 'Stopp' : quiz.plays ? 'Noch einmal anhören' : 'Anhören');
   $('#quiz-play').disabled = !quiz.target;
   const next = $('#quiz-next');
-  next.textContent = !quiz.checked ? 'Auflösen' : quiz.runDone ? 'Neuer Durchgang' : 'Weiter';
-  next.classList.toggle('primary', quiz.checked);
-  next.disabled = !quiz.target || starting || (!quiz.checked && !quiz.plays);
+  next.textContent = !quiz.plays && !quiz.checked ? (playing ? 'Hört …' : 'Anhören') : !quiz.checked ? 'Auflösen' : quiz.runDone ? 'Neuer Durchgang' : 'Weiter';
+  next.disabled = !quiz.target || starting || (!quiz.plays && playing);
 }
 
 function renderQuiz() {
@@ -1825,7 +1891,8 @@ function renderMix() {
 // Wechselt zum Üben: richtige Lösung, Pause, falsche Antwort, Pause. Läuft sofort los.
 function practiceMix(m) {
   stopQuiz();
-  ui.compare = { right: m.right, wrong: m.wrong };
+  const back = ui.compare ? ui.compare.back : { bar: S.bar.slice(), single: S.single };
+  ui.compare = { right: m.right, wrong: m.wrong, back };
   if (m.wrong) {
     S.single = false;
     S.bar = [m.right, REST, m.wrong, REST];
@@ -2166,6 +2233,29 @@ function setBpm(value, persist = true) {
   renderControls();
 }
 
+// „Ein Teil" und „… allein üben" legen den ganzen Takt beiseite; zurück zu „Ganzer Takt" holt ihn wieder.
+function enterSingle(code) {
+  if (!S.single) S.fullBar = S.bar.slice();
+  S.single = true;
+  S.bar = singleBar(code);
+}
+function leaveSingle() {
+  S.single = false;
+  S.bar = S.fullBar ? S.fullBar.slice() : S.bar.map((c) => (isPiece(c) ? c : REST));
+}
+
+// Vergleich aus „Erkennen" verlassen: Takt und Art wie vorher
+function restoreCompare() {
+  const c = ui.compare;
+  if (!c) return;
+  ui.compare = null;
+  if (c.back) {
+    S.bar = c.back.bar;
+    S.single = c.back.single;
+    save(S);
+  }
+}
+
 // Der Takt ist nicht mehr die Gegenüberstellung aus „Erkennen".
 function endCompare() {
   if (!ui.compare) return;
@@ -2216,7 +2306,11 @@ $('.tray-card').addEventListener('click', (e) => {
   barChanged();
 });
 
-$('#play').addEventListener('click', () => (loop.timer ? stopLoop() : startLoop()));
+$('#play').addEventListener('click', () => {
+  if (loop.timer || starting) stopLoop();
+  else if (needsCal()) startMeasure();
+  else startLoop();
+});
 
 $$('[data-bpm]').forEach((b) => b.addEventListener('click', () => setBpm(S.bpm + Number(b.dataset.bpm))));
 // Tempo-Regler: Mit dem Finger zählt nur ein Wischen zur Seite. Wer senkrecht wischt, scrollt die
@@ -2311,8 +2405,8 @@ $$('#click-mode button').forEach((b) => b.addEventListener('click', () => {
 $$('#practice-mode button').forEach((b) => b.addEventListener('click', () => {
   const single = b.dataset.single === '1';
   if (single === S.single) return;
-  S.single = single;
-  if (single) S.bar = singleBar(S.bar.find(isPiece) || ALL[0]);
+  if (single) enterSingle(S.bar.find(isPiece) || ALL[0]);
+  else leaveSingle();
   ui.active = 0;
   ui.compare = null;
   renderPractice();
@@ -2331,7 +2425,6 @@ $$('#eval-mode button').forEach((b) => b.addEventListener('click', () => {
   barChanged();
 }));
 
-$('#goto-cal').addEventListener('click', () => switchView('einstellungen'));
 
 $$('.mic-kind button').forEach((b) => b.addEventListener('click', () => {
   if (cal || starting || session || b.dataset.kind === S.micKind) return;
@@ -2365,15 +2458,27 @@ function setKind(k) {
 const REC_MS = 30000;
 // Die Datei bleibt auf dem Gerät,
 // bis man sie selbst weitergibt. Mit ihr lässt sich die Erkennung an echtem Klang prüfen.
+// Der Link steht in der Diagnose; aufgenommen wird beim Start der nächsten Mikrofon-Runde.
+const REC_LABEL = 'Nächste Mikrofon-Runde aufnehmen (30 Sekunden, zur Fehlersuche)';
 $('#record').addEventListener('click', () => {
   const button = $('#record');
-  const stream = session && session.mic ? session.mic.stream : null;
-  if (!stream || typeof MediaRecorder === 'undefined') {
-    button.textContent = stream ? 'Aufnahme wird von diesem Browser nicht unterstützt' : 'Erst abspielen starten, dann aufnehmen';
-    setTimeout(() => { button.textContent = '30 Sekunden Mikrofon aufnehmen (zur Fehlersuche)'; }, 2500);
+  if (typeof MediaRecorder === 'undefined') {
+    button.textContent = 'Aufnahme wird von diesem Browser nicht unterstützt';
+    setTimeout(() => { button.textContent = REC_LABEL; }, 2500);
     return;
   }
-  const label = '30 Sekunden Mikrofon aufnehmen (zur Fehlersuche)';
+  ui.recArm = !ui.recArm;
+  button.textContent = ui.recArm ? 'Vorgemerkt: Die nächste Mikrofon-Runde wird aufgenommen. Noch einmal tippen nimmt es zurück.' : REC_LABEL;
+});
+
+function startRecording() {
+  const button = $('#record');
+  const stream = session && session.mic ? session.mic.stream : null;
+  if (!stream) {
+    button.textContent = REC_LABEL;
+    return;
+  }
+  const label = REC_LABEL;
   const fail = (text) => {
     button.disabled = false;
     button.textContent = text;
@@ -2412,14 +2517,15 @@ $('#record').addEventListener('click', () => {
     return;
   }
   button.disabled = true;
-  button.textContent = 'Nimmt auf … spiel weiter';
+  button.textContent = 'Nimmt auf … Die Datei wird danach heruntergeladen.';
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, REC_MS);
-});
+}
 
 // Erkennen
 $('#quiz-play').addEventListener('click', playQuiz);
 
 $('#quiz-next').addEventListener('click', () => {
+  if (!quiz.plays && !quiz.checked) { playQuiz(); return; }
   if (!quiz.checked) { checkQuiz(); return; }
   newQuiz();
   renderQuiz();
@@ -2555,17 +2661,21 @@ function gotoCal() {
 $('#done-back').addEventListener('click', () => {
   ui.done = false;
   renderEval();
+  renderBars();
   window.scrollTo(0, 0);
 });
-$('#done-faster').addEventListener('click', (e) => {
+$('#done-tempo').addEventListener('click', (e) => {
   ui.done = false;
   setBpm(Number(e.currentTarget.dataset.bpm));
-  renderEval();
+  startLoop(); // gleich weiter
+});
+$('#done-mic').addEventListener('click', () => {
+  ui.calReturn = true;
+  gotoCal();
 });
 $('#done-weak').addEventListener('click', (e) => {
   const code = e.currentTarget.dataset.code;
-  S.single = true;
-  S.bar = singleBar(code);
+  enterSingle(code);
   ui.active = 0;
   ui.compare = null;
   renderPractice();
@@ -2599,7 +2709,7 @@ function finishSetup(pick) {
   if (pick === 'tap') S.evalMode = 'tap';
   else if (pick) {
     if (S.micKind !== pick && !cal && !session) setKind(pick);
-    S.evalMode = 'mic';
+    if (S.micKind === pick) S.evalMode = 'mic';
   } else S.evalMode = 'off';
   save(S);
   $('#setup').close();
@@ -2607,13 +2717,22 @@ function finishSetup(pick) {
 }
 $('#setup-go').addEventListener('click', () => {
   finishSetup(setupPick);
-  gotoCal();
   // Gleich messen: Der Tipp auf „Weiter" erlaubt den Ton.
-  $('[data-cal="knock"]').click();
+  startMeasure();
 });
 $('#setup-skip').addEventListener('click', () => finishSetup(null));
-$('#setup').addEventListener('cancel', (e) => { e.preventDefault(); finishSetup(null); });
-$('#redo-setup').addEventListener('click', openSetup);
+// Escape oder Zurück: Einstellungen bleiben, wie sie waren.
+$('#setup').addEventListener('cancel', () => {
+  if (!S.setup) {
+    S.setup = true;
+    save(S);
+  }
+});
+$('#redo-setup').addEventListener('click', () => { if (!cal) openSetup(); });
+$('#cal-back').addEventListener('click', () => {
+  ui.calReturn = false;
+  switchView('ueben');
+});
 
 $('#tol').addEventListener('change', (e) => { S.tol = Number(e.target.value); save(S); });
 $('#sens').addEventListener('change', (e) => { S.sens = e.target.value; save(S); });

@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.51">
+<meta name="rp-version" content="0.52">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.51">
+<link rel="stylesheet" href="css/app.css?v=0.52">
 </head>
 <body>
 <div class="app">
@@ -58,18 +58,18 @@
 <div id="result-big" class="result-big">–</div>
 <div id="result-sub" class="result-sub"></div>
 </div>
-<button type="button" id="record" class="link" hidden>30 Sekunden Mikrofon aufnehmen (zur Fehlersuche)</button>
 </div>
 
 <div class="done-panel" id="done-panel" hidden>
+<div class="done-acts">
+<button type="button" id="done-tempo" class="btn"><b></b><span></span></button>
+<button type="button" id="done-weak" class="btn"><b></b><span>am häufigsten daneben</span></button>
+<button type="button" id="done-mic" class="btn"><b>Mikrofon prüfen</b><span>Empfindlichkeit, neu messen</span></button>
+</div>
 <div class="unlock-card" id="done-unlock" hidden>
 <b id="done-unlock-title"></b>
 <div class="steps" id="done-unlock-steps" aria-hidden="true"></div>
 <span id="done-unlock-text"></span>
-</div>
-<div class="done-acts">
-<button type="button" id="done-faster" class="btn"><b>Schneller</b><span></span></button>
-<button type="button" id="done-weak" class="btn"><b></b><span>am meisten daneben</span></button>
 </div>
 <button type="button" id="done-back" class="link">Zurück zum Takt</button>
 </div>
@@ -96,11 +96,6 @@
 <button type="button" data-eval="mic" data-kind="bass" aria-pressed="false">Bass</button>
 <button type="button" data-eval="mic" data-kind="hell" aria-pressed="false">Klatschen</button>
 </div>
-</div>
-
-<div class="warn" id="cal-warn" hidden>
-<span>Vor dem Bewerten bitte einmal messen (über Lautsprecher, dauert eine halbe Minute). Erst dann weiß die App, wie stark dein Gerät Ton und Eingabe verzögert.</span>
-<button type="button" id="goto-cal" class="btn">Zum Messen</button>
 </div>
 
 <div class="card tempo-card">
@@ -138,8 +133,8 @@
 </div>
 
 <div class="listen" id="quiz-listen">
-<button type="button" id="quiz-play" class="listen-btn" aria-label="Vorspielen">
-<svg class="icon-play" aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>
+<button type="button" id="quiz-play" class="listen-btn" aria-label="Anhören">
+<svg class="icon-play" aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
 <svg class="icon-stop" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
 </button>
 <span class="muted" id="quiz-caption"></span>
@@ -238,6 +233,7 @@
 <div id="cal-sub" class="result-sub"></div>
 </div>
 <button type="button" id="cal-pad" class="pad" hidden>Hier tippen oder Leertaste drücken</button>
+<button type="button" id="cal-back" class="go-btn small" hidden>Weiter zum Üben</button>
 <button type="button" id="redo-setup" class="link">Einrichtung noch einmal: Wie spielst du mit?</button>
 </div>
 
@@ -270,6 +266,7 @@
 </div>
 <p class="hint">Zeigt, was die App in der letzten bewerteten Runde registriert hat. Hilft, wenn die Bewertung nicht stimmt.</p>
 <pre id="diag" class="diag" tabindex="0"></pre>
+<button type="button" id="record" class="link">Nächste Mikrofon-Runde aufnehmen (30 Sekunden, zur Fehlersuche)</button>
 </div>
 
 <div class="card settings">
@@ -289,9 +286,9 @@
 <svg class="icon-play" aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path d="M2 1.5v17l15-8.5z" fill="currentColor"/></svg>
 <svg class="icon-again" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
 <svg class="icon-stop" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="3" fill="currentColor"/></svg>
-<span id="play-text">Los</span>
+<span class="go-label"><span id="play-text">Los</span><small id="play-sub"></small></span>
 </button>
-<button type="button" id="quiz-next" class="go-btn">Auflösen</button>
+<button type="button" id="quiz-next" class="go-btn">Anhören</button>
 </div>
 <nav class="tabs" aria-label="Bereiche">
 <button type="button" id="tab-ueben" data-view="ueben" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l3.5 18h-13z"/><path d="M12 15l5-9"/><path d="M7.2 15h9.6"/></svg><span>Üben</span></button>
@@ -321,7 +318,7 @@
 <button type="button" class="switch notes-toggle" role="switch" aria-checked="false" aria-labelledby="notes-label"><i></i></button>
 </div>
 <div class="opt sw">
-<div class="opt-text"><span class="opt-label" id="cover-label">Takt verdecken</span><span class="hint">Beim Bewerten blendet der Takt in den ersten zwei Takten aus. Ein Tipp auf den Takt zeigt ihn wieder.</span></div>
+<div class="opt-text"><span class="opt-label" id="cover-label">Takt verdecken</span><span class="hint">Beim Bewerten wird der Takt in den ersten zwei Takten ausgeblendet, damit du ihn auswendig spielst. Ein Tipp auf den Takt schaltet das wieder aus.</span></div>
 <button type="button" id="cover-toggle" class="switch" role="switch" aria-checked="false" aria-labelledby="cover-label"><i></i></button>
 </div>
 <div class="opt last">
@@ -383,7 +380,7 @@
 </button>
 <button type="button" role="radio" data-setup="hell" aria-checked="false">
 <span class="choice-icon"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="10" rx="8" ry="3"/><path d="M4 10v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/><path d="M4 3l6 5M20 3l-6 5"/></svg></span>
-<span class="choice-text"><b>Klatschen oder Trommeln</b><span>Das Mikrofon hört alles. Den Klick dann über Kopfhörer.</span></span>
+<span class="choice-text"><b>Klatschen oder Trommeln</b><span>Das Mikrofon hört alles: kurz und kräftig klatschen, trommeln oder klopfen.</span></span>
 </button>
 </div>
 <div class="card how">
@@ -401,7 +398,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.51"></script>
-<script src="js/boot.js?v=0.51"></script>
+<script type="module" src="js/app.js?v=0.52"></script>
+<script src="js/boot.js?v=0.52"></script>
 </body>
 </html>

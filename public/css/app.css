@@ -138,6 +138,8 @@ main { flex: 1; padding: 0 20px 20px; }
 .slot[aria-pressed="true"]:not(.clean):not(.off) .dot.rest { border-color: var(--ring); }
 .slot[aria-pressed="true"]:not(.clean):not(.off) .k3 .dot.on { background: var(--teal); }
 .slot[aria-pressed="true"]:not(.clean):not(.off) .k3 .dot.rest { border-color: var(--teal); }
+/* Gewählt und mit Befund aus der letzten Runde: weißer Rand innen, der Befund bleibt lesbar */
+.slot[aria-pressed="true"].clean, .slot[aria-pressed="true"].off { box-shadow: inset 0 0 0 3px #FFFFFF; }
 .slot.clean { background: #3F5DE3; border-color: #3F5DE3; }
 .slot.clean[aria-pressed="true"] { border-color: #FFFFFF; }
 /* daneben: Feld bleibt dunkel, Rahmen und Befund in Orange */
@@ -164,7 +166,7 @@ main { flex: 1; padding: 0 20px 20px; }
 /* Teile zum Antippen: sechs je Reihe, nur die Punkte (die Ziffern stehen im Takt) */
 .tray { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .piece {
-  height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  height: 44px; padding: 0; border: 1px solid #C3CBDC; border-radius: 10px; background: var(--card);
   display: flex; align-items: center; justify-content: center;
 }
 .piece .cells { gap: 3px; }
@@ -491,13 +493,20 @@ body.covered .slot { background-image: repeating-linear-gradient(135deg, transpa
 
 /* Unten: der Hauptknopf über der Leiste, immer am Daumen */
 .dock { position: sticky; bottom: 0; z-index: 5; }
-.go { padding: 10px 20px 12px; background: linear-gradient(to bottom, rgba(236, 239, 246, 0), var(--bg) 14px); }
+.go { padding: 8px 20px 10px; background: var(--bg); }
 .go-btn {
   width: 100%; height: 58px; border: 0; border-radius: 29px; background: var(--blue); color: #FFFFFF;
   display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 19px; font-weight: 800;
 }
 .go-btn:disabled { background: var(--line); color: var(--muted); cursor: default; }
 .go-btn.small { height: 52px; font-size: 17px; }
+.go-label { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.go-label small { font-size: 13px; font-weight: 600; opacity: 0.85; }
+.go-label small:empty { display: none; }
+#play { height: 62px; }
+#play.measure { background: var(--ink); }
+#play.measure .icon-play { display: none; }
+#quiz-next:not(:disabled) { background: var(--blue); }
 .go-btn svg { display: none; }
 #play:not(.playing):not(.again) .icon-play, #play.again .icon-again, #play.playing .icon-stop { display: block; }
 #play.playing { background: var(--ink); }
@@ -511,7 +520,8 @@ body[data-view="einstellungen"] .go { display: none; }
 /* ---------- Runde läuft ---------- */
 /* Dunkel und ruhig: der Takt mit Befund, groß der letzte Schlag, was das Mikrofon hört, Stopp. */
 body.judging { background: var(--deck); color: #FFFFFF; }
-body.judging .app { min-height: 100vh; min-height: 100dvh; }
+body.judging .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body.judging .top, body.judging .dock { flex: none; }
 body.judging .top h1 { font-size: 22px; }
 body.judging .top-info { color: var(--deck-muted); }
 body.judging #practice-mode,
@@ -523,8 +533,9 @@ body.judging .field,
 body.judging #cal-warn,
 body.judging .tempo-card,
 body.judging .tabs { display: none; }
-body.judging main { display: flex; flex-direction: column; padding-bottom: 0; }
-body.judging #view-ueben { flex: 1; gap: 12px; padding-top: 12px; }
+body.judging main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; overflow: hidden; }
+body.judging #view-ueben { flex: 1; min-height: 0; gap: 12px; padding-top: 12px; }
+body.judging .result-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 body.judging .deck { padding: 0; background: none; }
 body.judging .slot { min-height: 96px; } /* Platz für zwei Zeilen Befund, damit nichts springt */
 body.judging .eval-panel { gap: 8px; }
@@ -532,6 +543,7 @@ body.judging .meter-card { display: flex; flex-direction: column; align-items: c
 .meter-head { font-size: 15px; }
 body.judging .meter-head { color: var(--deck-muted); }
 body.judging .meter-text { font-size: 28px; font-weight: 800; line-height: 1.15; min-height: 1.15em; text-align: center; }
+body.judging .meter-text.count { font-family: var(--mono); font-size: 76px; line-height: 1; }
 body.judging .meter-track { width: 100%; height: 16px; margin-top: 6px; background: #36497D; }
 body.judging .meter-zone { background: rgba(157, 176, 255, 0.35); }
 body.judging .meter-mid { background: var(--deck-muted); }
@@ -548,7 +560,7 @@ body.judging .go { display: flex; justify-content: center; padding: 12px 20px ca
 body.judging #play { width: auto; height: 64px; padding: 0 34px; border-radius: 32px; background: #FFFFFF; color: var(--ink); }
 body.judging :focus-visible { outline-color: var(--orange-lit); }
 body.tapping .live-pad {
-  display: block; flex: 1 1 120px; min-height: 120px;
+  display: block; flex: 1 1 0; min-height: 64px;
   border-color: var(--blue-lit); background: #1D2C52; color: #FFFFFF;
 }
 body.tapping .live-pad:active, body.tapping .live-pad.hit { background: #2A3D6E; }
@@ -557,7 +569,7 @@ body.tapping .live-pad:active, body.tapping .live-pad.hit { background: #2A3D6E;
 body.listening .scope-box {
   --ink: #FFFFFF; --line: #36497D; --muted: #AEB9D3; --ring: #AEB9D3; --blue: #9DB0FF;
   --blue-soft: rgba(157, 176, 255, 0.2); --orange: #FFB37A;
-  display: flex; flex-direction: column; gap: 6px; flex: 1 1 120px; min-height: 90px;
+  display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 96px;
   padding: 12px 10px 10px; border-radius: 20px; background: #1D2C52; color: #FFFFFF;
 }
 .scope-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--deck-muted); }
@@ -574,8 +586,9 @@ body.listening .scope-legend { color: var(--deck-muted); }
   body.judging #view-ueben { gap: 8px; padding-top: 6px; }
   body.judging .slot { min-height: 84px; gap: 5px; padding: 7px 0 6px; }
   body.judging .meter-text { font-size: 22px; }
-  body.tapping .live-pad { flex-basis: 80px; min-height: 80px; }
-  body.listening .scope-box { flex-basis: 80px; min-height: 70px; }
+  body.listening .scope-legend { display: none; }
+  body.judging .meter-card { gap: 4px; padding: 0; }
+  body.judging .meter-text.count { font-size: 56px; }
   body.judging #play { height: 56px; }
 }
 
@@ -591,12 +604,13 @@ body.done .result { padding: 16px; gap: 6px 16px; }
 body.done #record { display: none; }
 body.done .result-big { min-width: 0; font-size: 40px; font-weight: 800; }
 .done-panel { display: flex; flex-direction: column; gap: 12px; }
-.unlock-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--blue-soft); font-size: 14px; }
-.unlock-card b { font-size: 16px; }
+.unlock-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--blue-soft); font-size: 14px; }
+.unlock-card b { font-size: 15px; }
 .unlock-card .steps { display: flex; gap: 4px; height: 8px; }
 .unlock-card .steps i { flex: 1; border-radius: 4px; background: #FFFFFF; }
 .unlock-card .steps i.on { background: var(--blue); }
 .done-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.done-acts[hidden] { display: none; }
 .done-acts .btn {
   min-height: 56px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -679,8 +693,17 @@ dialog.setup {
 .listen-btn.playing .icon-stop { display: block; }
 .listen-btn:disabled { opacity: 0.45; }
 #quiz-listen .muted { text-align: center; }
-#quiz-tray .piece { height: 44px; border-radius: 12px; }
+#quiz-tray .piece { border-radius: 12px; }
+@media (max-width: 359px) {
+  .slot .cells { gap: 3px; }
+  .slot .dot { width: 8px; height: 8px; }
+  .piece .cells { gap: 2px; }
+  .piece .dot { width: 7px; height: 7px; }
+  .seg.four button { font-size: 13px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .switch i { transition: transform 0.12s; }
 }
 #setup-title:focus { outline: none; }
+
+#cal-back { margin-top: 4px; }

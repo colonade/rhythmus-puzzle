@@ -96,6 +96,25 @@ Hauptknopf über der Leiste.
   nicht; in den Einstellungen unter Kalibrierung lässt sie sich wiederholen. Messen geht wie bisher jederzeit
   in den Einstellungen, aus den Optionen über „Neu messen".
 
+**Nach der Prüfung (0.52):**
+
+- Der Hauptknopf sagt, was passiert: „Los" mit Tempo und Bewertung darunter („60 BPM, Tippen"). Ist die
+  gewählte Bewertung noch nicht gemessen, heißt er „Erst messen" und startet die Messung; danach führt
+  „Weiter zum Üben" zurück. Ohne Messung läuft also keine Runde mehr unbewertet.
+- Ergebnis passend zum Ergebnis: „Schneller" erst ab 90 %, unter 60 % „Langsamer"; beide starten gleich die
+  nächste Runde. Hat das Mikrofon gar nichts gehört, steht dort „Mikrofon prüfen". „… allein üben" nimmt das
+  Teil, das über die ganze Runde am häufigsten daneben ging (nicht nur im letzten Takt).
+- Einzählen groß in der Mitte. Die Runde füllt den Bildschirm ohne Rollen, auch bei 360×640.
+- Der Link für die Mikrofon-Aufnahme steht nicht mehr in der Runde, sondern unter Einstellungen › Diagnose:
+  Er merkt die nächste Mikrofon-Runde zum Aufnehmen vor.
+- Der eigene Takt bleibt: „Ein Teil" und „… allein üben" legen ihn beiseite, „Ganzer Takt" holt ihn zurück.
+  „Im Wechsel üben" aus Erkennen spielt nur vor (ohne Bewertung, mit Vorspielen) und stellt beim Verlassen
+  den vorigen Takt wieder her.
+- Erkennen: Der Knopf unten heißt erst „Anhören", dann „Auflösen", dann „Weiter".
+- Escape in der Einrichtung ändert nichts mehr an den Einstellungen. Teile sind 44 px hoch; auf sehr
+  schmalen Geräten werden die Punkte kleiner. Texte: „2 fehlen", „Alle Schläge lagen außerhalb der
+  Toleranz", „Das Mikrofon hat keinen Schlag erkannt".
+
 Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
 anders sein.
 

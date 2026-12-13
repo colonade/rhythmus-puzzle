@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.51';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.52';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -18,6 +18,7 @@ export function defaults() {
   return {
     format: FORMAT,
     bar: ['1000', '1010', '1101', '0100'],
+    fullBar: null, // der ganze Takt, solange „Ein Teil" geübt wird
     single: false, // true: ein einzelnes Teil im Wechsel mit Pause üben
     bpm: 50,
     bpmLimit: BPM_START, // bis hierher ist das Tempo frei
@@ -76,6 +77,7 @@ export function sanitize(raw) {
   if (!raw || typeof raw !== 'object') return d;
   const s = { ...d };
   if (Array.isArray(raw.bar) && raw.bar.length === BEATS && raw.bar.every(isSlot)) s.bar = raw.bar.slice();
+  if (Array.isArray(raw.fullBar) && raw.fullBar.length === BEATS && raw.fullBar.every(isSlot)) s.fullBar = raw.fullBar.slice();
   s.single = raw.single === true;
   const lim = Number(raw.bpmLimit);
   // Wer schon vor der Grenze schneller geübt hat, behält sein Tempo (aufgerundet auf die nächste Stufe)
