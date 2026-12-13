@@ -1,10 +1,12 @@
-# Prüft die App und stellt den Ordner public/ auf GitHub Pages bereit.
+# Prüft die App und stellt sie auf GitHub Pages bereit:
+#   Zweig main  → /       (die gewohnte Fassung)
+#   Zweig neu   → /neu/   (neue Bedienung zum Ausprobieren, solange es den Zweig gibt)
 # Voraussetzung im Repo: Settings > Pages > Source: "GitHub Actions".
 name: GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, neu]
   # von Hand startbar im Reiter "Actions"
   workflow_dispatch:
 
@@ -25,16 +27,45 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Auschecken
+      - name: Auschecken (main)
         uses: actions/checkout@v5
-      - name: Tests
-        run: node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs test/notation.test.mjs
+        with:
+          ref: main
+          path: main
+      - name: Gibt es den Zweig neu?
+        id: neu
+        run: |
+          if git -C main ls-remote --exit-code --heads origin neu >/dev/null; then echo "da=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Auschecken (neu)
+        if: steps.neu.outputs.da == '1'
+        uses: actions/checkout@v5
+        with:
+          ref: neu
+          path: neu
+      - name: Tests (main)
+        working-directory: main
+        run: node --test test/*.test.mjs
+      - name: Tests (neu)
+        if: steps.neu.outputs.da == '1'
+        working-directory: neu
+        run: node --test test/*.test.mjs
+      - name: Seite zusammenstellen
+        run: |
+          cp -r main/public _site
+          if [ -d neu/public ]; then
+            cp -r neu/public _site/neu
+            # Eigene Caches und eigener Name, damit sich beide Fassungen auf derselben Domain nicht
+            # gegenseitig die Offline-Dateien löschen und als zwei Apps installierbar sind.
+            sed -i "s/'rhythmus-puzzle-/'rhythmus-neu-/g" _site/neu/sw.js _site/neu/js/boot.js
+            sed -i 's/"name": "Rhythmus-Puzzle"/"name": "Rhythmus-Puzzle (neu)"/; s/"short_name": "Rhythmus"/"short_name": "Rhythmus neu"/' _site/neu/manifest.webmanifest
+            grep -q "'rhythmus-neu-" _site/neu/sw.js
+          fi
       - name: Pages einrichten
         uses: actions/configure-pages@v5
-      - name: Ordner public/ hochladen
+      - name: Seite hochladen
         uses: actions/upload-pages-artifact@v5
         with:
-          path: public
+          path: _site
       # GitHub findet das eben hochgeladene Paket manchmal nicht sofort („No artifacts named
       # github-pages"); ein zweiter Versuch kurz danach klappte bisher immer.
       - name: Bereitstellen
