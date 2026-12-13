@@ -91,8 +91,15 @@ button { cursor: pointer; }
   flex-direction: column;
 }
 
-.top { padding: 20px 20px 0; }
-.top h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+/* Kopfzeile: Name des Bereichs groß, rechts der Knopf für die Optionen */
+.top { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 12px 20px 0; }
+.top h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
+.top-info { flex: 1; text-align: right; font-size: 15px; color: var(--muted); }
+.top-info:empty { flex: 1; }
+.icon-btn {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: var(--card); color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+}
 
 .muted { color: var(--muted); font-size: 14px; }
 
@@ -154,17 +161,20 @@ main { flex: 1; padding: 0 20px 20px; }
 .slot.clean .dot.on { background: #FFFFFF; }
 .slot.clean .dot.rest { border-color: #C9D3FA; }
 
-.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+/* Teile zum Antippen: sechs je Reihe, nur die Punkte (die Ziffern stehen im Takt) */
+.tray { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .piece {
-  height: 58px; border: 0; border-radius: 12px; background: var(--card);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  display: flex; align-items: center; justify-content: center;
 }
-.piece .dot { width: 10px; height: 10px; }
-.piece .code { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.piece .cells { gap: 3px; }
+.piece .dot { width: 8px; height: 8px; }
+.piece .dot.rest { border-width: 1.5px; }
 .piece:active { background: var(--blue-soft); }
-.piece.k3 { background: var(--teal-soft); }
-.piece.k3:active { background: #C5E7DF; }
-.piece.rest { background: var(--rest-soft); color: var(--muted); }
+.piece.k3:active { background: var(--teal-soft); }
+.piece.rest { background: var(--rest-soft); }
+.piece.used { border: 2px solid var(--blue); background: var(--blue-soft); }
+.piece.k3.used { border-color: var(--teal); background: var(--teal-soft); }
 .piece:disabled { opacity: 0.45; cursor: default; }
 /* Auswahl für „Erkennen": gewählte Teile mit Rahmen, die anderen blass */
 .piece[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -266,7 +276,7 @@ body.covered .paper .nb { opacity: var(--shown, 1); }
 .eval-label { width: 84px; font-size: 15px; font-weight: 700; }
 .eval .seg { flex: 1; }
 .eval-panel { display: flex; flex-direction: column; gap: 14px; }
-.meter-track { position: relative; height: 28px; border-radius: 14px; background: var(--bg); }
+.meter-track { position: relative; height: 22px; border-radius: 11px; background: var(--bg); }
 .meter-zone { position: absolute; top: 0; bottom: 0; background: var(--blue-soft); }
 .meter-mid { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--ring); }
 .meter-dot { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--blue); }
@@ -284,66 +294,8 @@ body.covered .paper .nb { opacity: var(--shown, 1); }
 .meter-scale span:nth-child(2) { font-variant-numeric: tabular-nums; }
 /* Der letzte Schlag zählt nur, solange gespielt wird. */
 .meter-card { display: none; }
-/* Vor der ersten Runde steht statt eines Ergebnisses nur ein Hinweis. */
-.eval-panel.fresh .result { min-height: 0; padding: 0 4px; background: none; }
-.eval-panel.fresh .result-big { display: none; }
 .live-pad { display: none; }
 
-/* Bewertete Runde. Der Bildschirm zeigt nur, was beim Spielen zählt, und füllt sich ohne Rollen:
-   oben der Takt, darunter der letzte Schlag mit Zwischenstand, dann das Tippfeld über die ganze
-   freie Höhe, unten Stopp und Tempo. */
-body.judging .app { min-height: 100vh; min-height: 100dvh; }
-body.judging .top,
-body.judging #practice-mode,
-body.judging .deck .card-head,
-body.judging #bar-hint,
-body.judging #compare-back,
-body.judging #view-ueben .range,
-body.judging #view-ueben .eval,
-body.judging #cal-warn,
-body.judging .chips,
-body.judging .tray { display: none; }
-body.judging main { display: flex; flex-direction: column; padding-bottom: 12px; }
-body.judging #view-ueben { flex: 1; gap: 10px; padding-top: 12px; }
-body.judging .deck { padding: 12px; }
-body.judging .slot { min-height: 112px; } /* Platz für zwei Zeilen Befund, damit nichts springt */
-body.judging .eval-panel { gap: 0; }
-body.judging .meter-card { display: block; padding: 14px 16px 10px; border-radius: 16px 16px 0 0; }
-body.judging .meter-scale { margin-top: 4px; }
-body.judging .meter-text { margin-top: 2px; }
-body.judging .result { min-height: 0; gap: 12px; padding: 10px 16px 12px; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; }
-body.judging .result-big { min-width: 60px; font-size: 24px; }
-body.judging .result-sub { font-size: 13px; }
-body.tapping .live-pad { display: block; flex: 1 1 110px; min-height: 110px; }
-/* Mikrofon: statt des Tippfelds zeigt die Eingangsanzeige, was das Mikrofon hört. */
-.scope-box { display: none; }
-body.listening .scope-box {
-  display: flex; flex-direction: column; gap: 6px; flex: 1 1 110px; min-height: 70px;
-  padding: 10px 6px 8px; border-radius: 16px; background: var(--card);
-}
-.scope { flex: 1; width: 100%; min-height: 0; display: block; }
-.scope-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 12px; }
-.scope-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.scope-legend .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.scope-legend .ok { background: var(--blue); }
-.scope-legend .off { background: var(--orange); }
-.scope-legend .ring { border: 2px solid var(--orange); }
-.scope-legend .weak { border-color: var(--ring); }
-/* Ohne Tippfeld (Mikrofon) bleiben Stopp und Tempo trotzdem unten, wo der Daumen ist. */
-body.judging .transport { margin-top: auto; }
-/* Auf sehr niedrigen Bildschirmen weicht auch die Leiste unten; Stopp führt zurück. */
-@media (max-height: 600px) {
-  body.judging .tabs { display: none; }
-}
-@media (max-height: 560px) {
-  body.judging #view-ueben { gap: 8px; padding-top: 8px; }
-  body.judging .deck { padding: 8px; }
-  body.judging .slot { min-height: 98px; gap: 5px; padding: 7px 0 6px; }
-  body.judging .meter-card { padding: 10px 16px 6px; }
-  body.judging .result { padding: 6px 16px 8px; }
-  body.tapping .live-pad { flex-basis: 76px; min-height: 76px; }
-  body.listening .scope-box { flex-basis: 70px; min-height: 64px; }
-}
 .version { text-align: center; }
 .diag {
   margin: 0; padding: 12px; max-height: 320px; overflow: auto;
@@ -512,3 +464,223 @@ body.covered .slot { background-image: repeating-linear-gradient(135deg, transpa
 .run-title { margin: 0; font-weight: 700; font-size: 15px; }
 
 .prog-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; }
+
+/* ---------- Üben, bereit (seit 0.51) ---------- */
+/* Ein Bildschirm, eine Aufgabe: Takt bauen. Seltenes steht in den Optionen, unten der eine Hauptknopf. */
+.deck { padding: 14px; }
+.deck-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deck .deck-foot .btn { flex: none; min-height: 36px; padding: 0 14px; font-size: 14px; }
+#view-ueben .slot { min-height: 84px; justify-content: center; }
+.tray-card { padding: 12px 12px 12px; gap: 8px; }
+.tray-card h2 { font-size: 14px; }
+.tray-card h2:not(:first-child) { margin-top: 4px; }
+.tray-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tray-head .muted { font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: 14px; font-weight: 700; padding-left: 2px; }
+.seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.four button { padding: 0 2px; font-size: 14px; }
+.tempo-card { padding: 8px 12px 12px; gap: 6px; }
+.tempo-card .tempo { width: 100%; justify-content: space-between; background: none; }
+.tempo-card .tempo button { width: 44px; height: 44px; border-radius: 22px; background: var(--bg); font-size: 24px; font-weight: 700; }
+.tempo-card .tempo-val { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 6px; width: auto; }
+.tempo-card .tempo-val b { display: inline; font-size: 30px; }
+.tempo-card .tempo-val span { font-size: 14px; }
+.tempo-card .range { margin: -4px 11px -6px; }
+.tempo-card .bpm-unlock { margin: 0 2px; font-size: 13px; }
+
+/* Unten: der Hauptknopf über der Leiste, immer am Daumen */
+.dock { position: sticky; bottom: 0; z-index: 5; }
+.go { padding: 10px 20px 12px; background: linear-gradient(to bottom, rgba(236, 239, 246, 0), var(--bg) 14px); }
+.go-btn {
+  width: 100%; height: 58px; border: 0; border-radius: 29px; background: var(--blue); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 19px; font-weight: 800;
+}
+.go-btn:disabled { background: var(--line); color: var(--muted); cursor: default; }
+.go-btn.small { height: 52px; font-size: 17px; }
+.go-btn svg { display: none; }
+#play:not(.playing):not(.again) .icon-play, #play.again .icon-again, #play.playing .icon-stop { display: block; }
+#play.playing { background: var(--ink); }
+.tabs { position: static; box-shadow: none; }
+/* Der Knopf gehört zum Bereich: Los beim Üben, Auflösen beim Erkennen, sonst keiner */
+body:not([data-view="ueben"]) #play,
+body:not([data-view="erkennen"]) #quiz-next,
+body[data-view="fortschritt"] .go,
+body[data-view="einstellungen"] .go { display: none; }
+
+/* ---------- Runde läuft ---------- */
+/* Dunkel und ruhig: der Takt mit Befund, groß der letzte Schlag, was das Mikrofon hört, Stopp. */
+body.judging { background: var(--deck); color: #FFFFFF; }
+body.judging .app { min-height: 100vh; min-height: 100dvh; }
+body.judging .top h1 { font-size: 22px; }
+body.judging .top-info { color: var(--deck-muted); }
+body.judging #practice-mode,
+body.judging #bar-hint,
+body.judging .deck-foot,
+body.judging #compare-back,
+body.judging .tray-card,
+body.judging .field,
+body.judging #cal-warn,
+body.judging .tempo-card,
+body.judging .tabs { display: none; }
+body.judging main { display: flex; flex-direction: column; padding-bottom: 0; }
+body.judging #view-ueben { flex: 1; gap: 12px; padding-top: 12px; }
+body.judging .deck { padding: 0; background: none; }
+body.judging .slot { min-height: 96px; } /* Platz für zwei Zeilen Befund, damit nichts springt */
+body.judging .eval-panel { gap: 8px; }
+body.judging .meter-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0; }
+.meter-head { font-size: 15px; }
+body.judging .meter-head { color: var(--deck-muted); }
+body.judging .meter-text { font-size: 28px; font-weight: 800; line-height: 1.15; min-height: 1.15em; text-align: center; }
+body.judging .meter-track { width: 100%; height: 16px; margin-top: 6px; background: #36497D; }
+body.judging .meter-zone { background: rgba(157, 176, 255, 0.35); }
+body.judging .meter-mid { background: var(--deck-muted); }
+body.judging .meter-dot { width: 8px; height: 34px; margin: -17px 0 0 -4px; border-radius: 4px; background: #FFFFFF; }
+body.judging .meter-dot.off { background: var(--orange-lit); }
+body.judging .meter-dot.pending { background: transparent; box-shadow: inset 0 0 0 2px #FFFFFF; }
+body.judging .meter-scale { width: 100%; color: var(--deck-muted); }
+body.judging .result { padding: 10px 14px; border-radius: 16px; background: #1D2C52; color: #FFFFFF; gap: 4px 12px; }
+body.judging .result-big { min-width: 0; font-size: 22px; color: var(--blue-lit); }
+body.judging .result-sub { font-size: 13px; color: var(--deck-muted); }
+body.judging .result-sub::first-line { color: #FFFFFF; }
+body.judging .link { color: var(--blue-lit); }
+body.judging .go { display: flex; justify-content: center; padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); background: none; }
+body.judging #play { width: auto; height: 64px; padding: 0 34px; border-radius: 32px; background: #FFFFFF; color: var(--ink); }
+body.judging :focus-visible { outline-color: var(--orange-lit); }
+body.tapping .live-pad {
+  display: block; flex: 1 1 120px; min-height: 120px;
+  border-color: var(--blue-lit); background: #1D2C52; color: #FFFFFF;
+}
+body.tapping .live-pad:active, body.tapping .live-pad.hit { background: #2A3D6E; }
+/* Mikrofon: statt des Tippfelds die Eingangsanzeige. Ihre Farben liest das Programm aus diesen Variablen. */
+.scope-box { display: none; }
+body.listening .scope-box {
+  --ink: #FFFFFF; --line: #36497D; --muted: #AEB9D3; --ring: #AEB9D3; --blue: #9DB0FF;
+  --blue-soft: rgba(157, 176, 255, 0.2); --orange: #FFB37A;
+  display: flex; flex-direction: column; gap: 6px; flex: 1 1 120px; min-height: 90px;
+  padding: 12px 10px 10px; border-radius: 20px; background: #1D2C52; color: #FFFFFF;
+}
+.scope-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--deck-muted); }
+.scope { flex: 1; width: 100%; min-height: 0; display: block; }
+.scope-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 12px; }
+body.listening .scope-legend { color: var(--deck-muted); }
+.scope-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.scope-legend .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.scope-legend .ok { background: var(--blue); }
+.scope-legend .off { background: var(--orange); }
+.scope-legend .ring { border: 2px solid var(--orange); }
+.scope-legend .weak { border-color: var(--ring); }
+@media (max-height: 640px) {
+  body.judging #view-ueben { gap: 8px; padding-top: 6px; }
+  body.judging .slot { min-height: 84px; gap: 5px; padding: 7px 0 6px; }
+  body.judging .meter-text { font-size: 22px; }
+  body.tapping .live-pad { flex-basis: 80px; min-height: 80px; }
+  body.listening .scope-box { flex-basis: 80px; min-height: 70px; }
+  body.judging #play { height: 56px; }
+}
+
+/* ---------- Runde fertig ---------- */
+body.done #practice-mode,
+body.done .deck-foot,
+body.done #compare-back,
+body.done .tray-card,
+body.done .field,
+body.done #cal-warn,
+body.done .tempo-card { display: none; }
+body.done .result { padding: 16px; gap: 6px 16px; }
+body.done #record { display: none; }
+body.done .result-big { min-width: 0; font-size: 40px; font-weight: 800; }
+.done-panel { display: flex; flex-direction: column; gap: 12px; }
+.unlock-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--blue-soft); font-size: 14px; }
+.unlock-card b { font-size: 16px; }
+.unlock-card .steps { display: flex; gap: 4px; height: 8px; }
+.unlock-card .steps i { flex: 1; border-radius: 4px; background: #FFFFFF; }
+.unlock-card .steps i.on { background: var(--blue); }
+.done-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.done-acts .btn {
+  min-height: 56px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.done-acts .btn b { font-size: 15px; }
+.done-acts .btn span { font-size: 13px; color: var(--muted); }
+.done-acts.one { grid-template-columns: minmax(0, 1fr); }
+#done-back { align-self: center; padding: 10px; font-size: 15px; }
+
+/* ---------- Optionen: Fenster von unten ---------- */
+dialog.sheet {
+  width: 100%; max-width: 640px; max-height: 92vh; margin: auto auto 0; padding: 0; border: 0;
+  border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink);
+}
+dialog.sheet::backdrop { background: rgba(20, 33, 61, 0.55); }
+.sheet-body { display: flex; flex-direction: column; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); }
+.sheet-body::before { content: ''; align-self: center; width: 44px; height: 5px; margin-bottom: 10px; border-radius: 3px; background: var(--line); }
+.sheet-body h2 { margin: 0 0 4px; font-size: 22px; font-weight: 800; }
+.opt { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.opt.last { border-bottom: 0; }
+.opt.sw { flex-direction: row; align-items: center; gap: 14px; }
+.opt-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.opt-label { font-size: 16px; font-weight: 700; }
+.opt-row { display: flex; align-items: baseline; justify-content: space-between; }
+.opt-row .link { padding: 4px 0; font-size: 15px; }
+.opt .seg { background: var(--bg); }
+.opt .seg button { background: transparent; height: 40px; }
+.opt .seg button[aria-pressed="true"] { background: var(--ink); }
+.opt-tempo { flex-direction: row; align-items: center; justify-content: space-between; }
+.opt-tempo .tempo { background: var(--bg); }
+.sheet-body > .go-btn { margin-top: 8px; }
+.switch {
+  flex: none; width: 52px; height: 32px; padding: 3px; border: 0; border-radius: 16px; background: var(--line);
+  display: flex; justify-content: flex-start;
+}
+.switch i { width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20, 33, 61, 0.25); }
+.switch[aria-checked="true"] { justify-content: flex-end; background: var(--blue); }
+
+/* ---------- Einrichtung beim ersten Start ---------- */
+dialog.setup {
+  width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--bg); color: var(--ink);
+}
+.setup-body {
+  max-width: 560px; min-height: 100%; margin: 0 auto; padding: 28px 20px calc(20px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 14px;
+}
+.setup-body h1 { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.15; }
+.setup-body .lead { margin: 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choices button {
+  display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 14px; text-align: left;
+  border: 1.5px solid var(--line); border-radius: 18px; background: var(--card);
+}
+.choices button[aria-checked="true"] { border: 2.5px solid var(--blue); padding: 11px 13px; }
+.choice-icon { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.choices button[aria-checked="true"] .choice-icon { background: var(--blue); color: #FFFFFF; }
+.choice-text { display: flex; flex-direction: column; gap: 3px; }
+.choice-text b { font-size: 17px; }
+.choice-text span { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.how { padding: 14px 16px; gap: 8px; }
+.how ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+#setup-go { margin-top: auto; }
+#setup-skip { align-self: center; font-size: 15px; padding: 8px 10px; }
+#redo-setup { align-self: flex-start; }
+
+/* ---------- Erkennen ---------- */
+.run-bar { display: flex; flex-direction: column; gap: 6px; }
+.run-line { display: flex; justify-content: space-between; font-size: 14px; }
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress i { display: block; width: 0; height: 100%; background: var(--blue); }
+.listen { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 2px; }
+.listen-btn {
+  width: 120px; height: 120px; border: 0; border-radius: 60px; background: var(--deck); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 10px var(--line);
+}
+.listen-btn .icon-stop { display: none; }
+.listen-btn.playing { background: var(--blue); }
+.listen-btn.playing .icon-play { display: none; }
+.listen-btn.playing .icon-stop { display: block; }
+.listen-btn:disabled { opacity: 0.45; }
+#quiz-listen .muted { text-align: center; }
+#quiz-tray .piece { height: 44px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .switch i { transition: transform 0.12s; }
+}
+#setup-title:focus { outline: none; }

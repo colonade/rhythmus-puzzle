@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.50';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.51';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -27,6 +27,7 @@ export function defaults() {
     tone: true, // Takt vorspielen
     cover: false, // beim Bewerten den Takt verdecken
     evalMode: 'off', // Bewerten beim Üben: 'off', 'tap' oder 'mic'
+    setup: false, // Einrichtung beim ersten Start erledigt (oder übersprungen)
     tol: 45, // Toleranz in ms
     sens: 'mittel', // Mikrofon-Empfindlichkeit
     micKind: null, // worauf das Mikrofon hört: 'bass' oder 'hell'; null = noch nicht gewählt
@@ -88,6 +89,7 @@ export function sanitize(raw) {
   s.tone = raw.tone !== false;
   s.cover = raw.cover === true;
   s.evalMode = ['off', 'tap', 'mic'].includes(raw.evalMode) ? raw.evalMode : d.evalMode;
+  s.setup = raw.setup === true;
   s.tol = [30, 45, 70].includes(Number(raw.tol)) ? Number(raw.tol) : d.tol;
   s.sens = ['niedrig', 'mittel', 'hoch'].includes(raw.sens) ? raw.sens : d.sens;
   s.micKind = ['bass', 'hell'].includes(raw.micKind) ? raw.micKind : null;

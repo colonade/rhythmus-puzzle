@@ -60,7 +60,10 @@ Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
 ## GitHub Pages
 
 Die App läuft auch ohne eigenen Server. Der Ablauf in `.github/workflows/pages.yml` lässt bei jedem Push
-auf `main` die Tests laufen und stellt den Ordner `public/` bereit.
+auf `main` oder `neu` die Tests laufen und stellt bereit: `main` unter `/`, den Zweig `neu` (solange es ihn
+gibt) unter `/neu/`. Die Fassung unter `/neu/` bekommt beim Bereitstellen eigene Cache-Namen und den
+App-Namen „Rhythmus-Puzzle (neu)"; beide teilen sich Takt, Einstellungen und Fortschritt (derselbe Speicher
+im Browser).
 
 Einmalig im Repo auf GitHub: **Settings › Pages › Build and deployment › Source: „GitHub Actions"**.
 Für ein privates Repo braucht es dafür GitHub Pro; mit dem kostenlosen Konto muss das Repo öffentlich sein.
@@ -71,6 +74,30 @@ steht deshalb zusätzlich in der Seite selbst, und der Service Worker fragt bei 
 Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn Minuten erscheinen.
 
 ## Bedienung
+
+**Neue Bedienung (0.51, Zweig `neu`, unter `/neu/`):** Jeder Bildschirm hat eine Aufgabe und unten einen
+Hauptknopf über der Leiste.
+
+- **Üben:** Takt, darunter alle Teile in zwei Gruppen (Sechzehntel, Triolen; nur die Punkte, schon im Takt
+  verwendete umrandet), „Bewerten: Aus, Tippen, Bass, Klatschen" in einer Zeile, Tempo, unten „Los".
+  Stützklick, Vorspielen, Noten, Takt verdecken und „Neu messen" stehen im Fenster „Optionen" (Knopf oben
+  rechts).
+- **Runde läuft:** dunkle Ansicht nur mit Takt und Befund je Schlag, groß der letzte Schlag, darunter
+  Zwischenstand und Tippfeld bzw. Mikrofon-Anzeige, unten „Stopp". Oben steht „Einzählen" bzw. „Takt 3"
+  mit Tempo und Eingabe. Leiste unten und Optionen sind ausgeblendet.
+- **Runde fertig:** Befund auf dem Takt, Prozent mit Tendenz und Streuung, Stand beim Freischalten des
+  Tempos, dazu „Schneller" (+4 BPM, wenn frei), „… allein üben" (das Teil, das am häufigsten daneben ging)
+  und „Zurück zum Takt". Der Hauptknopf heißt dann „Nochmal".
+- **Erkennen:** großer Anhören-Knopf, Antwortfeld, alle Teile, unten „Auflösen". Teile (Zufall, Alle einmal,
+  Auswahl), Teile je Aufgabe, Tempo und Noten stehen in den Optionen. Bei „Alle einmal" zeigt ein Balken den
+  Stand des Durchgangs.
+- **Einrichtung beim ersten Start:** „Wie spielst du mit?" (Bass über Verstärker, Tippen, Klatschen), dann
+  startet gleich die Messung. „Erst einmal ohne Bewertung üben" überspringt. Wer schon gemessen hat, sieht sie
+  nicht; in den Einstellungen unter Kalibrierung lässt sie sich wiederholen. Messen geht wie bisher jederzeit
+  in den Einstellungen, aus den Optionen über „Neu messen".
+
+Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
+anders sein.
 
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 30–160 BPM (seit 0.43,
   vorher 40–200), Zufallstakt.
@@ -397,7 +424,7 @@ Content-Security-Policy: Die App lädt nur eigene Dateien.
 
 ## Tests
 
-    node --test test/judge.test.mjs test/calib.test.mjs test/onset.test.mjs test/loopback.test.mjs
+    node --test test/*.test.mjs
 
 ## Lizenz
 
