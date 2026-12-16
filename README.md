@@ -72,6 +72,15 @@ Beim allerersten Besuch nach einem Update kann die alte Fassung noch bis zu zehn
 
 ## Bedienung
 
+**0.50.1 (Korrekturen aus der Gesamtprüfung, ohne neue Bedienung):** Bass-Erkennung friert nach dem
+ersten Takt nicht mehr ein (Bezugslautstärke als Median der letzten Töne, Halbwertszeit 4 statt 15
+Sekunden, nahe erwarteten Tönen niedrigere Grenze und mildere Sperre gegen App-Töne). Spielerlautstärke
+wird jede Runde nachgeführt und beim Neu-Messen zurückgesetzt. Hinweis bei vielen zu leisen Tönen,
+„nicht gehört" nach verpassten Tönen, Meldung bei Mikrofon-Ausfall oder angehaltener Tonausgabe,
+Tipp auf den verdeckten Takt nur für die Runde, abgebrochene Runden zählen nicht fürs Freischalten,
+„Aufnahme speichern oder teilen", Fokus nach Tastaturauswahl, Service Worker mit 3 s Netz-Wartezeit.
+Die neue Bedienung (0.54) läuft unter `/neu/`.
+
 - **Üben, Takt bauen:** Schlag antippen, Teil oder Pause wählen, abspielen. Tempo 30–160 BPM (seit 0.43,
   vorher 40–200), Zufallstakt.
 - **Tempo Schritt für Schritt (seit 0.46):** Anfangs ist das Tempo bis 60 BPM frei. Drei bewertete Runden mit

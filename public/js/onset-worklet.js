@@ -60,15 +60,22 @@ const ECHO = 0.14; // bis hierhin nach einem Anschlag (gemessen an der groben Ze
 const ECHO_MIN = 0.05; // bei schnellem Tempo kürzer, aber nie unter 50 ms
 const ECHO_SHARE = 0.6; // höchstens 60 % einer Sechzehntel (die App nennt das Tempo)
 const ECHO_RATIO = 0.4; // ... nämlich mindestens 40 % seiner Stärke
-const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst
-const REF_DECAY = 0.99975; // die Bezugslautstärke halbiert sich in etwa 15 Sekunden ohne Töne
+// Bezugslautstärke: wie laut der Spieler üblicherweise anschlägt. Früher war das der lauteste Ton,
+// der nur langsam abklang (halbiert in 15 s). Ein harter erster Ton oder ein Handy, das nach der
+// Stille des Einzählens die Mikrofon-Lautstärke herunterregelt, sperrte dann alle folgenden Töne
+// als „leise". Jetzt: der Median der letzten Töne, der ohne Töne in wenigen Sekunden abklingt.
+const REF_GATE = 0.2; // ein Ton muss mindestens ein Fünftel so laut sein wie die Töne des Spielers sonst ...
+const REF_GATE_NEAR = 0.06; // ... nahe einem erwarteten Ton reicht ein Sechzehntel (Griffgeräusche liegen selten genau dort)
+const REF_KEEP = 12; // so viele der letzten Töne bilden die Bezugslautstärke
+const REF_HALF = 4; // Sekunden, in denen sie sich ohne gewertete Töne halbiert
 const APP_FROM = 2000; // Hz: darüber liegen die Töne der App
 const APP_GATE = 0.01; // beim Kalibrieren: Spielt die App gerade, muss ein Ton mindestens 1 % so laut sein wie sie, denn ein Rest ihrer Töne kommt auch in den Tiefen an
 // Eigene Töne der App über Lautsprecher: Sie liegen über 2 kHz, aber ein kleiner Rest kommt auch
 // in den Tiefen an (Lautsprecher und Gehäuse klirren). Wie groß dieser Rest im Verhältnis ist, lernt
 // die Erkennung beim Einzählen, wo nur die App spielt. Danach zählt ein Anschlag, während die App
 // spielt, nur, wenn er deutlich mehr ist als dieser Rest.
-const LEAK_MARGIN = 3; // so viel lauter als der zu erwartende Rest muss ein Anschlag sein
+const LEAK_MARGIN = 3; // so viel lauter als der zu erwartende Rest muss ein Anschlag sein ...
+const LEAK_MARGIN_NEAR = 1.5; // ... nahe einem erwarteten Ton weniger: Dort spielt die App ihren Vorspiel-Ton mit
 const LEAK_MAX = 0.25; // mehr Rest ist unglaubwürdig (dann hat jemand im Einzählen gespielt)
 const LEAK_MIN_N = 2; // so viele App-Töne im Einzählen braucht es zum Lernen
 // Erwartete Töne: Die App sagt, wann laut Takt ein Ton kommen soll (schon um den gemessenen Versatz
@@ -101,7 +108,7 @@ const SILENT = 0.01; // vor dem Suchbereich weniger als 1 % der Energie des Tons
 const FINE_NEW = 1.5; // erst ab so viel mehr Energie als eine Schwingung davor gilt das als neuer Ton
 const JUMP_SEARCH = [0.025, 0.015]; // sonst: erster Sprung in diesem Bereich um die grobe Zeit
 const QUIET = 0.008; // „davor" heißt: der Höchstwert der 8 ms davor
-const LATE = 0.13;
+const LATE = 0.13; // so lange nach der groben Zeit liegt genug Klang für genaue Zeit und Abdämpf-Prüfung vor
 
 // Kammfilter gegen die Stöße des alten Tons. Ein klingender tiefer Ton wiederholt sich mit seiner
 // Schwingung fast genau; zieht man ihn um eine Schwingung verschoben von sich ab, bleibt kaum etwas.
@@ -115,7 +122,7 @@ const GONE = 0.1; // ist es in den 8 ms davor so viel leiser als vorhergesagt, w
 const NEW_SHARE = 0.5; // so viel der Energie eines Sprungs muss neu sein (nicht vom alten Ton)
 const REST_JUMP = 4; // der Rest muss gegenüber den 8 ms davor so stark springen ...
 const REST_SHARE = 0.3; // ... einen solchen Anteil der Energie ausmachen ...
-const REST_KEPT = 0.3; // ... und danach darf es nicht viel leiser werden als vorhergesagt (sonst: Abdämpfen) // so lange nach der groben Zeit liegt genug Klang für genaue Zeit und Abdämpf-Prüfung vor
+const REST_KEPT = 0.3; // ... und danach darf es nicht viel leiser werden als vorhergesagt (sonst: Abdämpfen)
 
 // Abdämpfen einer klingenden Saite macht ein Geräusch, ist aber kein Anschlag. Der Unterschied:
 // Nach einem Anschlag klingt ein Ton, nach dem Abdämpfen ist es still. Verglichen wird die
@@ -165,6 +172,8 @@ class OnsetDetector extends AudioWorkletProcessor {
     // Wie laut die Töne dieses Spielers sind. Kommt aus der Kalibrierung und wird beim Spielen
     // nachgeführt. Was weit darunter liegt (Griffgeräusche, Abdämpfen), zählt nicht als Anschlag.
     this.ref = o.reference || 0;
+    this.refs = []; // die letzten gewerteten Töne: Anstieg r und Bild f
+    this.refDecay = Math.pow(0.5, HOP / RATE / REF_HALF); // je Bild
     // Solange diese Lautstärke unbekannt ist (beim Kalibrieren), schützt ein zweites Maß davor,
     // dass der Rest eines App-Tons als Anschlag zählt. Danach reicht der Vergleich mit dem Spieler,
     // und laute Hi-Hat oder Snare der App sollen keinen leisen Ton verdrängen.
@@ -191,7 +200,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.bpm > 0) this.echo = Math.max(ECHO_MIN, Math.min(ECHO, (ECHO_SHARE * 15) / e.data.bpm));
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.50' });
+    this.port.postMessage({ ready: true, version: '0.50.1' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();
@@ -354,7 +363,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       mags[b] = Math.log1p(amp / floor);
     }
     this.peak = Math.max(level, this.peak * 0.995); // klingt in etwa einer Sekunde ab
-    this.ref *= REF_DECAY;
+    this.ref *= this.refDecay;
     // Wie laut es gerade oberhalb von 2 kHz ist, wo die Töne der App liegen
     let hi = 0;
     for (let k = this.kApp; k < N / 2; k++) hi += re[k] * re[k] + im[k] * im[k];
@@ -440,18 +449,23 @@ class OnsetDetector extends AudioWorkletProcessor {
         const echo = !this.pending.near && coarse - this.last < (this.echo || ECHO) && this.pending.flux < ECHO_RATIO * this.lastFlux;
         let hiNow = 0;
         for (let i = 0; i < RECENT; i++) if (this.his[i] > hiNow) hiNow = this.his[i];
-        const need = this.needed(hiNow);
+        const need = this.needed(hiNow, this.pending.near || this.expectedNear(coarse) >= 0);
         if (this.pending.rise <= EARLY * need) {
           this.learnLeak(coarse, this.pending.rise, hiNow);
           // Schon jetzt klar zu leise (Rest eines App-Tons, Griffgeräusch): gleich verwerfen, ohne
           // die Sperrzeit auszulösen. Sonst ginge ein Ton verloren, der kurz danach gespielt wird.
           this.port.postMessage({ weak: coarse - COARSE_LATE, flux: this.pending.flux, level: this.pending.rise, why: 'leise', gate: need });
         } else if (coarse - this.last >= REFRACTORY && !echo) {
+          // Sperrzeit und Nachklang-Regel gelten ab hier; wird der Ton später doch verworfen,
+          // kommt der vorige Stand zurück (prevLast), damit er keinen echten Ton danach sperrt.
+          const prevLast = this.last;
+          const prevFlux = this.lastFlux;
           this.last = coarse;
           this.lastFlux = this.pending.flux;
           const used = this.expectedNear(coarse);
           if (used >= 0) this.expected.splice(used, 1); // dieser erwartete Ton ist gespielt
-          this.waiting.push({ coarse, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow });
+          const near = this.pending.near || used >= 0;
+          this.waiting.push({ coarse, flux: this.pending.flux, rise: this.pending.rise, base: this.pending.base, hi: hiNow, near, prevLast, prevFlux });
           this.port.postMessage({ pending: this.provisional(coarse), flux: this.pending.flux });
         } else if (echo) {
           // für die Diagnose: kurz nach dem vorigen Ton und viel schwächer, als Nachklang verworfen
@@ -770,8 +784,6 @@ class OnsetDetector extends AudioWorkletProcessor {
     return rise;
   }
 
-  // So laut muss ein Anschlag mindestens sein: fester Mindestpegel, ein Fünftel der Töne des
-  // Spielers und, solange deren Lautstärke unbekannt ist, ein Hundertstel dessen, was die App gerade spielt.
   // Erwartete Töne (Zeiten der Audio-Uhr), aufsteigend; jeder wird höchstens einmal verbraucht.
   expectAt(t) {
     if (!this.expected) this.expected = [];
@@ -787,8 +799,25 @@ class OnsetDetector extends AudioWorkletProcessor {
     return -1;
   }
 
-  needed(hi) {
-    return Math.max(this.threshold, this.ref * REF_GATE, hi * this.appGate, hi * this.leak * LEAK_MARGIN);
+  // So laut muss ein Anschlag mindestens sein: fester Mindestpegel, ein Teil der üblichen Töne des
+  // Spielers, der Rest der App-Töne mit Abstand und, solange die Lautstärke des Spielers unbekannt
+  // ist, ein Hundertstel dessen, was die App gerade spielt. near: nahe einem erwarteten Ton.
+  needed(hi, near = false) {
+    return Math.max(this.threshold, this.ref * (near ? REF_GATE_NEAR : REF_GATE), hi * this.appGate,
+      hi * this.leak * (near ? LEAK_MARGIN_NEAR : LEAK_MARGIN));
+  }
+
+  // Ein gewerteter Ton führt die Bezugslautstärke nach (nicht beim Einzählen: da spielt nur die App).
+  // Ältere Töne zählen abgeklungen mit, so wie die Bezugslautstärke selbst abklingt: Wird leiser
+  // gespielt (oder regelt das Handy nach), holt der nächste Ton den alten, lauten Wert nicht zurück.
+  learnRef(t, rise) {
+    if (this.learnUntil !== -1 && this.learnUntil !== Infinity && t <= this.learnUntil) return;
+    this.refs.push({ r: rise, f: this.frames });
+    if (this.refs.length > REF_KEEP) this.refs.shift();
+    const a = this.refs.map((e) => e.r * Math.pow(this.refDecay, this.frames - e.f)).sort((x, y) => x - y);
+    const typical = a[Math.floor((a.length - 1) / 2)];
+    // Bei den ersten Tönen zählt der mitgegebene (abgeklungene) Wert noch zur Hälfte mit
+    this.ref = a.length >= 3 ? typical : (this.ref + typical) / 2;
   }
 
   // Beim Einzählen: Verhältnis Tiefen zu Höhen jedes Ansatzes, den ein App-Ton auslöst
@@ -818,22 +847,28 @@ class OnsetDetector extends AudioWorkletProcessor {
       // ausgemessen, und beim Abdämpfen gibt es keinen neuen Ton, an dem sich refine() festmacht.
       const kept = this.keptAt(this.firstJump(c.coarse));
       this.learnLeak(c.coarse, c.rise, c.hi);
-      const gate = this.needed(c.hi);
+      const gate = this.needed(c.hi, c.near);
       // Kurzer Schlag: danach bleibt kaum etwas, oder es klingt nur weiter, was schon vorher klang
       // (ein Ton klingt in die Pause, der Fuß klopft hinein)
       const under = this.meanEnergy(t - 0.03, t - 0.005);
       const head = this.meanEnergy(t, t + 0.04);
       const tail = this.meanEnergy(t + THUMP_AT[0], t + THUMP_AT[1]);
       const short = tail < THUMP_RATIO * head || (head > THUMP_SPIKE * under && tail < THUMP_BACK * under);
+      const accepted = c.rise > gate && kept >= DAMP && !short;
       if (c.rise <= gate) {
-        this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'leise', gate });
+        this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'leise', gate, near: c.near });
       } else if (kept < DAMP) {
         this.port.postMessage({ damped: t, kept });
       } else if (short) {
         this.port.postMessage({ weak: t, flux: c.flux, level: c.rise, why: 'kurz', gate: tail / (head + 1e-20) });
       } else {
-        if (c.rise > this.ref) this.ref = c.rise;
+        this.learnRef(c.coarse, c.rise);
         this.port.postMessage({ t, flux: c.flux, level: c.rise, kept, hi: c.hi });
+      }
+      // Verworfen: Sperrzeit und Nachklang-Regel wieder vom Ton davor (wenn seither keiner kam)
+      if (!accepted && this.last === c.coarse) {
+        this.last = c.prevLast;
+        this.lastFlux = c.prevFlux;
       }
     }
   }

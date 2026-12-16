@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.50';
-import { barSvg } from './notation.js?v=0.50';
-import * as audio from './audio.js?v=0.50';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.50';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.50';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.50';
-import { startMic, SENSITIVITY } from './mic.js?v=0.50';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.50';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.50.1';
+import { barSvg } from './notation.js?v=0.50.1';
+import * as audio from './audio.js?v=0.50.1';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.50.1';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.50.1';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.50.1';
+import { startMic, SENSITIVITY } from './mic.js?v=0.50.1';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.50.1';
 
-const VERSION = '0.50';
+const VERSION = '0.50.1';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -150,10 +150,22 @@ function heardNow() {
 
 // ---------- Anzeige: Üben ----------
 
+// Baut Knöpfe neu und gibt danach dem Knopf mit demselben data-Wert den Fokus zurück,
+// sonst landet er nach jeder Auswahl ganz oben.
+function keepFocus(sel, attr, build) {
+  const a = document.activeElement;
+  const box = $(sel);
+  const key = a && box && box.contains(a) && a.dataset ? a.dataset[attr] : undefined;
+  build();
+  if (key === undefined) return;
+  const n = $(sel).querySelector('[data-' + attr + '="' + key + '"]');
+  if (n) n.focus({ preventScroll: true });
+}
+
 function renderBars() {
   $$('[data-bar-code]').forEach((n) => { n.textContent = S.bar.join(' '); });
   const evaluating = S.evalMode !== 'off';
-  $('#bar').replaceChildren(...S.bar.map((c, i) => {
+  keepFocus('#bar', 'slot', () => $('#bar').replaceChildren(...S.bar.map((c, i) => {
     const b = el('button', 'slot');
     b.type = 'button';
     b.dataset.slot = String(i);
@@ -167,7 +179,7 @@ function renderBars() {
       b.append(el('span', 'dev', info.text));
     }
     return b;
-  }));
+  })));
   showNotes($('#bar-notes'), S.notes ? S.bar : null);
   $$('.notes-toggle').forEach((b) => b.setAttribute('aria-pressed', String(S.notes)));
   const live = liveCache['#bar'];
@@ -192,14 +204,14 @@ function slotText(st) {
 
 function renderTray() {
   const tiles = S.single ? pool() : [REST, ...pool()];
-  $('#tray').replaceChildren(...tiles.map((c) => {
+  keepFocus('#tray', 'code', () => $('#tray').replaceChildren(...tiles.map((c) => {
     const b = el('button', 'piece ' + kind(c));
     b.type = 'button';
     b.dataset.code = c;
     b.setAttribute('aria-label', c === REST ? 'Pause, ein Schlag ohne Anschlag' : (c.length === 3 ? 'Triole ' : 'Teil ') + c);
     b.append(cells(c), el('span', 'code', label(c)));
     return b;
-  }));
+  })));
   $$('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === ui.filter)));
 }
 
@@ -256,8 +268,13 @@ const CLIP_LEVEL = 0.98; // so voll ausgesteuert gilt als übersteuert
 const CLIP_MIN = 5; // ab so vielen übersteuerten Stellen (je ~11 ms) in einer Runde ein Hinweis
 const QUIET_LEVEL = 0.02; // lauter war nichts in der Runde: das Mikrofon hört kaum etwas (−34 dB)
 
+// So viele Töne nahe dem Soll hintereinander „zu leise": Dann regelt vermutlich das Handy nach.
+const QUIET_RUN = 4;
+const QUIET_TEXT = 'Viele Töne wurden als zu leise verworfen. Vermutlich regelt das Handy die Mikrofon-Lautstärke nach: gleichmäßig kräftig spielen, Handy näher an den Verstärker oder Empfindlichkeit „hoch".';
+
 function inputNote(s) {
   if (s.mode !== 'mic') return null;
+  if (s.quietHint) return QUIET_TEXT;
   if (s.clips >= CLIP_MIN) return 'Das Mikrofon war übersteuert (' + s.clips + ' Stellen). Dann stimmen die Zeiten nicht: Handy weiter weg vom Verstärker legen oder leiser spielen.';
   if (s.loudest > 0 && s.loudest < QUIET_LEVEL) return 'Das Mikrofon hört kaum etwas. Handy näher an den Verstärker legen (30 bis 60 cm) oder lauter spielen.';
   return null;
@@ -338,7 +355,7 @@ function renderEval() {
   document.body.classList.toggle('tapping', !!session && session.mode === 'tap');
   document.body.classList.toggle('listening', !!session && session.mode === 'mic');
   document.body.classList.toggle('judging', !!session); // die Ansicht schaltet auf „nur was beim Spielen zählt"
-  document.body.classList.toggle('covered', !!session && S.cover); // Takt verdeckt: aus dem Kopf spielen
+  document.body.classList.toggle('covered', !!session && S.cover && !session.peek); // Takt verdeckt: aus dem Kopf spielen
   if (!session) {
     document.body.style.removeProperty('--shown');
     ui.coverShown = undefined;
@@ -368,6 +385,7 @@ function renderEval() {
     if (session.routeWarn) sub += '\nSeit dem Kalibrieren hat sich der Tonweg geändert (' + session.routeWarn + '). Stimmt die Bewertung nicht, in den Einstellungen neu messen.';
     if (session.mode === 'mic' && session.countIn === 0) {
       sub += '\nMikrofon hört zu · ' + session.heard + ' Anschläge erkannt' + (session.damped ? ' · ' + session.damped + '× Abdämpfen nicht gewertet' : '');
+      if (session.quietHint) sub = QUIET_TEXT + '\n' + sub;
       if (session.early >= 3) sub += '\nSchon im Einzählen ' + session.early + ' Anschläge erkannt. Wenn du da noch nicht gespielt hast, hört das Mikrofon den Lautsprecher mit.';
     }
   } else if (ui.summary) {
@@ -390,7 +408,7 @@ function renderMeter() {
   let text = '–';
   const pending = session && session.pending;
   dot.classList.toggle('pending', !!pending);
-  dot.hidden = !pending && (!last || !!last.extra);
+  dot.hidden = !pending && (!last || !!last.extra || !!last.miss);
   if (pending) {
     // vorläufig, bis die genaue Zeit feststeht (Hörweise Bass)
     const ms = Math.round(pending.ms);
@@ -399,6 +417,8 @@ function renderMeter() {
     text = 'etwa ' + Math.abs(ms) + ' ms zu ' + (ms < 0 ? 'früh' : 'spät') + ' …';
   } else if (last && last.extra) {
     text = 'Schlag zu viel';
+  } else if (last && last.miss) {
+    text = 'nicht gehört';
   } else if (last) {
     const ms = shownMs(last.ms, last.ok);
     dot.classList.toggle('off', !last.ok);
@@ -656,7 +676,7 @@ let staleVersion = null;
 function staleWorklet(version) {
   staleVersion = version;
   cancelStart();
-  stopLoop();
+  stopLoop(true);
   abortCal();
   showStale();
 }
@@ -664,11 +684,14 @@ function showStale() {
   if (window.rpShow) window.rpShow('Alte und neue Dateien sind gemischt (Erkennung ' + staleVersion + ', Programm ' + VERSION + '). Bitte „Neu laden“ drücken.');
 }
 
-// Ist der Versatz ohne Spielen gemessen, kennt die App die Lautstärke des Spielers noch nicht.
-// Sie übernimmt sie aus der ersten Runde mit genug Tönen.
+// Wie laut der Spieler anschlägt, lernt die App aus jeder Runde mit genug Tönen und gibt es der
+// Erkennung beim nächsten Start mit. Neue Runden zählen zur Hälfte (geometrisches Mittel): Eine
+// besonders laute oder leise Runde verschiebt den Wert, ohne ihn zu bestimmen.
 function learnLoudness(round) {
-  if (round.mode !== 'mic' || S.micKind !== 'bass' || S.micRise !== null) return;
-  S.micRise = learnedLoudness(round.levels);
+  if (round.mode !== 'mic' || S.micKind !== 'bass') return;
+  const v = learnedLoudness(round.levels);
+  if (v === null || !(v > 0)) return;
+  S.micRise = S.micRise > 0 ? Math.sqrt(S.micRise * v) : v;
 }
 
 // Was der Browser am Mikrofon eingestellt hat. Die App bittet darum, alle Klangverbesserer
@@ -798,7 +821,7 @@ function renderSettings() {
 function switchView(view) {
   if (view === ui.view) return;
   cancelStart(); // ein noch laufender Start gilt nicht mehr
-  stopLoop();
+  stopLoop(true);
   abortCal();
   stopQuiz();
   if (view === 'einstellungen') ui.prev = ui.view; // dorthin führt „Zurück"
@@ -944,7 +967,9 @@ async function startLoop() {
         heard: 0,
         early: 0, // Anschläge schon im Einzählen: Zeichen, dass das Mikrofon die App hört
         damped: 0, // Abdämpf-Geräusche, die erkannt und nicht gewertet wurden
-        loudest: 0, // Pegel des lautesten Anschlags
+        loudestRise: 0, // Anstieg des lautesten Anschlags (Maß der Erkennung)
+        quietRun: 0, // so viele Töne nahe dem Soll hintereinander als zu leise verworfen
+        quietHint: false,
         levels: [], // Pegel aller Anschläge, falls die App die Lautstärke des Spielers noch lernen muss
         notes: [], // was die Erkennung gehört, aber nicht gewertet hat (für die Diagnose)
         raw: [], // Zeiten aller Anschläge, um einen mitgehörten Klick der App zu erkennen
@@ -966,7 +991,10 @@ async function startLoop() {
         onLeak: (v, n) => {
           if (session !== fresh) return;
           fresh.leak = { v, n };
-          if (n >= 2) S.micLeak = v; // gespeichert wird am Ende der Runde
+          // Gespeichert wird am Ende der Runde. Nur aus genug Tönen; sonst verblasst ein alter Wert,
+          // damit ein einmal falsch gelernter (im Einzählen gespielt) nicht ewig sperrt.
+          if (n >= 3) S.micLeak = v;
+          else S.micLeak *= 0.5;
         },
         onOnset: (t, info) => {
           if (session !== fresh) return;
@@ -977,8 +1005,12 @@ async function startLoop() {
           fresh.heard++;
           fresh.raw.push(t);
           if (fresh.raw.length > 300) fresh.raw.shift();
-          if (info && info.level > fresh.loudest) fresh.loudest = info.level;
-          if (info && info.level) fresh.levels.push(info.level);
+          if (info && info.level > fresh.loudestRise) fresh.loudestRise = info.level;
+          fresh.quietRun = 0;
+          if (info && info.level) {
+            fresh.levels.push(info.level);
+            if (fresh.levels.length > DEV_KEEP) fresh.levels.shift();
+          }
         },
         onPending: (t) => {
           // Hörweise Bass: Die genaue Zeit kommt erst gut eine Zehntelsekunde nach dem Anschlag.
@@ -993,6 +1025,11 @@ async function startLoop() {
           const at = (info.damped !== undefined ? info.damped : info.weak) - fresh.cal;
           if (!(at >= fresh.judge.from)) return;
           fresh.pending = null; // war doch kein Ton
+          fresh.dirty = true; // „etwa … ms" nicht stehen lassen
+          if (info.why === 'leise' && info.near && ++fresh.quietRun >= QUIET_RUN && !fresh.quietHint) {
+            fresh.quietHint = true;
+            renderEval();
+          }
           if (info.damped !== undefined) fresh.damped++;
           scopeMark(fresh, at, 'weak');
           fresh.notes.push({ ...info, at });
@@ -1007,6 +1044,10 @@ async function startLoop() {
           if (lv.length > 1500) lv.splice(0, 300); // gut zwei Takte bei 40 BPM reichen
         },
         onStale: staleWorklet,
+        onDead: (why) => {
+          if (session !== fresh) return;
+          micDied(why);
+        },
       });
       fresh.mic.tempo(S.bpm);
     }
@@ -1055,7 +1096,18 @@ async function startLoop() {
   ensureTick();
 }
 
-function stopLoop() {
+// Mikrofon oder Tonausgabe sind weg (Android, Anruf, andere App): Runde beenden und sagen, warum,
+// statt still Fehlschläge zu zählen.
+function micDied(why) {
+  stopLoop(true);
+  ui.done = false;
+  ui.error = why + ' Die Runde ist beendet. Bitte noch einmal starten.';
+  renderControls();
+  renderEval();
+}
+
+// aborted: abgebrochen (Bereich gewechselt, Bildschirm aus, Fehler): zählt nicht fürs Freischalten
+function stopLoop(aborted = false) {
   if (!loop.timer) return;
   clearInterval(loop.timer);
   loop.timer = null;
@@ -1068,8 +1120,8 @@ function stopLoop() {
     if (session.mic) session.mic.stop();
     learnLoudness(session);
     const t = session.totals;
-    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, unlock: countUnlock(t), input: inputNote(session) } : null;
-    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudest, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
+    ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, unlock: aborted ? null : countUnlock(t), input: inputNote(session) } : null;
+    ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudestRise, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
     renderBars();
@@ -1081,7 +1133,7 @@ function stopLoop() {
 // Takt verdecken: Er blendet in den ersten zwei gewerteten Takten langsam aus (1 sichtbar, 0 weg).
 const COVER_BARS = 2;
 function coverShown() {
-  if (!session || !S.cover) return 1;
+  if (!session || !S.cover || session.peek) return 1;
   if (session.t0 === undefined) return 1; // Einzählen
   const f = (heardNow() - session.t0) / (COVER_BARS * BEATS * (60 / S.bpm));
   return Math.min(1, Math.max(0, 1 - f));
@@ -1113,6 +1165,8 @@ function logEvent(s, text) {
 }
 
 // Ergebnis eines Schlags im laufenden Durchgang. Beginnt ein neuer Takt, fängt es neu an.
+const DEV_KEEP = 400; // so viele Abweichungen hebt eine Runde je Liste auf
+
 function slotState(s, k, i) {
   let st = s.slots[i];
   if (!st || st.bar !== k) {
@@ -1210,7 +1264,8 @@ function drawScope() {
   const sweep = (now - start) / dur;
 
   // Zählzeiten
-  g.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+  if (!s.scopeFont) s.scopeFont = '600 11px ' + getComputedStyle(document.body).fontFamily;
+  g.font = s.scopeFont;
   g.textBaseline = 'alphabetic';
   for (let i = 0; i < BEATS; i++) {
     const x = Math.round(xf(i / BEATS)) + 0.5;
@@ -1312,8 +1367,11 @@ function applyEvent(e) {
     t.n++;
     t.sum += ms;
     t.devs.push(ms);
+    if (t.devs.length > DEV_KEEP) t.devs.shift(); // lange Runden: die letzten reichen für Median und Streuung
     const pk = posKey(tg.frac);
-    (t.byPos[pk] || (t.byPos[pk] = [])).push(ms);
+    const byPos = t.byPos[pk] || (t.byPos[pk] = []);
+    byPos.push(ms);
+    if (byPos.length > DEV_KEEP) byPos.shift();
     st.n++;
     st.sumAbs += Math.abs(ms);
     shown.n++;
@@ -1328,6 +1386,9 @@ function applyEvent(e) {
     logEvent(s, where + fmtMs(ms) + (e.ok ? ' Treffer' : ' daneben'));
   } else {
     logEvent(s, where + 'verpasst' + missReason(s, tg.t));
+    // Sonst stünde hier ewig der letzte erkannte Ton, und es sähe aus, als hinge die Anzeige.
+    s.last = { miss: true };
+    s.dirty = true;
   }
 }
 
@@ -1569,7 +1630,7 @@ function renderQuiz() {
   }));
 
   const tiles = quiz.editing ? ALL : p;
-  $('#quiz-tray').replaceChildren(...tiles.map((c) => {
+  keepFocus('#quiz-tray', 'code', () => $('#quiz-tray').replaceChildren(...tiles.map((c) => {
     const b = el('button', 'piece ' + kind(c));
     b.type = 'button';
     b.dataset.code = c;
@@ -1578,7 +1639,7 @@ function renderQuiz() {
     else b.disabled = !quiz.target || quiz.checked || !quiz.plays;
     b.append(cells(c), el('span', 'code', c));
     return b;
-  }));
+  })));
   // Nach einer falschen Antwort: gleich im Wechsel mit der richtigen Lösung üben
   const fix = $('#quiz-fix');
   const pairs = [];
@@ -1891,6 +1952,8 @@ function storeLoop(r, route) {
   S.calUnc.mic = uncertainty(r.scatter, r.n);
   S.calRoute.mic = route;
   S.micAuto = true;
+  S.micRise = null; // neu gemessen: Wie laut gespielt wird, lernt die nächste Runde neu
+  S.micLeak = 0;
   save(S);
   ui.error = null;
 }
@@ -2007,6 +2070,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
   navigator.mediaDevices.addEventListener('devicechange', () => { if (session) session.routeAt = 0; });
 }
 
+let tickFailed = false;
 // Wirft etwas im Bild-Takt, darf die Kette nicht abreißen: Sonst bleibt die Anzeige stehen, und
 // ensureTick() startet sie nie wieder (ticking bleibt true).
 function tick() {
@@ -2020,32 +2084,66 @@ function tick() {
       renderSettings();
     }
     console.error(err);
+    // einmal sichtbar melden, nicht bei jedem Bild
+    if (!tickFailed && window.rpShow) window.rpShow('Programmfehler: ' + (err && err.message ? err.message : String(err)) + '. Bitte „Neu laden" drücken und den Fehler melden.');
+    tickFailed = true;
   }
   if (loop.timer || cal || quiz.playing) requestAnimationFrame(tick);
   else ticking = false;
+}
+
+// Kommt vom Mikrofon nichts mehr an oder läuft die Tonausgabe nicht mehr, merkt das sonst niemand.
+const INPUT_GAP = 1.2; // Sekunden ohne Pegel vom Mikrofon
+function watchInput() {
+  const s = session;
+  const ctx = audio.getCtx();
+  const now = audio.now();
+  if (ctx.state !== 'running') {
+    if (s.stateBad === undefined) s.stateBad = now;
+    if (performance.now() - (s.stateBadAt || (s.stateBadAt = performance.now())) > 1500) {
+      micDied('Die Tonausgabe wurde vom System angehalten (Anruf, andere App oder Bildschirmsperre?).');
+    }
+    return;
+  }
+  s.stateBadAt = 0;
+  if (s.mode !== 'mic' || !s.mic) return;
+  // Spur beendet oder stummgeschaltet (dann kommen weiter Pegel, aber nur Stille)
+  const tracks = s.mic.stream ? s.mic.stream.getAudioTracks() : [];
+  if (tracks.length && tracks.every((tr) => tr.readyState === 'ended')) {
+    micDied('Das Mikrofon wurde beendet.');
+    return;
+  }
+  if (tracks.some((tr) => tr.muted)) {
+    if (performance.now() - (s.mutedAt || (s.mutedAt = performance.now())) > 1500) micDied('Das Mikrofon ist stummgeschaltet (vom System oder einer anderen App).');
+    return;
+  }
+  s.mutedAt = 0;
+  const lv = s.scope.lv;
+  if (!s.watchFrom) s.watchFrom = now + 1; // die ersten Pegel abwarten
+  const last = lv.length ? lv[lv.length - 1].t + s.cal : s.watchFrom;
+  if (now > s.watchFrom && now - last > INPUT_GAP) micDied('Vom Mikrofon kommt nichts mehr an.');
 }
 
 function tickBody() {
   if (loop.timer) {
     paintLoop();
     if (session && !session.routeWarn) checkRoute();
-    if (session && session.mode === 'mic') drawScope();
-    if (session) {
-      if (evalAdvance()) {
-        renderBars();
-        renderEval();
-        if (session.needSave) {
-          session.needSave = false;
-          save(S);
-        }
-      } else if (session.heard !== session.shownHeard) {
-        session.shownHeard = session.heard;
-        renderEval();
-      } else if (session.dirty) {
-        session.dirty = false;
-        renderMeter();
+    if (session) watchInput();
+    if (!session) { /* Runde eben beendet */ } else if (evalAdvance()) {
+      renderBars();
+      renderEval();
+      if (session.needSave) {
+        session.needSave = false;
+        save(S);
       }
+    } else if (session.heard !== session.shownHeard) {
+      session.shownHeard = session.heard;
+      renderEval();
+    } else if (session.dirty) {
+      session.dirty = false;
+      renderMeter();
     }
+    if (session && session.mode === 'mic') drawScope();
   }
   if (cal) calTick();
   if (quiz.playing) quizTick();
@@ -2086,9 +2184,13 @@ function pressKey(handler) {
 }
 
 $('#bar').addEventListener('click', (e) => {
-  // Beim Bewerten: ein Tipp auf den Takt deckt ihn auf oder zu
+  // Beim Bewerten: ein Tipp auf den verdeckten Takt zeigt ihn für den Rest dieser Runde
+  // (früher schaltete das die Einstellung dauerhaft um, oft aus Versehen)
   if (session) {
-    toggleCover();
+    if (S.cover && !session.peek) {
+      session.peek = true;
+      document.body.classList.remove('covered');
+    }
     return;
   }
   const slot = e.target.closest('.slot');
@@ -2191,7 +2293,7 @@ function toggleCover() {
   S.cover = !S.cover;
   save(S);
   renderControls();
-  document.body.classList.toggle('covered', !!session && S.cover);
+  document.body.classList.toggle('covered', !!session && S.cover && !session.peek);
 }
 $('#cover-toggle').addEventListener('click', toggleCover);
 
@@ -2285,15 +2387,11 @@ $('#record').addEventListener('click', () => {
     const blob = new Blob(chunks, { type });
     // Endung nach dem, was der Browser wirklich aufgenommen hat (Safari: mp4)
     const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') || type.includes('aac') ? 'm4a' : 'webm';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'rhythmus-puzzle-aufnahme.' + ext;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    ui.rec = { blob, name: 'rhythmus-puzzle-aufnahme-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.' + ext };
+    saveRecording(true); // versuchen; Android braucht dafür meist einen Fingertipp
     button.disabled = false;
     button.textContent = label;
+    renderRecSave();
   };
   try {
     rec.start();
@@ -2302,9 +2400,34 @@ $('#record').addEventListener('click', () => {
     return;
   }
   button.disabled = true;
-  button.textContent = 'Nimmt auf … spiel weiter';
+  button.textContent = 'Nimmt auf … spiel weiter. Danach erscheint „Aufnahme speichern oder teilen".';
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, REC_MS);
 });
+
+// Die fertige Aufnahme: auf dem Handy über „Teilen" (direkt in eine Nachricht), sonst herunterladen.
+async function saveRecording(auto = false) {
+  if (!ui.rec) return;
+  const file = new File([ui.rec.blob], ui.rec.name, { type: ui.rec.blob.type });
+  if (!auto && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Rhythmus-Puzzle Aufnahme' });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // abgebrochen
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(ui.rec.blob);
+  a.download = ui.rec.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function renderRecSave() {
+  $$('.rec-save').forEach((b) => { b.hidden = !ui.rec; });
+}
+$$('.rec-save').forEach((b) => b.addEventListener('click', () => saveRecording(false)));
 
 // Erkennen
 $('#quiz-play').addEventListener('click', playQuiz);
@@ -2528,7 +2651,7 @@ document.addEventListener('visibilitychange', () => {
   // z. B. wenn Android beim ersten Mal nach dem Mikrofon fragt und die App dafür kurz verlässt
   const calRunning = !!cal || startingFor.startsWith('cal:');
   cancelStart();
-  stopLoop();
+  stopLoop(true);
   if (calRunning) calAborted('Die Messung wurde abgebrochen, weil die App kurz im Hintergrund war (etwa für die Frage nach dem Mikrofon).');
   stopQuiz();
 });
