@@ -119,6 +119,28 @@ Hauptknopf über der Leiste.
 (E7, 2,6 kHz) und leise, der Rhythmus gut zwei Oktaven tiefer (A4, 440 Hz) und deutlich lauter.
 Beim Üben bleibt alles wie gehabt.
 
+**0.54 (Gesamtprüfung):**
+
+- Bass-Erkennung „eingefroren" behoben: Die Bezugslautstärke war der lauteste Ton und klang erst in
+  15 Sekunden auf die Hälfte ab; ein lauter erster Ton oder ein Handy, das nach der Stille des
+  Einzählens die Mikrofon-Lautstärke herunterregelt, sperrte dann alle folgenden Töne als „leise".
+  Jetzt ist sie der Median der letzten zwölf Töne (ältere abgeklungen), halbiert sich ohne Töne in
+  4 Sekunden, und nahe einem erwarteten Ton reicht ein Sechzehntel statt ein Fünftel. Die Sperre gegen
+  App-Töne ist nahe einem erwarteten Ton milder (dort spielt die App ihren Vorspiel-Ton). Verworfene
+  Ansätze sperren keinen echten Ton danach.
+- Die gelernte Spielerlautstärke wird jede Runde nachgeführt (geometrisches Mittel) und beim Neu-Messen
+  zurückgesetzt. Der gelernte Rest der App-Töne wird nur aus mindestens drei Tönen übernommen.
+- Werden mehrere Töne nahe dem Soll hintereinander als zu leise verworfen, erscheint ein Hinweis
+  (Handy regelt vermutlich nach). „Letzter Schlag" zeigt nach einem verpassten Ton „nicht gehört".
+- Fällt das Mikrofon aus (beendet, stummgeschaltet, Erkennung abgestürzt) oder hält das System die
+  Tonausgabe an, endet die Runde mit einer Meldung statt stummer Fehlschläge.
+- „Abbrechen" bricht einen laufenden Start ab. Ein Tipp auf den verdeckten Takt zeigt ihn nur für den
+  Rest der Runde (statt die Einstellung umzuschalten). Abgebrochene Runden zählen nicht fürs Freischalten.
+- Aufnahme zur Fehlersuche: danach „Aufnahme speichern oder teilen" (auf dem Handy über Teilen).
+- Fokus bleibt nach Auswahl per Tastatur am Knopf; „Letzter Schlag" wird nicht mehr bei jedem Ton
+  vorgelesen. Service Worker wartet höchstens 3 Sekunden aufs Netz. Listen in langen Runden begrenzt.
+  Programmfehler im Bild-Takt werden einmal sichtbar gemeldet.
+
 Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
 anders sein.
 

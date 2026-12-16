@@ -379,15 +379,36 @@ test('Bass: gespielte Töne werden trotz lauter App-Töne aus dem Lautsprecher r
   assert.ok(r.spread < 0.008, 'Streuung ' + Math.round(r.spread * 1000) + ' ms');
 });
 
-test('Bass: was viel leiser ist als die Töne beim Kalibrieren, zählt nicht und wird als zu leise gemeldet', () => {
+test('Bass: was viel leiser ist als die Töne beim Kalibrieren, zählt erst nicht, nach wenigen Sekunden wieder', () => {
   const { signal, played } = paare(0.03);
   assert.equal(compare(detect(signal, 'bass'), played).found, played.length, 'ohne Bezug werden die leisen Töne gewertet');
   const usual = lastLevels.slice().sort((a, b) => a - b)[Math.floor(lastLevels.length / 2)];
-  assert.deepEqual(detect(signal, 'bass', 'mittel', usual * 10), [], 'mit zehnmal lauterem Bezug nicht');
+  const got = detect(signal, 'bass', 'mittel', usual * 10);
+  const early = played.filter((t) => t < 2);
+  const late = played.filter((t) => t > 5.5);
+  assert.equal(compare(got.filter((t) => t < 2), early).found, 0, 'mit zehnmal lauterem Bezug anfangs nicht');
   const quiet = lastInfo.filter((m) => m.why === 'leise');
-  assert.ok(quiet.length >= played.length, 'nur ' + quiet.length + ' Meldungen „zu leise"');
+  assert.ok(quiet.length >= early.length, 'nur ' + quiet.length + ' Meldungen „zu leise"');
   assert.ok(quiet.every((m) => m.level < m.gate), 'Pegel und nötiger Pegel werden mitgemeldet');
+  // Früher blieb der zu hohe Bezug 15 Sekunden und mehr: Dann schien die Erkennung eingefroren.
+  assert.equal(compare(got.filter((t) => t > 5.5), late).found, late.length, 'der zu hohe Bezug klingt in wenigen Sekunden ab');
   assert.equal(compare(detect(signal, 'bass', 'mittel', usual), played).found, played.length, 'mit passendem Bezug wieder alle');
+});
+
+test('Bass: nach lauten ersten Tönen werden leisere weiter gewertet (Handy regelt nach)', () => {
+  // Erst zwei laute Töne, dann zwanzigmal leiser (Mikrofon-Regelung nach der Stille, -26 dB)
+  const played = [];
+  const s = silence(13);
+  for (let k = 0; k < 24; k++) {
+    const t = 0.5 + k * 0.5;
+    played.push(t);
+    bassNote(s, t, [55, 73.4, 82.4, 98][k % 4], k < 2 ? 0.6 : 0.03, t + 0.5, true); // jeder Ton endet beim nächsten
+  }
+  const plain = compare(detect(s, 'bass'), played).found;
+  const hinted = compare(detect(s, 'bass', 'mittel', 0, FS, played.map((t) => t + 0.005)), played).found;
+  // Vorher (lautester Ton als Bezug, 15 s Halbwertszeit) waren es in beiden Fällen nur die zwei lauten.
+  assert.ok(plain >= 10, 'ohne Erwartung nach einigen Sekunden wieder: ' + plain); // -26 dB brauchen etwa 8 s
+  assert.ok(hinted >= played.length - 1, 'mit erwarteten Tönen fast alle: ' + hinted);
 });
 
 test('Bass: die Empfindlichkeit „niedrig" verlangt deutlichere Anschläge als „hoch"', () => {

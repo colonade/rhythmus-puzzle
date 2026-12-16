@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.53">
+<meta name="rp-version" content="0.54">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.53">
+<link rel="stylesheet" href="css/app.css?v=0.54">
 </head>
 <body>
 <div class="app">
@@ -46,7 +46,7 @@
 <div id="eval-panel" class="eval-panel" hidden>
 <div class="meter-card">
 <div class="meter-head muted" aria-hidden="true">Letzter Schlag</div>
-<div id="meter-text" class="meter-text" aria-live="polite">–</div>
+<div id="meter-text" class="meter-text">–</div>
 <div class="meter-track" aria-hidden="true">
 <i class="meter-zone" id="meter-zone"></i>
 <i class="meter-mid"></i>
@@ -71,6 +71,7 @@
 <div class="steps" id="done-unlock-steps" aria-hidden="true"></div>
 <span id="done-unlock-text"></span>
 </div>
+<button type="button" class="btn rec-save" hidden>Aufnahme speichern oder teilen</button>
 <button type="button" id="done-back" class="link">Zurück zum Takt</button>
 </div>
 
@@ -267,6 +268,7 @@
 <p class="hint">Zeigt, was die App in der letzten bewerteten Runde registriert hat. Hilft, wenn die Bewertung nicht stimmt.</p>
 <pre id="diag" class="diag" tabindex="0"></pre>
 <button type="button" id="record" class="link">Nächste Mikrofon-Runde aufnehmen (30 Sekunden, zur Fehlersuche)</button>
+<button type="button" class="btn rec-save" hidden>Aufnahme speichern oder teilen</button>
 </div>
 
 <div class="card settings">
@@ -318,7 +320,7 @@
 <button type="button" class="switch notes-toggle" role="switch" aria-checked="false" aria-labelledby="notes-label"><i></i></button>
 </div>
 <div class="opt sw">
-<div class="opt-text"><span class="opt-label" id="cover-label">Takt verdecken</span><span class="hint">Beim Bewerten wird der Takt in den ersten zwei Takten ausgeblendet, damit du ihn auswendig spielst. Ein Tipp auf den Takt schaltet das wieder aus.</span></div>
+<div class="opt-text"><span class="opt-label" id="cover-label">Takt verdecken</span><span class="hint">Beim Bewerten wird der Takt in den ersten zwei Takten ausgeblendet, damit du ihn auswendig spielst. Ein Tipp auf den Takt zeigt ihn für den Rest der Runde.</span></div>
 <button type="button" id="cover-toggle" class="switch" role="switch" aria-checked="false" aria-labelledby="cover-label"><i></i></button>
 </div>
 <div class="opt last">
@@ -398,7 +400,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.53"></script>
-<script src="js/boot.js?v=0.53"></script>
+<script type="module" src="js/app.js?v=0.54"></script>
+<script src="js/boot.js?v=0.54"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 // der Service Worker nur ihre eigenen Adressen und ihre eigenen Caches an.
 
 const PREFIX = 'rhythmus-puzzle-';
-const CACHE = 'rhythmus-puzzle-0.53';
+const CACHE = 'rhythmus-puzzle-0.54';
 const ASSETS = [
   './',
   'index.html',
@@ -61,24 +61,31 @@ function cacheKey(url) {
   return u.href;
 }
 
+const NET_WAIT = 3000; // ms
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = cacheKey(req.url);
-    try {
-      // Immer beim Server nachfragen, ob es Neues gibt. Wichtig dort, wo der Server Dateien
-      // minutenlang zwischenspeichern lässt (GitHub Pages).
-      const res = await fetch(req, { cache: 'no-cache' });
-      if (res && res.ok) event.waitUntil(cache.put(key, res.clone()).catch(() => { /* Speicher voll: ohne Cache weiter */ }));
+    // Immer beim Server nachfragen, ob es Neues gibt. Wichtig dort, wo der Server Dateien
+    // minutenlang zwischenspeichern lässt (GitHub Pages). Die Antwort kommt auch dann in den
+    // Speicher, wenn sie zu spät kommt.
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res && res.ok) cache.put(key, res.clone()).catch(() => { /* Speicher voll: ohne Cache weiter */ });
       return res;
+    });
+    event.waitUntil(net.catch(() => { /* kein Netz */ }));
+    try {
+      // Schlechtes Netz (Proberaum, Keller): nicht ewig warten, sondern nach NET_WAIT die gespeicherte Fassung
+      return await Promise.race([net, new Promise((_, reject) => setTimeout(() => reject(new Error('langsam')), NET_WAIT))]);
     } catch (err) {
-      // Kein Netz: die zuletzt geladene Fassung. Zuerst genau diese Adresse (mit Versionsangabe),
-      // sonst dieselbe Datei aus der vorinstallierten Fassung.
+      // Kein oder langsames Netz: die zuletzt geladene Fassung. Zuerst genau diese Adresse (mit
+      // Versionsangabe), sonst dieselbe Datei aus der vorinstallierten Fassung.
       const cached = (await cache.match(key)) || (await cache.match(req, { ignoreSearch: true }));
       if (cached) return cached;
-      throw err;
+      return net; // nichts gespeichert: weiter aufs Netz warten
     }
   })());
 });
