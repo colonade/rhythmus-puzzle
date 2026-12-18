@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.54';
-import { barSvg } from './notation.js?v=0.54';
-import * as audio from './audio.js?v=0.54';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.54';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.54';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.54';
-import { startMic, SENSITIVITY } from './mic.js?v=0.54';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.54';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.55';
+import { barSvg } from './notation.js?v=0.55';
+import * as audio from './audio.js?v=0.55';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.55';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.55';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.55';
+import { startMic, SENSITIVITY } from './mic.js?v=0.55';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.55';
+import * as game from './game.js?v=0.55';
 
-const VERSION = '0.54';
+const VERSION = '0.55';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -162,17 +163,38 @@ function keepFocus(sel, attr, build) {
   if (n) n.focus({ preventScroll: true });
 }
 
+// Spielstand: Punkte, Sterne je Teil, beste Serie, Abzeichen (eigener Speicherplatz, siehe game.js)
+let G = game.load(isPiece);
+if (game.earnLimit(G, S.bpmLimit).length) game.save(G);
+
+// Drei Sterne, n davon voll; fresh: so viele davon sind eben erst dazugekommen
+function starsEl(n, fresh = 0) {
+  const box = el('span', 'stars');
+  box.setAttribute('aria-hidden', 'true');
+  for (let k = 0; k < 3; k++) box.append(el('i', 'star' + (k < n ? ' on' : '') + (k < n && k >= n - fresh ? ' new' : '')));
+  return box;
+}
+const starSay = (c) => ', ' + (G.stars[c] || 0) + ' von 3 Sternen';
+
 function renderBars() {
   $$('[data-bar-code]').forEach((n) => { n.textContent = S.bar.join(' '); });
   const evaluating = S.evalMode !== 'off';
+  const done = isDone();
   keepFocus('#bar', 'slot', () => $('#bar').replaceChildren(...S.bar.map((c, i) => {
     const b = el('button', 'slot');
     b.type = 'button';
     b.dataset.slot = String(i);
     // Der Schreib-Cursor nur beim Bauen, nicht in der Runde und nicht im Ergebnis
     b.setAttribute('aria-pressed', String(!S.single && !session && !isDone() && i === ui.active));
-    b.setAttribute('aria-label', 'Schlag ' + (i + 1) + ': ' + label(c));
+    b.setAttribute('aria-label', 'Schlag ' + (i + 1) + ': ' + label(c) + (isPiece(c) ? starSay(c) : ''));
     b.append(el('span', 'num', String(i + 1)), cells(c), el('span', 'code', label(c)));
+    // Sterne des Teils: beim Bauen und im Ergebnis (dort mit den neu gewonnenen), nicht in der Runde
+    if (!session) {
+      const news = done && ui.summary.game ? ui.summary.game.newStars[c] || 0 : 0;
+      if (isPiece(c)) b.append(starsEl(G.stars[c] || 0, news));
+      else b.append(el('span', 'stars'));
+      if (news) b.classList.add('won');
+    }
     if (evaluating) {
       // Ergebnis vom letzten Mal, als dieser Schlag gespielt wurde
       const info = slotText((session ? session.slots : ui.slots)[i]);
@@ -205,13 +227,14 @@ function slotText(st) {
 }
 
 // Ein Teil als kleiner Knopf: nur die Punkte, die Ziffern stehen in der Beschriftung für Vorleser.
-function pieceButton(c) {
+function pieceButton(c, withStars = false) {
   const b = el('button', 'piece ' + kind(c));
   b.type = 'button';
   b.dataset.code = c;
   b.title = label(c);
-  b.setAttribute('aria-label', c === REST ? 'Pause, ein Schlag ohne Anschlag' : (c.length === 3 ? 'Triole ' : 'Teil ') + c);
+  b.setAttribute('aria-label', c === REST ? 'Pause, ein Schlag ohne Anschlag' : (c.length === 3 ? 'Triole ' : 'Teil ') + c + (withStars ? starSay(c) : ''));
   b.append(cells(c));
+  if (withStars && c !== REST) b.append(starsEl(G.stars[c] || 0));
   return b;
 }
 
@@ -219,8 +242,8 @@ function renderTray() {
   const used = new Set(S.single ? [] : S.bar);
   const mark = (b) => { if (used.has(b.dataset.code)) b.classList.add('used'); return b; };
   keepFocus('.tray-card', 'code', () => {
-    $('#tray4').replaceChildren(...(S.single ? P4 : [...P4, REST]).map((c) => mark(pieceButton(c))));
-    $('#tray3').replaceChildren(...P3.map((c) => mark(pieceButton(c))));
+    $('#tray4').replaceChildren(...(S.single ? P4 : [...P4, REST]).map((c) => mark(pieceButton(c, true))));
+    $('#tray3').replaceChildren(...P3.map((c) => mark(pieceButton(c, true))));
   });
   $('#tray-used').textContent = used.size && !S.single ? 'umrandet: schon im Takt' : '';
 }
@@ -255,21 +278,22 @@ function renderControls() {
   play.classList.toggle('again', !playing && done);
   play.classList.toggle('measure', measure);
   const text = loop.timer ? 'Stopp' : playing ? 'Abbrechen' : measure ? 'Erst messen' : done ? 'Nochmal' : 'Los';
-  const sub = playing ? '' : measure ? 'etwa eine halbe Minute, danach geht es los' : playLine();
+  const sub = playing ? '' : measure ? 'etwa 30 Sekunden' : playLine();
   $('#play-text').textContent = text;
   $('#play-sub').textContent = sub;
   play.setAttribute('aria-label', sub ? text + ', ' + sub : text);
   $('#tone-toggle').setAttribute('aria-checked', String(S.tone));
   $('#cover-toggle').setAttribute('aria-checked', String(S.cover));
-  $$('#click-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.click === S.clickMode)));
+  $('#click-cycle-text').textContent = 'Klick: ' + { off: 'Aus', beat: 'Viertel', sub: 'Hi-Hat' }[S.clickMode];
+  $('#click-cycle').classList.toggle('on', S.clickMode !== 'off');
   renderTop();
 }
 
 // Was „Los" spielt: Tempo und wie bewertet wird
 function playLine() {
-  if (ui.compare) return S.bpm + ' BPM, nur anhören';
-  const mode = S.evalMode;
-  return S.bpm + ' BPM, ' + (mode === 'off' ? 'ohne Bewertung' : mode === 'mic' ? KIND_NAME[S.micKind] || 'Mikrofon' : 'Tippen');
+  if (ui.compare) return 'nur anhören';
+  const mode = S.evalMode; // das Tempo steht gleich links neben dem Knopf
+  return mode === 'off' ? 'ohne Bewertung' : mode === 'mic' ? KIND_NAME[S.micKind] || 'Mikrofon' : 'Tippen';
 }
 
 // Bewerten gewählt, aber dafür noch nicht gemessen: Dann misst „Los" erst.
@@ -306,6 +330,17 @@ function renderTop() {
   }
   $('#view-title').textContent = title;
   $('#top-info').textContent = info;
+  // Beim Bauen steht oben die Stufe; ein Tipp führt zum Fortschritt
+  const ready = ui.view === 'ueben' && !session && !isDone();
+  $('#level-chip').hidden = !ready;
+  $('#top-info').hidden = ready;
+  if (ready) {
+    const lv = game.levelOf(G.points);
+    $('#level-name').textContent = 'Stufe ' + lv.level;
+    $('#level-fill').style.width = Math.round((100 * lv.have) / lv.need) + '%';
+    $('#level-pts').textContent = lv.have + '/' + lv.need;
+    $('#level-chip').setAttribute('aria-label', 'Stufe ' + lv.level + ', ' + lv.have + ' von ' + lv.need + ' Punkten. Zum Fortschritt');
+  }
   $('#open-opts').hidden = !(ui.view === 'erkennen' || (ui.view === 'ueben' && !session && !isDone()));
 }
 
@@ -461,7 +496,92 @@ function renderEval() {
   $('#result-big').textContent = big;
   $('#result-sub').textContent = sub;
   $('#result-big').parentElement.hidden = !!session && session.countIn > 0 && !ui.error;
+  renderStreak();
   renderControls();
+}
+
+// Serie: genaue Treffer in Folge. Bei den Marken leuchtet sie kurz auf.
+let streakShown = -1;
+function renderStreak() {
+  const box = $('#streak');
+  box.hidden = !session;
+  if (!session) { streakShown = -1; return; }
+  const n = session.streak;
+  if (n === streakShown) return;
+  const grew = n > streakShown;
+  streakShown = n;
+  $('#streak-n').textContent = '×' + n;
+  box.classList.toggle('hot', n >= game.STREAK_MARKS[0]);
+  const next = game.STREAK_MARKS.find((m) => m > n);
+  const best = Math.max(G.best, session.bestStreak);
+  $('#streak-text').textContent = (next ? 'noch ' + (next - n) + ' bis ×' + next : 'stark!') + (best ? ' · beste ' + best : '');
+  if (grew && game.STREAK_MARKS.includes(n)) {
+    box.classList.remove('pop');
+    void box.offsetWidth; // Animation neu starten
+    box.classList.add('pop');
+  }
+}
+
+const ICONS = {
+  check: 'M5 12l5 5L20 7',
+  target: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
+  flame: 'M12 22c4 0 7-2.8 7-7 0-3.5-2.5-6-4-8-.4 2-1.6 3.4-3 4 0-3-1.5-6-4-9 .3 3.4-3 6-3 11 0 5 3 9 7 9z',
+  speed: 'M12 3a9 9 0 1 0 9 9M12 12l5-5',
+  star: 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z',
+};
+function iconEl(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+function badgeEl(b, on) {
+  const box = el('div', 'badge' + (on ? ' on' : ''));
+  const disc = el('span', 'badge-disc');
+  disc.append(iconEl(b.icon));
+  box.append(disc, el('span', 'badge-name', b.name));
+  box.title = b.text;
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', b.name + ': ' + b.text + (on ? ' (erreicht)' : ' (noch offen)'));
+  return box;
+}
+
+// Punkte, Stufe, neue Sterne und Abzeichen der eben gespielten Runde
+function renderDoneGame(t) {
+  const g = t.game;
+  $('#done-game').hidden = !g;
+  if (!g) return;
+  const bonus = g.hitPoints - game.POINTS.hit * t.ok;
+  $('#done-points').textContent = '+' + g.points;
+  $('#done-points-text').textContent = [game.POINTS.hit * t.ok + ' Treffer', bonus > 0 ? bonus + ' Serie' : '', g.roundPoints ? g.roundPoints + ' Runde' : ''].filter(Boolean).join(', ')
+    + (t.bestStreak ? ' · beste Serie ×' + t.bestStreak : '');
+  const lv = game.levelOf(G.points);
+  $('#done-level-fill').style.width = Math.round((100 * lv.have) / lv.need) + '%';
+  $('#done-level-text').textContent = (g.levelUp ? 'Aufgestiegen! ' : '') + 'Stufe ' + lv.level + ': ' + lv.have + ' von ' + lv.need + '. Noch ' + (lv.need - lv.have) + ' bis Stufe ' + (lv.level + 1) + '.';
+  const news = [];
+  const stars = Object.values(g.newStars).reduce((a, b) => a + b, 0);
+  if (stars) {
+    const row = el('div', 'news-row');
+    const disc = el('span', 'badge-disc');
+    disc.append(iconEl('star'));
+    row.append(disc, el('span', '', '+' + stars + (stars === 1 ? ' Stern' : ' Sterne') + ' für ' + Object.keys(g.newStars).join(', ')));
+    news.push(row);
+  }
+  for (const id of g.newBadges) {
+    const b = game.BADGES.find((x) => x.id === id);
+    const row = el('div', 'news-row');
+    const disc = el('span', 'badge-disc');
+    disc.append(iconEl(b.icon));
+    const text = el('span', '');
+    text.append(el('small', '', 'Neues Abzeichen'), el('b', '', b.name + ': ' + b.text));
+    row.append(disc, text);
+    news.push(row);
+  }
+  $('#done-news').replaceChildren(...news);
 }
 
 // Nach einer bewerteten Runde: Freischalten des Tempos und die nächsten Schritte.
@@ -469,6 +589,7 @@ function renderDone(done) {
   $('#done-panel').hidden = !done;
   if (!done) return;
   const t = ui.summary;
+  renderDoneGame(t);
   const box = $('#done-unlock');
   const freed = t.unlock && t.unlock.freed;
   box.hidden = S.bpmLimit >= BPM_MAX && !freed;
@@ -622,6 +743,11 @@ function progTile(code, mode) {
     if (v.total < PROG_MIN[mode]) b.classList.add('few');
   } else b.classList.add('empty');
   b.append(el('span', 'tile-val', txt));
+  if (mode === 'played') {
+    b.append(starsEl(G.stars[code] || 0));
+    say += starSay(code);
+    if (G.stars[code] === 3) b.classList.add('full');
+  }
   b.setAttribute('aria-label', label(code) + ': ' + say);
   return b;
 }
@@ -634,7 +760,18 @@ function progWeak(mode) {
     .map((x) => x.c);
 }
 
+function renderGame() {
+  const lv = game.levelOf(G.points);
+  $('#game-level').textContent = 'Stufe ' + lv.level;
+  $('#game-best').textContent = G.best ? 'Beste Serie ×' + G.best : '';
+  $('#game-fill').style.width = Math.round((100 * lv.have) / lv.need) + '%';
+  $('#game-text').textContent = lv.have + ' von ' + lv.need + ' Punkten, noch ' + (lv.need - lv.have) + ' bis Stufe ' + (lv.level + 1) + '. ' + game.starTotal(G) + ' von ' + ALL.length * 3 + ' Sternen.';
+  $('#badge-count').textContent = G.badges.length + ' von ' + game.BADGES.length;
+  $('#badges').replaceChildren(...game.BADGES.map((b) => badgeEl(b, G.badges.includes(b.id))));
+}
+
 function renderStats() {
+  renderGame();
   const has = (m) => ALL.some((c) => progValue(c, m));
   if (!prog.mode) prog.mode = has('played') || !has('heard') ? 'played' : 'heard';
   const mode = prog.mode;
@@ -1104,6 +1241,9 @@ async function startLoop() {
         bars: new Map(),
         slots: [], // je Schlag das Ergebnis vom letzten Durchgang
         agg: [], // je Schlag über die ganze Runde
+        streak: 0, // genaue Treffer in Folge
+        bestStreak: 0,
+        points: 0, // Punkte aus Treffern samt Serienbonus
         last: null, // der zuletzt gespielte Schlag, für die Sofort-Anzeige
         dirty: false,
         needSave: false,
@@ -1274,6 +1414,19 @@ function stopLoop(aborted = false) {
     ui.agg = session.agg;
     ui.summary = t.total + t.extra > 0 ? { ...t, mode: session.mode, unlock: aborted ? null : countUnlock(t), input: inputNote(session), bpm: S.bpm, bars: ui.barNo } : null;
     ui.done = !!ui.summary;
+    if (ui.summary) {
+      // Spielstand: je Teil zusammenzählen (ein Teil kann auf mehreren Schlägen liegen)
+      const perPiece = {};
+      S.bar.forEach((c, i) => {
+        const a = session.agg[i];
+        if (!isPiece(c) || !a) return;
+        const pp = perPiece[c] || (perPiece[c] = { ok: 0, total: 0, extra: 0 });
+        pp.ok += a.ok; pp.total += a.total; pp.extra += a.extra;
+      });
+      ui.summary.bestStreak = session.bestStreak;
+      ui.summary.game = game.settle(G, { perPiece, ok: t.ok, total: t.total, extra: t.extra, points: session.points, bestStreak: session.bestStreak, bpm: S.bpm, bpmLimit: S.bpmLimit, aborted }, ALL);
+      game.save(G);
+    }
     ui.diag = { mode: session.mode, bpm: S.bpm, bar: S.bar.join(' '), clickMode: S.clickMode, tone: S.tone, totals: { ...t }, log: session.log.slice(), micLatency: session.mic ? session.mic.inputLatency : null, kind: S.micKind, early: session.early, damped: session.damped, loudest: session.loudestRise, sens: S.sens, micRise: S.micRise, leak: session.leak, micSettings: session.mic ? session.mic.settings : null, dropouts: dropoutsSince(session.stats0) };
     session = null;
     save(S);
@@ -1504,6 +1657,7 @@ function applyEvent(e) {
   const t = s.totals;
   if (e.type === 'extra') {
     t.extra++;
+    s.streak = 0;
     // Ein Schlag knapp vor einer Zählzeit gehört zu ihr, nicht zum Schlag davor.
     const h = loop.history.find((x) => e.t >= x.t - x.beatDur / 8 && e.t < x.t + (x.beatDur * 7) / 8);
     const bar = h && h.b >= 0 ? s.bars.get(Math.floor(h.b / BEATS)) : null;
@@ -1550,9 +1704,13 @@ function applyEvent(e) {
       shown.ok++;
       aggOf(s, tg.slot).ok++;
       if (slot) slot.ok++;
-    }
+      s.streak++;
+      if (s.streak > s.bestStreak) s.bestStreak = s.streak;
+      s.points += game.hitPoints(s.streak);
+    } else s.streak = 0;
     logEvent(s, where + fmtMs(ms) + (e.ok ? ' Treffer' : ' daneben'));
   } else {
+    s.streak = 0;
     logEvent(s, where + 'verpasst' + missReason(s, tg.t));
     // Sonst stünde hier ewig der letzte erkannte Ton, und es sähe aus, als hinge die Anzeige.
     s.last = { miss: true };
@@ -1901,7 +2059,11 @@ function checkQuiz() {
   stopQuiz(); // wer schon während des Vorspielens antwortet, braucht den Rest nicht mehr
   quiz.checked = true;
   quiz.score.total++;
-  if (quiz.target.every((c, i) => heardRight(c, quiz.answer[i]))) quiz.score.ok++;
+  if (quiz.target.every((c, i) => heardRight(c, quiz.answer[i]))) {
+    quiz.score.ok++;
+    G.points += game.POINTS.heard * quiz.target.length;
+    game.save(G);
+  }
   quiz.target.forEach((c, i) => {
     const h = S.heard[c] || (S.heard[c] = { total: 0, ok: 0 });
     h.total++;
@@ -2500,11 +2662,13 @@ function toggleCover() {
 }
 $('#cover-toggle').addEventListener('click', toggleCover);
 
-$$('#click-mode button').forEach((b) => b.addEventListener('click', () => {
-  S.clickMode = b.dataset.click;
+// Stützklick: ein Knopf, der Aus, Viertel und Hi-Hat der Reihe nach durchschaltet
+$('#click-cycle').addEventListener('click', () => {
+  const order = ['off', 'beat', 'sub'];
+  S.clickMode = order[(order.indexOf(S.clickMode) + 1) % order.length];
   save(S);
   renderControls();
-}));
+});
 
 
 $$('#practice-mode button').forEach((b) => b.addEventListener('click', () => {
@@ -2764,6 +2928,7 @@ $$('[data-cal]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+$('#level-chip').addEventListener('click', () => switchView('fortschritt'));
 
 // Optionen: ein Fenster von unten, je nach Bereich das für Üben oder für Erkennen
 $('#open-opts').addEventListener('click', () => {
@@ -2931,7 +3096,10 @@ $('#view-fortschritt').addEventListener('click', (e) => {
 });
 
 $('#reset-stats').addEventListener('click', () => {
-  if (!window.confirm('Fortschritt löschen: alle Teile, die Durchgänge und die Liste der falsch erkannten?')) return;
+  if (!window.confirm('Fortschritt löschen: alle Teile, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen?')) return;
+  G = game.fresh();
+  game.earnLimit(G, S.bpmLimit);
+  game.save(G);
   S.stats = {};
   S.heard = {};
   S.mix = [];

@@ -141,6 +141,25 @@ Beim Üben bleibt alles wie gehabt.
   vorgelesen. Service Worker wartet höchstens 3 Sekunden aufs Netz. Listen in langen Runden begrenzt.
   Programmfehler im Bild-Takt werden einmal sichtbar gemeldet.
 
+**0.55 (Spielelemente):**
+
+- **Serie:** In einer bewerteten Runde zählen genaue Treffer in Folge hoch („×12"); daneben, verpasst
+  oder zu viel setzt auf 0. Bei ×10, ×25, ×50 und ×100 leuchtet die Anzeige kurz auf.
+- **Sterne je Teil** (22 Teile, also 66): aus mindestens 8 Tönen des Teils in einer Runde ein Stern ab
+  70 % genau, zwei ab 85 %, drei ab 95 % bei mindestens 80 BPM. Sterne bleiben. Sie stehen an den
+  Kacheln im Takt, an den Teilen und im Fortschritt.
+- **Punkte und Stufen:** 10 je genauem Treffer, je 10 in Folge ein Punkt mehr pro Treffer, 20 je
+  fertiger Runde (mindestens 8 Töne, nicht abgebrochen), 20 je richtig erkanntem Teil. Stufe n braucht
+  n × 500 Punkte. Die Stufe steht oben auf dem Üben-Bildschirm.
+- **Abzeichen:** Erste Runde, 100 %, Serie 25, Serie 50, 80 BPM frei, 100 BPM frei, alle Teile mit
+  Stern, zehn Teile mit drei Sternen.
+- Regeln in `public/js/game.js` (Tests: `test/game.test.mjs`). Der Spielstand liegt in einem eigenen
+  Speicherplatz (`rhythmus-puzzle.game.v1`), weil die ältere Fassung auf derselben Adresse unbekannte
+  Felder beim Speichern wegwirft.
+- Üben-Bildschirm: Stützklick (ein Knopf schaltet Aus, Viertel, Hi-Hat durch), Vorspielen und Verdecken
+  stehen wieder direkt auf dem Bildschirm; in den Optionen bleiben Noten und Messen. Tempo steht links
+  neben „Los", „Ganzer Takt / Ein Teil" klein im Takt-Feld. Bei 390×844 passt alles ohne Rollen.
+
 Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
 anders sein.
 

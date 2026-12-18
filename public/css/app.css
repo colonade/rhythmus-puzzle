@@ -707,3 +707,112 @@ dialog.setup {
 #setup-title:focus { outline: none; }
 
 #cal-back { margin-top: 4px; }
+
+/* ---------- Spielelemente (seit 0.55): Stufe, Serie, Sterne, Abzeichen ---------- */
+:root { --gold: #F6C453; --gold-ink: #946200; --gold-soft: #FBF1DC; }
+/* Sterne: drei kleine Formen, volle golden */
+.stars { display: flex; justify-content: center; gap: 2px; min-height: 10px; }
+.star {
+  width: 10px; height: 10px; background: #C9D0DE;
+  clip-path: polygon(50% 0, 62% 34%, 98% 36%, 69% 58%, 80% 93%, 50% 72%, 20% 93%, 31% 58%, 2% 36%, 38% 34%);
+}
+.star.on { background: var(--gold-ink); }
+.slot .star, .tile .star { background: #4B5D8F; }
+.slot .star.on, .tile .star.on { background: var(--gold); }
+.slot .stars { min-height: 11px; }
+.slot .star { width: 11px; height: 11px; }
+.slot.won { box-shadow: inset 0 0 0 2px var(--gold); }
+.piece { flex-direction: column; gap: 4px; }
+.piece .stars { min-height: 7px; gap: 1px; }
+.piece .star { width: 7px; height: 7px; }
+.tile.full { box-shadow: inset 0 0 0 2px var(--gold); }
+#view-ueben .slot { min-height: 96px; }
+
+/* Stufe oben auf dem Üben-Bildschirm */
+.level-chip {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink);
+  display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+}
+.level-chip[hidden] { display: none; }
+.level-chip b { font-size: 14px; font-weight: 800; white-space: nowrap; }
+.level-chip .progress { flex: 1; height: 8px; border-radius: 4px; background: var(--blue-soft); }
+.level-chip span:last-child { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.top-info[hidden] { display: none; }
+
+/* Klick, Vorspielen, Verdecken direkt auf dem Bildschirm */
+.sound-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
+.chip-btn {
+  height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink);
+  display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.chip-btn svg { flex: none; }
+.chip-btn[aria-checked="true"], .chip-btn.on { background: var(--ink); color: #FFFFFF; }
+body.judging .sound-row, body.done .sound-row { display: none; }
+
+/* Tempo links neben dem Hauptknopf */
+.go { display: flex; gap: 8px; align-items: center; }
+.go-btn { flex: 1; width: auto; min-width: 0; }
+.go-tempo { flex: none; height: 62px; padding: 0 7px; border-radius: 31px; background: var(--card); display: flex; align-items: center; gap: 2px; }
+.go-tempo button { width: 44px; height: 44px; border: 0; border-radius: 22px; background: var(--bg); color: var(--ink); font-size: 22px; font-weight: 700; }
+.go-tempo-val { width: 46px; text-align: center; line-height: 1.05; display: flex; flex-direction: column; }
+.go-tempo-val b { font-family: var(--mono); font-size: 22px; font-variant-numeric: tabular-nums; }
+.go-tempo-val span { font-size: 12px; color: var(--muted); }
+body:not([data-view="ueben"]) .go-tempo, body.judging .go-tempo { display: none; }
+.tempo-card { padding: 12px 12px 12px; }
+.tempo-card .range { margin: 0 11px -6px; }
+
+/* Serie in der Runde */
+.streak { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 16px; background: #1D2C52; color: var(--deck-muted); }
+.streak[hidden] { display: none; }
+.streak svg { flex: none; }
+.streak b { font-family: var(--mono); font-size: 34px; line-height: 1; color: #FFFFFF; min-width: 2.4em; font-variant-numeric: tabular-nums; }
+.streak.hot, .streak.hot b { color: var(--gold); }
+.streak-side { display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; }
+.streak-name { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+@media (prefers-reduced-motion: no-preference) {
+  .streak.pop b { animation: streak-pop 0.35s ease-out; }
+  @keyframes streak-pop { from { transform: scale(1.5); } to { transform: scale(1); } }
+}
+@media (max-height: 640px) {
+  .streak { padding: 4px 12px; }
+  .streak b { font-size: 26px; }
+  .streak svg { width: 22px; height: 22px; }
+}
+
+/* Ergebnis: Punkte, Stufe, Neues */
+.game-card { padding: 14px 16px; gap: 8px; font-size: 14px; }
+.game-card[hidden] { display: none; }
+.game-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.game-card .game-line b { font-family: var(--mono); font-size: 26px; color: var(--blue); }
+.game-card .game-line span { font-size: 13px; text-align: right; }
+.game-card .progress, .game-top .progress { height: 10px; border-radius: 5px; background: var(--blue-soft); }
+.news { display: flex; flex-direction: column; gap: 8px; }
+.news:empty { display: none; }
+.news-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--deck); color: #FFFFFF; font-size: 15px; font-weight: 700; }
+.news-row small { display: block; font-size: 12px; font-weight: 600; color: var(--deck-muted); }
+.news-row .badge-disc { width: 40px; height: 40px; background: var(--gold); color: var(--ink); }
+body.done .slot { min-height: 110px; }
+
+/* Fortschritt: Stufe und Abzeichen */
+.game-top { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--deck-muted); }
+.game-top .game-line b { font-size: 28px; font-weight: 800; color: #FFFFFF; }
+.game-top .progress { background: #36497D; }
+.game-top .progress i { background: var(--blue-lit); }
+.badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.badge-disc { flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--bg); color: #7A8496; box-shadow: inset 0 0 0 1.5px #C3CBDC; }
+.badge-disc svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.badge.on .badge-disc { background: var(--deck); color: var(--gold); box-shadow: none; }
+.news-row .badge-disc { box-shadow: none; }
+.badge-name { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.2; }
+.badge.on .badge-name { font-weight: 700; color: var(--ink); }
+.tile { gap: 4px; }
+/* Ganzer Takt / Ein Teil klein im Takt-Feld, der Hinweis über den Teilen */
+.seg.mini { flex: none; width: auto; grid-template-columns: auto auto; padding: 3px; gap: 2px; border-radius: 12px; background: #36497D; }
+.seg.mini button { height: 30px; padding: 0 12px; border-radius: 9px; background: transparent; color: #FFFFFF; font-size: 13px; }
+.seg.mini button[aria-pressed="true"] { background: #FFFFFF; color: var(--ink); }
+.tray-head #bar-hint { font-size: 13px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Damit Bewerten und Klang auf einem üblichen Handy (390×844) ohne Rollen sichtbar sind */
+#view-ueben { gap: 10px; }
+#view-ueben .slot { min-height: 90px; }
+.tray-card .piece { height: 40px; }
