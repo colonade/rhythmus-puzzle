@@ -4,6 +4,16 @@
 (function () {
   'use strict';
 
+  // Zurück zur neuen Bedienung (eine Ebene höher). Der Schalter steht in den Einstellungen.
+  document.addEventListener('DOMContentLoaded', function () {
+    var button = document.getElementById('ui-switch');
+    if (!button) return;
+    button.addEventListener('click', function () {
+      try { localStorage.setItem('rhythmus-puzzle.ui', 'neu'); } catch (err) { /* dann eben ohne Merken */ }
+      location.href = '../';
+    });
+  });
+
   var banner = null;
 
   // Löscht alles, was der Browser für die App zwischengespeichert hat, und lädt neu.
