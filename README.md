@@ -60,10 +60,12 @@ Die App startet danach ohne Browserleiste und läuft auch ohne Netz.
 ## GitHub Pages
 
 Die App läuft auch ohne eigenen Server. Der Ablauf in `.github/workflows/pages.yml` lässt bei jedem Push
-auf `main` oder `neu` die Tests laufen und stellt bereit: `main` unter `/`, den Zweig `neu` (solange es ihn
-gibt) unter `/neu/`. Die Fassung unter `/neu/` bekommt beim Bereitstellen eigene Cache-Namen und den
-App-Namen „Rhythmus-Puzzle (neu)"; beide teilen sich Takt, Einstellungen und Fortschritt (derselbe Speicher
-im Browser).
+auf `main` die Tests laufen und stellt bereit: `main` (neue Bedienung) unter `/`, den Zweig `alt` (alte
+Bedienung, 0.50.x) unter `/alt/`; `/neu/` leitet auf `/` um. Die Fassung unter `/alt/` bekommt beim
+Bereitstellen eigene Cache-Namen und den App-Namen „Rhythmus-Puzzle (alt)"; beide teilen sich Takt,
+Einstellungen und Fortschritt (derselbe Speicher im Browser). In den Einstellungen wechselt ein Schalter
+zwischen alter und neuer Bedienung; die Wahl wird gemerkt (`rhythmus-puzzle.ui`), und `/` schickt dann
+gleich nach `/alt/`. Nach einem Push auf `alt` den Ablauf von Hand starten (Actions › Run workflow).
 
 Einmalig im Repo auf GitHub: **Settings › Pages › Build and deployment › Source: „GitHub Actions"**.
 Für ein privates Repo braucht es dafür GitHub Pro; mit dem kostenlosen Konto muss das Repo öffentlich sein.

@@ -7,13 +7,13 @@
 <title>Rhythmus-Puzzle</title>
 <meta name="description" content="Rhythmus üben mit 22 Puzzleteilen: Takt zusammensetzen, abspielen, mitspielen und bewerten lassen, oder vorgespielte Teile erkennen.">
 <meta name="theme-color" content="#ECEFF6">
-<meta name="rp-version" content="0.55">
+<meta name="rp-version" content="0.56">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=0.55">
+<link rel="stylesheet" href="css/app.css?v=0.56">
 </head>
 <body>
 <div class="app">
@@ -291,6 +291,12 @@
 <button type="button" class="btn rec-save" hidden>Aufnahme speichern oder teilen</button>
 </div>
 
+<div class="card settings" id="ui-card" hidden>
+<h2>Bedienung</h2>
+<p class="hint">Du nutzt die neue Bedienung. Die alte gibt es weiter; Takt, Einstellungen und Fortschritt bleiben dieselben. Die Wahl merkt sich die App.</p>
+<button type="button" id="ui-switch" class="btn">Zur alten Bedienung wechseln</button>
+</div>
+
 <div class="card settings">
 <h2>Kein Ton?</h2>
 <p class="hint">Lautstärke des Geräts prüfen. Auf dem iPhone den Stummschalter an der Seite ausschalten; ältere iPhones spielen den Ton einer Webseite sonst nicht ab. Den Rhythmus selbst hörst du nur, wenn beim Üben „Vorspielen" eingeschaltet ist.</p>
@@ -409,7 +415,7 @@
 
 </div>
 <noscript><p class="hint">Rhythmus-Puzzle braucht JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=0.55"></script>
-<script src="js/boot.js?v=0.55"></script>
+<script type="module" src="js/app.js?v=0.56"></script>
+<script src="js/boot.js?v=0.56"></script>
 </body>
 </html>

@@ -1,12 +1,14 @@
 # Prüft die App und stellt sie auf GitHub Pages bereit:
-#   Zweig main  → /       (die gewohnte Fassung)
-#   Zweig neu   → /neu/   (neue Bedienung zum Ausprobieren, solange es den Zweig gibt)
+#   Zweig main  → /       (die neue Bedienung, Standard)
+#   Zweig alt   → /alt/   (die alte Bedienung, per Schalter in den Einstellungen erreichbar)
+#   /neu/ leitet auf / um (dort lief die neue Bedienung zur Probe).
+# Der Zweig alt ändert sich nur noch selten; nach einem Push dorthin den Ablauf von Hand starten.
 # Voraussetzung im Repo: Settings > Pages > Source: "GitHub Actions".
 name: GitHub Pages
 
 on:
   push:
-    branches: [main, neu]
+    branches: [main]
   # von Hand startbar im Reiter "Actions"
   workflow_dispatch:
 
@@ -32,34 +34,37 @@ jobs:
         with:
           ref: main
           path: main
-      - name: Gibt es den Zweig neu?
-        id: neu
+      - name: Gibt es den Zweig alt?
+        id: alt
         run: |
-          if git -C main ls-remote --exit-code --heads origin neu >/dev/null; then echo "da=1" >> "$GITHUB_OUTPUT"; fi
-      - name: Auschecken (neu)
-        if: steps.neu.outputs.da == '1'
+          if git -C main ls-remote --exit-code --heads origin alt >/dev/null; then echo "da=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Auschecken (alt)
+        if: steps.alt.outputs.da == '1'
         uses: actions/checkout@v5
         with:
-          ref: neu
-          path: neu
+          ref: alt
+          path: alt
       - name: Tests (main)
         working-directory: main
         run: node --test test/*.test.mjs
-      - name: Tests (neu)
-        if: steps.neu.outputs.da == '1'
-        working-directory: neu
+      - name: Tests (alt)
+        if: steps.alt.outputs.da == '1'
+        working-directory: alt
         run: node --test test/*.test.mjs
       - name: Seite zusammenstellen
         run: |
           cp -r main/public _site
-          if [ -d neu/public ]; then
-            cp -r neu/public _site/neu
+          if [ -d alt/public ]; then
+            cp -r alt/public _site/alt
             # Eigene Caches und eigener Name, damit sich beide Fassungen auf derselben Domain nicht
             # gegenseitig die Offline-Dateien löschen und als zwei Apps installierbar sind.
-            sed -i "s/'rhythmus-puzzle-/'rhythmus-neu-/g" _site/neu/sw.js _site/neu/js/boot.js
-            sed -i 's/"name": "Rhythmus-Puzzle"/"name": "Rhythmus-Puzzle (neu)"/; s/"short_name": "Rhythmus"/"short_name": "Rhythmus neu"/' _site/neu/manifest.webmanifest
-            grep -q "'rhythmus-neu-" _site/neu/sw.js
+            sed -i "s/'rhythmus-puzzle-/'rhythmus-alt-/g" _site/alt/sw.js _site/alt/js/boot.js
+            sed -i 's/"name": "Rhythmus-Puzzle"/"name": "Rhythmus-Puzzle (alt)"/; s/"short_name": "Rhythmus"/"short_name": "Rhythmus alt"/' _site/alt/manifest.webmanifest
+            grep -q "'rhythmus-alt-" _site/alt/sw.js
           fi
+          # Wer noch /neu/ aufruft, landet bei der neuen Bedienung unter /
+          mkdir -p _site/neu
+          printf '%s\n' '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../"><title>Rhythmus-Puzzle</title></head><body><p><a href="../">Weiter zum Rhythmus-Puzzle</a></p></body></html>' > _site/neu/index.html
       - name: Pages einrichten
         uses: actions/configure-pages@v5
       - name: Seite hochladen

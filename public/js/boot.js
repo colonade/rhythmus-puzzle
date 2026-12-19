@@ -4,6 +4,28 @@
 (function () {
   'use strict';
 
+  // Alte oder neue Bedienung: Die alte liegt daneben unter alt/. Wer sie gewählt hat, wird beim
+  // Öffnen dorthin geschickt (nur wenn es sie hier gibt). Der Schalter steht in den Einstellungen.
+  var UI_KEY = 'rhythmus-puzzle.ui';
+  function hasAlt() {
+    return fetch('alt/', { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; });
+  }
+  try {
+    if (localStorage.getItem(UI_KEY) === 'alt') {
+      hasAlt().then(function (ok) { if (ok) location.replace('alt/'); });
+    }
+  } catch (err) { /* Speicher gesperrt: bei der neuen bleiben */ }
+  document.addEventListener('DOMContentLoaded', function () {
+    var card = document.getElementById('ui-card');
+    var button = document.getElementById('ui-switch');
+    if (!card || !button) return;
+    hasAlt().then(function (ok) { card.hidden = !ok; });
+    button.addEventListener('click', function () {
+      try { localStorage.setItem(UI_KEY, 'alt'); } catch (err) { /* dann eben ohne Merken */ }
+      location.href = 'alt/';
+    });
+  });
+
   var banner = null;
 
   // Löscht alles, was der Browser für die App zwischengespeichert hat, und lädt neu.
