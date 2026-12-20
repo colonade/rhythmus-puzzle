@@ -162,6 +162,24 @@ Beim Üben bleibt alles wie gehabt.
   stehen wieder direkt auf dem Bildschirm; in den Optionen bleiben Noten und Messen. Tempo steht links
   neben „Los", „Ganzer Takt / Ein Teil" klein im Takt-Feld. Bei 390×844 passt alles ohne Rollen.
 
+**0.57 (Fälligkeit je Teil, erster Schritt aus der Lernforschung):**
+
+- Je Teil und Modus (Üben mit Bewertung, Erkennen) ein Fach 0 bis 5 mit Abständen von 1, 2, 4, 8 und
+  16 Tagen. Gezählt wird nur der erste Versuch an einem Tag, an dem das Teil fällig ist: gelungen ein
+  Fach weiter, misslungen eines zurück (beim Üben unter 60 % zwei). Weitere Runden am selben Tag ändern
+  das Fach nicht.
+- Beim Üben zählt ein Teil als versucht ab 8 Tönen in der Runde und als gelungen ab 90 % sauber;
+  abgebrochene Runden und Runden ohne Bewertung zählen nicht.
+- „Fällig: n" im Takt-Feld legt das nächste fällige Teil allein in den Takt; nach der Runde steht im
+  Ergebnis, ob es sitzt und wann es wiederkommt, dazu „Nächstes fälliges Teil". Ist nichts fällig, steht
+  dort „Nichts fällig".
+- „Zufall" und die Aufgaben beim Erkennen ziehen fällige und zuletzt fehlerhafte Teile dreimal so oft
+  und nie dasselbe Teil zweimal hintereinander.
+- Fortschritt: je Teil Fach, „zuletzt gelungen vor n Tagen" und wann es wieder fällig ist.
+- Regeln und alle Startwerte in `public/js/learn.js` (Tests: `test/learn.test.mjs`), eigener
+  Speicherplatz `rhythmus-puzzle.learn.v1`.
+- Beim Bauen zeigt der Takt keine Befunde der letzten Runde mehr (nur in der Runde und im Ergebnis).
+
 Die Abschnitte darunter beschreiben die Funktionen; Orte und Namen von Knöpfen können in der neuen Bedienung
 anders sein.
 

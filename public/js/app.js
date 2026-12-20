@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.56';
-import { barSvg } from './notation.js?v=0.56';
-import * as audio from './audio.js?v=0.56';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.56';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.56';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.56';
-import { startMic, SENSITIVITY } from './mic.js?v=0.56';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.56';
-import * as game from './game.js?v=0.56';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.57';
+import { barSvg } from './notation.js?v=0.57';
+import * as audio from './audio.js?v=0.57';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.57';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.57';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.57';
+import { startMic, SENSITIVITY } from './mic.js?v=0.57';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.57';
+import * as game from './game.js?v=0.57';
+import * as learn from './learn.js?v=0.57';
 
-const VERSION = '0.56';
+const VERSION = '0.57';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -167,6 +168,41 @@ function keepFocus(sel, attr, build) {
 let G = game.load(isPiece);
 if (game.earnLimit(G, S.bpmLimit).length) game.save(G);
 
+// Fälligkeit je Teil (Fächer und Abstände, siehe learn.js)
+let L = learn.load(isPiece);
+const days = (n) => (n <= 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen');
+const dueNow = (mode = 'played') => learn.dueOrder(L, mode, mode === 'heard' ? QUIZ_ALL : ALL, Date.now());
+// Läuft gerade das Abarbeiten der fälligen Teile (ein fälliges Teil allein im Takt)?
+const dueRunning = () => !!ui.dueCode && S.single && S.bar.includes(ui.dueCode) && !ui.compare;
+
+function renderDue() {
+  const n = dueNow().length;
+  const b = $('#due-go');
+  b.textContent = n ? 'Fällig: ' + n : 'Nichts fällig';
+  b.disabled = !n;
+  b.classList.toggle('on', n > 0);
+  const next = learn.nextDue(L, 'played', ALL, Date.now());
+  const say = n ? 'Fällige Teile üben (' + n + '). Es zählt der erste bewertete Versuch des Tages.'
+    : 'Heute ist nichts mehr fällig. Das nächste Teil ist ' + days(next) + ' dran.';
+  b.title = say;
+  b.setAttribute('aria-label', say);
+}
+
+// Das nächste fällige Teil allein in den Takt legen
+function goDue() {
+  const list = dueNow();
+  if (!list.length) return;
+  stopLoop(true);
+  ui.dueCode = list[0];
+  enterSingle(list[0]);
+  ui.active = 0;
+  ui.compare = null;
+  ui.done = false;
+  renderPractice();
+  barChanged();
+  window.scrollTo(0, 0);
+}
+
 // Drei Sterne, n davon voll; fresh: so viele davon sind eben erst dazugekommen
 function starsEl(n, fresh = 0) {
   const box = el('span', 'stars');
@@ -195,7 +231,7 @@ function renderBars() {
       else b.append(el('span', 'stars'));
       if (news) b.classList.add('won');
     }
-    if (evaluating) {
+    if (evaluating && (session || done)) { // Befund nur in der Runde und im Ergebnis, nicht beim Bauen
       // Ergebnis vom letzten Mal, als dieser Schlag gespielt wurde
       const info = slotText((session ? session.slots : ui.slots)[i]);
       if (info.cls) b.classList.add(info.cls);
@@ -252,7 +288,12 @@ function renderPractice() {
   $$('#practice-mode button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.single === '1') === S.single)));
   const c = ui.compare;
   $('#compare-back').hidden = !c;
-  $('#bar-hint').textContent = c
+  renderDue();
+  const dueLeft = dueRunning() ? dueNow().length : 0;
+  $('#bar-hint').textContent = dueRunning()
+    ? (S.evalMode === 'off' ? 'Fällig: ' + ui.dueCode + '. Zählt nur mit Bewertung.'
+      : dueLeft ? 'Fällig: ' + ui.dueCode + '. Die erste Runde heute zählt.' : ui.dueCode + ' ist für heute gezählt.')
+    : c
     ? (c.wrong
       ? 'Im Wechsel: Schlag 1 ist die richtige Lösung (' + c.right + '), Schlag 3 deine Antwort (' + c.wrong + ').'
       : 'Dieses Teil hast du beim Hören nicht erkannt. Es wechselt sich mit einem Schlag Pause ab.')
@@ -335,6 +376,7 @@ function renderTop() {
   $('#level-chip').hidden = !ready;
   $('#top-info').hidden = ready;
   if (ready) {
+    renderPractice(); // Hinweis und „Fällig" stimmen auch nach einer Runde
     const lv = game.levelOf(G.points);
     $('#level-name').textContent = 'Stufe ' + lv.level;
     $('#level-fill').style.width = Math.round((100 * lv.have) / lv.need) + '%';
@@ -581,6 +623,18 @@ function renderDoneGame(t) {
     row.append(disc, text);
     news.push(row);
   }
+  // Fälligkeit: was der gezählte Versuch gebracht hat
+  for (const r of t.learn || []) {
+    if (r.result === 'none') continue;
+    const row = el('div', 'news-row' + (r.result === 'down' ? ' soft' : ''));
+    const disc = el('span', 'badge-disc');
+    disc.append(iconEl(r.result === 'up' ? 'check' : 'speed'));
+    const text = el('span', '');
+    text.append(el('small', '', r.result === 'up' ? 'Sitzt, Fach ' + r.box + ' von ' + learn.BOX_MAX : 'Noch nicht sicher, Fach ' + r.box + ' von ' + learn.BOX_MAX),
+      el('b', '', r.code + ': wieder fällig ' + days(r.next)));
+    row.append(disc, text);
+    news.push(row);
+  }
   $('#done-news').replaceChildren(...news);
 }
 
@@ -625,7 +679,11 @@ function renderDone(done) {
     wb.querySelector('b').textContent = weak + ' allein üben';
   }
   $('#done-mic').hidden = !micDead;
-  const shown = [tb, wb, $('#done-mic')].filter((n) => !n.hidden).length;
+  const dueLeft = dueNow().length;
+  const nb = $('#done-next');
+  nb.hidden = micDead || !dueLeft;
+  nb.querySelector('span').textContent = dueLeft === 1 ? 'noch eines heute' : 'noch ' + dueLeft + ' heute';
+  const shown = [nb, tb, wb, $('#done-mic')].filter((n) => !n.hidden).length;
   $('.done-acts').hidden = !shown;
   $('.done-acts').classList.toggle('one', shown === 1);
 }
@@ -867,7 +925,19 @@ function renderProgDetail() {
     cmp.dataset.progCompare = worst.wrong;
     acts.append(cmp);
   }
-  box.replaceChildren(head, played, heard, acts);
+  // Fälligkeit je Modus
+  const dueText = (mode, name) => {
+    const e = L[mode][code];
+    if (mode === 'heard' && SAME_SOUND[code]) return null;
+    if (!e || (!e.last && !e.tried)) return name + ': noch kein gezählter Versuch, fällig heute.';
+    const ago = e.last ? learn.dayOf(Date.now()) - learn.dayOf(e.last) : null;
+    return name + ': Fach ' + e.box + ' von ' + learn.BOX_MAX
+      + (ago === null ? '' : ', zuletzt gelungen ' + (ago === 0 ? 'heute' : ago === 1 ? 'gestern' : 'vor ' + ago + ' Tagen'))
+      + ', wieder fällig ' + days(learn.nextFor(L, mode, code, Date.now())) + '.';
+  };
+  const due = el('div', 'due-lines');
+  for (const line of [dueText('played', 'Üben'), dueText('heard', 'Erkennen')]) if (line) due.append(el('div', 'text', line));
+  box.replaceChildren(head, played, heard, due, acts);
 }
 
 function renderProgNext() {
@@ -1424,6 +1494,10 @@ function stopLoop(aborted = false) {
         pp.ok += a.ok; pp.total += a.total; pp.extra += a.extra;
       });
       ui.summary.bestStreak = session.bestStreak;
+      if (!aborted) {
+        ui.summary.learn = learn.settleRound(L, perPiece, Date.now());
+        learn.save(L);
+      }
       ui.summary.game = game.settle(G, { perPiece, ok: t.ok, total: t.total, extra: t.extra, points: session.points, bestStreak: session.bestStreak, bpm: S.bpm, bpmLimit: S.bpmLimit, aborted }, ALL);
       game.save(G);
     }
@@ -1865,13 +1939,10 @@ function newQuiz() {
     quiz.target = null;
     return;
   }
-  // nicht zweimal hintereinander dieselbe Aufgabe
-  let next;
-  let tries = 0;
-  do {
-    next = Array.from({ length: S.quiz.len }, () => p[Math.floor(Math.random() * p.length)]);
-  } while (quiz.target && next.join() === quiz.target.join() && ++tries < 8);
-  quiz.target = next;
+  // Gewichteter Zufall: fällige und zuletzt falsch erkannte Teile öfter, nie dasselbe zweimal hintereinander
+  const now = Date.now();
+  let last = quiz.target ? quiz.target[quiz.target.length - 1] : null;
+  quiz.target = Array.from({ length: S.quiz.len }, () => (last = learn.pick(L, 'heard', p, now, last)));
 }
 
 function quizStatus() {
@@ -1942,7 +2013,9 @@ function renderQuiz() {
     $('#run-fill').style.width = Math.round(100 * pos / total) + '%';
   }
   const lenText = S.quiz.len === 1 ? '1 Teil' : S.quiz.len + ' Teile';
-  $('#quiz-caption').textContent = 'Anhören, so oft du willst. ' + S.bpm + ' BPM, ' + lenText + '.';
+  const dueHeard = dueNow('heard').length;
+  $('#quiz-caption').textContent = 'Anhören, so oft du willst. ' + S.bpm + ' BPM, ' + lenText + '. '
+    + (dueHeard ? 'Fällig: ' + dueHeard + (dueHeard === 1 ? ' Teil.' : ' Teile.') : 'Heute ist nichts mehr fällig.');
 
   const slots = $('#quiz-slots');
   slots.dataset.len = String(quiz.answer.length);
@@ -2069,7 +2142,9 @@ function checkQuiz() {
     h.total++;
     if (heardRight(c, quiz.answer[i])) h.ok++;
     else noteMix(c, quiz.answer[i]);
+    learn.attempt(L, 'heard', c, heardRight(c, quiz.answer[i]), Date.now());
   });
+  learn.save(L);
   runAnswered();
   save(S);
   renderQuiz();
@@ -2644,8 +2719,11 @@ $$('.notes-toggle').forEach((b) => b.addEventListener('click', () => {
 }));
 
 $('#shuffle').addEventListener('click', () => {
+  // Gewichteter Zufall: Fälliges und zuletzt Fehlerhaftes öfter, nie dasselbe Teil zweimal hintereinander
   const p = pool();
-  const pick = () => p[Math.floor(Math.random() * p.length)];
+  const now = Date.now();
+  let last = S.single ? S.bar.find(isPiece) : null;
+  const pick = () => (last = learn.pick(L, 'played', p, now, last));
   S.bar = S.single ? singleBar(pick()) : Array.from({ length: BEATS }, pick);
   endCompare();
   barChanged();
@@ -2964,6 +3042,8 @@ $('#done-mic').addEventListener('click', () => {
   ui.calReturn = true;
   gotoCal();
 });
+$('#done-next').addEventListener('click', goDue);
+$('#due-go').addEventListener('click', goDue);
 $('#done-weak').addEventListener('click', (e) => {
   const code = e.currentTarget.dataset.code;
   enterSingle(code);
@@ -3096,7 +3176,9 @@ $('#view-fortschritt').addEventListener('click', (e) => {
 });
 
 $('#reset-stats').addEventListener('click', () => {
-  if (!window.confirm('Fortschritt löschen: alle Teile, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen?')) return;
+  if (!window.confirm('Fortschritt löschen: alle Teile, die Fälligkeiten, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen?')) return;
+  L = learn.fresh();
+  learn.save(L);
   G = game.fresh();
   game.earnLimit(G, S.bpmLimit);
   game.save(G);
