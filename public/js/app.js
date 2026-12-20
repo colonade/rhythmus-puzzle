@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.57';
-import { barSvg } from './notation.js?v=0.57';
-import * as audio from './audio.js?v=0.57';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.57';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.57';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.57';
-import { startMic, SENSITIVITY } from './mic.js?v=0.57';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.57';
-import * as game from './game.js?v=0.57';
-import * as learn from './learn.js?v=0.57';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.57.1';
+import { barSvg } from './notation.js?v=0.57.1';
+import * as audio from './audio.js?v=0.57.1';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.57.1';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.57.1';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.57.1';
+import { startMic, SENSITIVITY } from './mic.js?v=0.57.1';
+import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.57.1';
+import * as game from './game.js?v=0.57.1';
+import * as learn from './learn.js?v=0.57.1';
 
-const VERSION = '0.57';
+const VERSION = '0.57.1';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -2189,6 +2189,23 @@ function renderMix() {
   }));
 }
 
+// Ein Teil allein zum Üben in den Takt legen (mit der gewählten Bewertung, nicht nur zum Anhören).
+// „Los" drückt man selbst.
+function practicePiece(code) {
+  stopQuiz();
+  restoreCompare();
+  enterSingle(code);
+  ui.active = 0;
+  ui.slots = [];
+  ui.last = null;
+  ui.summary = null;
+  ui.error = null;
+  save(S);
+  switchView('ueben');
+  renderPractice();
+  barChanged();
+}
+
 // Wechselt zum Üben: richtige Lösung, Pause, falsche Antwort, Pause. Läuft sofort los.
 function practiceMix(m) {
   stopQuiz();
@@ -3131,7 +3148,7 @@ $('#view-fortschritt').addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.progPlay) {
-    practiceMix({ right: t.dataset.progPlay, wrong: null });
+    practicePiece(t.dataset.progPlay);
     return;
   }
   if (t.dataset.progCompare) {
@@ -3147,7 +3164,7 @@ $('#view-fortschritt').addEventListener('click', (e) => {
       quiz.target = null;
       save(S);
       switchView('erkennen');
-    } else if (weak.length === 1) practiceMix({ right: weak[0], wrong: null });
+    } else if (weak.length === 1) practicePiece(weak[0]);
     else {
       stopQuiz();
       ui.compare = null;
