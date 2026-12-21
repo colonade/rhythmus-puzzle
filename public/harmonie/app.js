@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.0';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.1';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -61,7 +61,7 @@ function home(){
     h('h3',{},'Notennamen'),
     h('div',{class:'seg'},
       h('button',{type:'button','aria-pressed':S.opt.german?'false':'true',onclick:()=>{S.opt.german=false;setGerman(false);save();home();}},'B und B♭'),
-      h('button',{type:'button','aria-pressed':S.opt.german?'true':'false',onclick:()=>{S.opt.german=true;setGerman(true);save();home();}},'H und B')),
+      h('button',{type:'button','aria-pressed':S.opt.german?'true':'false',onclick:()=>{S.opt.german=true;setGerman(true);save();home();}},'H und B♭')),
     h('div',{class:'stats'},
       h('div',{class:'stat due'},h('b',{},String(c.due)),h('span',{},'fällig')),
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),

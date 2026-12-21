@@ -12,10 +12,11 @@ let GERMAN=false;
 export function setGerman(v){GERMAN=!!v;}
 const N=(l,a)=>({l,a});
 const pc=n=>((NAT[n.l]+n.a)%12+12)%12;
+// Zwei Schreibweisen: international (B und B♭) oder mit deutschem H (H und B♭). Ein bloßes „B" für den Ton b
+// gibt es nicht: neben E♭ und A♭ sähe es wie das internationale B aus, in Akkordsymbolen (Bm7) erst recht.
 function nm(n){
-  let base=LET[n.l], a=n.a;
-  if(GERMAN&&n.l===6){ if(a<0){base='B';a+=1;} else base='H'; }
-  return base+(a>0?'♯'.repeat(a):'♭'.repeat(-a));
+  const base=GERMAN&&n.l===6&&n.a>=0?'H':LET[n.l];
+  return base+(n.a>0?'♯'.repeat(n.a):'♭'.repeat(-n.a));
 }
 function parseDeg(tok){
   const m=/^([b#]*)(\d)$/.exec(tok); const n=+m[2]; let acc=0;
@@ -40,6 +41,11 @@ function pickRoot(toks){
   return N(0,0);
 }
 
+const hs=n=>n+(n===1?' Halbtonschritt':' Halbtonschritte');
+const TOKNAME={'1':'Grundton','b2':'kleine Sekunde','2':'große Sekunde','b3':'kleine Terz','3':'große Terz','4':'reine Quarte',
+  '#4':'übermäßige Quarte','b5':'verminderte Quinte','5':'reine Quinte','#5':'übermäßige Quinte','b6':'kleine Sexte','6':'große Sexte',
+  'bb7':'verminderte Septime','b7':'kleine Septime','7':'große Septime'};
+
 const IV=[
  ['k2','kleine Sekunde','eine','b2'],['g2','große Sekunde','eine','2'],['k3','kleine Terz','eine','b3'],
  ['g3','große Terz','eine','3'],['r4','reine Quarte','eine','4'],['tt','Tritonus','einen','#4'],
@@ -47,40 +53,55 @@ const IV=[
  ['k7','kleine Septime','eine','b7'],['g7','große Septime','eine','7'],['r8','Oktave','eine','8']
 ].map(([id,name,art,tok])=>({id,name,art,tok,semis:parseDeg(tok).semis}));
 
+// Kennung, Name, Symbol, Beschriftung im Gehör-Teil, Stufenformel, Drei- oder Vierklang, andere Schreibweisen
 const CH=[
- ['maj','Dur-Dreiklang','','Dur','1 3 5','3'],['min','Moll-Dreiklang','m','Moll','1 b3 5','3'],
- ['dim','verminderter Dreiklang','dim','vermindert','1 b3 b5','3'],['aug','übermäßiger Dreiklang','+','übermäßig','1 3 #5','3'],
- ['sus4','Sus4-Dreiklang','sus4','sus4','1 4 5','3'],
- ['maj7','Major-Septakkord','maj7','maj7','1 3 5 7','4'],['dom7','Dominantseptakkord','7','7','1 3 5 b7','4'],
- ['m7','Moll-Septakkord','m7','m7','1 b3 5 b7','4'],['m7b5','halbverminderter Septakkord','m7♭5','m7♭5','1 b3 b5 b7','4'],
- ['dim7','verminderter Septakkord','°7','°7','1 b3 b5 bb7','4'],['mmaj7','Moll-Major-Septakkord','m(maj7)','m(maj7)','1 b3 5 7','4'],
- ['6','Dur-Sextakkord','6','6','1 3 5 6','4'],['m6','Moll-Sextakkord','m6','m6','1 b3 5 6','4']
-].map(([id,name,sym,short,f,grp])=>({id,name,sym,short,f,grp,toks:f.split(' ')}));
+ ['maj','Dur-Dreiklang','','Dur','1 3 5','3',''],['min','Moll-Dreiklang','m','Moll','1 b3 5','3',''],
+ ['dim','verminderter Dreiklang','dim','vermindert','1 b3 b5','3','auch ° geschrieben'],
+ ['aug','übermäßiger Dreiklang','+','übermäßig','1 3 #5','3','auch aug geschrieben'],
+ ['sus4','Sus4-Dreiklang','sus4','sus4','1 4 5','3',''],
+ ['maj7','Major-7-Akkord','maj7','maj7','1 3 5 7','4','auch Δ oder Δ7 geschrieben; großer Septakkord'],
+ ['dom7','Dominantseptakkord','7','7 (Dominantsept)','1 3 5 b7','4',''],
+ ['m7','Moll-Septakkord','m7','m7','1 b3 5 b7','4',''],
+ ['m7b5','halbverminderter Septakkord','m7♭5','m7♭5 (halbvermindert)','1 b3 b5 b7','4','auch ø geschrieben'],
+ ['dim7','verminderter Septakkord','°7','°7 (vermindert)','1 b3 b5 bb7','4','auch dim7 geschrieben; die ♭♭7 klingt wie die große Sexte'],
+ ['mmaj7','Moll-Major-Septakkord','m(maj7)','m(maj7)','1 b3 5 7','4',''],
+ ['6','Dur-Akkord mit Sexte','6','6 (Dur mit Sexte)','1 3 5 6','4',''],['m6','Moll-Akkord mit Sexte','m6','m6 (Moll mit Sexte)','1 b3 5 6','4','']
+].map(([id,name,sym,short,f,grp,also])=>({id,name,sym,short,f,grp,also,toks:f.split(' ')}));
 
+// Kennung, Name, Stufenformel, Merkhilfe, Name mit Grundton, anderer gebräuchlicher Name
 const SC=[
- ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','die Durtonleiter'],
- ['dor','Dorisch','1 2 b3 4 5 6 b7','Moll mit großer Sexte'],
- ['phr','Phrygisch','1 b2 b3 4 5 b6 b7','Moll mit kleiner Sekunde'],
- ['lyd','Lydisch','1 2 3 #4 5 6 7','Dur mit übermäßiger Quarte'],
- ['mix','Mixolydisch','1 2 3 4 5 6 b7','Dur mit kleiner Septime'],
- ['aeo','Äolisch (natürlich Moll)','1 2 b3 4 5 b6 b7','die natürliche Molltonleiter'],
- ['lok','Lokrisch','1 b2 b3 4 b5 b6 b7','kleine Sekunde und verminderte Quinte'],
- ['hm','Harmonisch Moll','1 2 b3 4 5 b6 7','natürlich Moll mit großer Septime'],
- ['mm','Melodisch Moll','1 2 b3 4 5 6 7','Dur mit kleiner Terz'],
- ['pdur','Dur-Pentatonik','1 2 3 5 6','Dur ohne Quarte und Septime'],
- ['pmoll','Moll-Pentatonik','1 b3 4 5 b7','natürlich Moll ohne Sekunde und Sexte'],
- ['blues','Bluestonleiter','1 b3 4 b5 5 b7','Moll-Pentatonik plus verminderte Quinte']
-].map(([id,name,f,hint])=>({id,name,f,hint,toks:f.split(' ')}));
+ ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','die Durtonleiter',r=>r+'-Ionisch (= '+r+'-Dur)',''],
+ ['dor','Dorisch','1 2 b3 4 5 6 b7','Moll mit großer Sexte',null,''],
+ ['phr','Phrygisch','1 b2 b3 4 5 b6 b7','Moll mit kleiner Sekunde',null,''],
+ ['lyd','Lydisch','1 2 3 #4 5 6 7','Dur mit übermäßiger Quarte',null,''],
+ ['mix','Mixolydisch','1 2 3 4 5 6 b7','Dur mit kleiner Septime',null,''],
+ ['aeo','Äolisch (natürlich Moll)','1 2 b3 4 5 b6 b7','die natürliche (reine) Molltonleiter',r=>r+'-Äolisch (natürlich Moll)',''],
+ ['lok','Lokrisch','1 b2 b3 4 b5 b6 b7','Phrygisch mit verminderter Quinte (♭2 und ♭5)',null,''],
+ ['hm','Harmonisch Moll','1 2 b3 4 5 b6 7','natürlich Moll mit großer Septime',r=>r+'-Harmonisch-Moll',''],
+ ['mm','Melodisch Moll','1 2 b3 4 5 6 7','Dur mit kleiner Terz; hier auf- und abwärts gleich (Jazz-Moll)',r=>r+'-Melodisch-Moll','Jazz-Moll'],
+ ['pdur','Dur-Pentatonik','1 2 3 5 6','Dur ohne Quarte und Septime',null,'pentatonisch Dur'],
+ ['pmoll','Moll-Pentatonik','1 b3 4 5 b7','natürlich Moll ohne Sekunde und Sexte',null,'pentatonisch Moll'],
+ ['blues','Bluestonleiter','1 b3 4 b5 5 b7','Moll-Pentatonik plus verminderte Quinte',null,'']
+].map(([id,name,f,hint,full,also])=>({id,name,f,hint,also,full:full||(r=>r+'-'+name),toks:f.split(' ')}));
 
 const KEYS=[[N(0,0),0],[N(4,0),1],[N(1,0),2],[N(5,0),3],[N(2,0),4],[N(6,0),5],[N(3,1),6],
             [N(3,0),-1],[N(6,-1),-2],[N(2,-1),-3],[N(5,-1),-4],[N(1,-1),-5]]
   .map(([root,k])=>({root,k,id:LET[root.l]+(root.a>0?'s':root.a<0?'b':'')}));
 const SHARPS=[N(3,1),N(0,1),N(4,1),N(1,1),N(5,1),N(2,1)], FLATS=[N(6,-1),N(2,-1),N(5,-1),N(1,-1),N(4,-1),N(0,-1)];
 const sigCount=k=>k===0?'keine Vorzeichen':Math.abs(k)+' '+(k>0?'♯':'♭');
-const sigText=k=>k===0?'keine Vorzeichen':sigCount(k)+':  '+(k>0?SHARPS:FLATS).slice(0,Math.abs(k)).map(nm).join(' ');
+const sigText=k=>k===0?'keine Vorzeichen':sigCount(k)+': '+(k>0?SHARPS:FLATS).slice(0,Math.abs(k)).map(nm).join(' ');
+// Tonartname. Molltonarten klein (a-Moll). In der Schreibweise B/B♭ steht beim Ton B dabei, dass er auf
+// Deutsch H heißt: „B-Dur" liest ein deutschsprachiger Musiker sonst als B♭-Dur.
+function keyName(root,minor){
+  let n=nm(root); if(minor) n=n[0].toLowerCase()+n.slice(1);
+  n+=minor?'-Moll':'-Dur';
+  if(!GERMAN&&root.l===6&&root.a===0) n+=' (deutsch: '+(minor?'h-Moll':'H-Dur')+')';
+  return n;
+}
 const DEG=[['I','maj7','Ionisch'],['II','m7','Dorisch'],['III','m7','Phrygisch'],['IV','maj7','Lydisch'],
            ['V','7','Mixolydisch'],['VI','m7','Äolisch'],['VII','m7♭5','Lokrisch']].map(([rn,sym,mode],i)=>({rn,sym,mode,i}));
-const degChord=(key,d)=>nm(tr(key.root,String(d.i+1)))+d.sym;
+const degRoot=(key,d)=>tr(key.root,String(d.i+1));
+const degChord=(key,d)=>nm(degRoot(key,d))+d.sym;
 
 /* ================= Griffbrett ================= */
 const OPEN=[28,33,38,43], MAXF=12;           // E1 A1 D2 G2
@@ -95,6 +116,7 @@ const SPELL=ROOTS.concat([N(4,-1),N(1,1),N(4,1),N(5,1)]);
 const rootForPc=(p,tok)=>{const c=SPELL.filter(r=>pc(r)===p); return c.find(r=>!awkward(tr(r,tok)))||c[0];};
 
 /* ================= Aufgaben ================= */
+// Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge zählen.
 const THEMES={iv:'Intervalle',ch:'Drei- und Vierklänge',sc:'Tonleitern und Modi',ky:'Tonarten und Stufenakkorde'};
 const MODES={card:'Karteikarten',fret:'Griffbrett',ear:'Gehör'};
 const ITEMS=[];
@@ -103,81 +125,86 @@ function add(id,theme,mode,cid,label,gen){ITEMS.push({id,theme,mode,cid,label,ge
 function earSeq(kind,key,root){
   if(kind==='iv'){const s=IV.find(x=>x.id===key).semis; return [{m:[root],t:0,d:.8},{m:[root+s],t:.75,d:.8},{m:[root,root+s],t:1.7,d:1.5}];}
   if(kind==='ch'){const ss=semisOf(CH.find(x=>x.id===key).f); const ev=ss.map((s,i)=>({m:[root+s],t:i*.34,d:.5})); ev.push({m:ss.map(s=>root+s),t:ss.length*.34+.25,d:1.7}); return ev;}
-  if(kind==='sc'){const ss=semisOf(SC.find(x=>x.id===key).f).concat(12); return ss.map((s,i)=>({m:[root+s],t:i*.3,d:.42}));}
+  if(kind==='sc'){const ss=semisOf(SC.find(x=>x.id===key).f).concat(12); return ss.map((s,i)=>({m:[root+s],t:i*.42,d:.55}));}
   if(kind==='st'){const sm=j=>root+NAT[j%7]+12*Math.floor(j/7), chord=i=>[i,i+2,i+4,i+6].map(sm); return [{m:chord(0),t:0,d:1.2},{m:chord(+key),t:1.5,d:1.7}];}
   return [];
 }
 
 for(const v of IV){
-  const lab=()=>v.name, both=v.id==='tt'?['#4','b5']:[v.tok];
+  const lab=()=>v.name, tt=v.id==='tt', both=tt?['#4','b5']:[v.tok];
+  const info=tt?hs(6)+' · ♯4 (übermäßige Quarte) oder ♭5 (verminderte Quinte)':hs(v.semis)+' · Kurzschreibweise '+degShow(v.tok);
   if(v.id!=='r8'){
     add('iv:'+v.id+':ton','iv','card','iv:'+v.id,lab,()=>{
       const r=pickRoot(both), n=tr(r,v.tok);
-      const a=v.id==='tt'?nm(n)+' (als ♯4) oder '+nm(tr(r,'b5'))+' (als ♭5)':nm(n);
-      return {q:'Welcher Ton liegt '+v.art+' '+v.name+' über '+nm(r)+'?',a,x:v.semis+' Halbtonschritte · Stufe '+degShow(v.tok)};
+      return {q:'Welcher Ton liegt '+v.art+' '+v.name+' über '+nm(r)+'?',a:tt?nm(n)+' (als ♯4) oder '+nm(tr(r,'b5'))+' (als ♭5)':nm(n),x:info};
     });
     add('iv:'+v.id+':name','iv','card','iv:'+v.id,lab,()=>{
       const r=pickRoot(both), n=tr(r,v.tok);
-      return {q:'Welches Intervall ist '+nm(r)+' → '+nm(n)+' (aufwärts)?',a:v.name,x:v.semis+' Halbtonschritte · Stufe '+degShow(v.tok)};
+      return {q:'Welches Intervall ist '+nm(r)+' → '+nm(n)+' (aufwärts)?',a:tt?'Tritonus (hier als übermäßige Quarte, ♯4)':v.name,x:info};
     });
   }
   add('iv:'+v.id+':fret','iv','fret','iv:'+v.id,lab,()=>{
-    const p=rootPos(rnd(12),v.semis), rm=midiAt(p.s,p.f), rn=rootForPc(rm%12,v.tok), tn=awkward(tr(rn,v.tok))&&v.id==='tt'?tr(rn,'b5'):tr(rn,v.tok);
-    return {prompt:'Tippe '+v.art+' '+v.name+' über dem markierten Ton.',root:p,rootName:nm(rn),exact:rm+v.semis,
-            names:{[(rm+v.semis)%12]:nm(tn)},sol:nm(rn)+' → '+nm(tn)+' · '+v.semis+' Halbtonschritte'};
+    const p=rootPos(rnd(12),v.semis), rm=midiAt(p.s,p.f), rn=rootForPc(rm%12,v.tok), flat=tt&&awkward(tr(rn,v.tok)), tn=flat?tr(rn,'b5'):tr(rn,v.tok);
+    return {prompt:'Tippe den Ton, der genau '+v.art+' '+v.name+' höher klingt als der markierte Ton. Die Saite ist frei wählbar'+(v.id==='r8'?'.':', eine andere Oktave zählt nicht.'),
+            root:p,rootName:nm(rn),exact:rm+v.semis,names:{[(rm+v.semis)%12]:nm(tn)},
+            sol:nm(rn)+' → '+nm(tn)+(v.id==='r8'?' (eine Oktave höher)':'')+' · '+(tt?hs(6)+' · hier als '+(flat?'♭5':'♯4'):hs(v.semis))};
   });
   add('iv:'+v.id+':ear','iv','ear','iv:'+v.id,lab,()=>({
-    prompt:'Welches Intervall hörst du?',kind:'iv',root:48+rnd(13),correct:v.id,opts:IV.map(x=>({key:x.id,label:x.name}))}));
+    prompt:'Welches Intervall hörst du? Erst nacheinander aufwärts, dann zusammen.',kind:'iv',root:48+rnd(13),correct:v.id,opts:IV.map(x=>({key:x.id,label:x.name}))}));
 }
 
 for(const c of CH){
-  const lab=()=>c.name+(c.sym?' ('+c.sym+')':''), cl=r=>nm(r)+c.sym+(c.id==='maj'?' (Dur-Dreiklang)':'');
-  const tones=r=>c.toks.map(t=>nm(tr(r,t))).join('  ');
+  const lab=()=>c.name+(c.sym?' ('+c.sym+')':''), cl=r=>nm(r)+c.sym+' ('+c.name+')', also=c.also?' · '+c.also:'';
+  const tones=r=>c.toks.map(t=>nm(tr(r,t))).join(' '), n=c.toks.length-1;
   add('ch:'+c.id+':form','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
-    return {q:'Aufbau: '+lab()+'?',a:degShow(c.f),x:'Beispiel '+cl(r)+':  '+tones(r)};});
+    return {q:'Wie lautet die Stufenformel für: '+lab()+'? (Ziffern bezogen auf die Durtonleiter)',a:degShow(c.f),
+            x:c.toks.map(t=>TOKNAME[t]).join(' – ')+' · Beispiel '+nm(r)+c.sym+': '+tones(r)+also};});
   add('ch:'+c.id+':tone','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
-    return {q:'Welche Töne hat '+cl(r)+'?',a:tones(r),x:c.name+' · '+degShow(c.f)};});
+    return {q:'Welche Töne hat '+cl(r)+'?',a:tones(r),x:'Stufenformel '+degShow(c.f)+also};});
   add('ch:'+c.id+':fret','ch','fret','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks), p=rootPos(pc(r),0), names={};
-    c.toks.slice(1).forEach(t=>{const n=tr(r,t); names[pc(n)]=nm(n);});
-    return {prompt:'Tippe die Töne von '+cl(r)+'. Der Grundton ist markiert.',root:p,rootName:nm(r),
-            pcs:Object.keys(names).map(Number),names,sol:tones(r)+'  ·  '+degShow(c.f)};});
+    c.toks.slice(1).forEach(t=>{const x=tr(r,t); names[pc(x)]=nm(x);});
+    return {prompt:'Tippe die '+n+' fehlenden Töne von '+cl(r)+'. Der Grundton '+nm(r)+' ist markiert. Lage und Reihenfolge sind egal.',root:p,rootName:nm(r),
+            pcs:Object.keys(names).map(Number),names,sol:tones(r)+' · '+degShow(c.f)};});
   add('ch:'+c.id+':ear','ch','ear','ch:'+c.id,lab,()=>({
-    prompt:c.grp==='3'?'Welchen Dreiklang hörst du?':'Welchen Vierklang hörst du?',kind:'ch',root:48+rnd(10),correct:c.id,
+    prompt:(c.grp==='3'?'Welchen Dreiklang hörst du?':'Welchen Vierklang hörst du?')+' Grundstellung, erst Ton für Ton aufwärts, dann zusammen.',kind:'ch',root:48+rnd(10),correct:c.id,
     opts:CH.filter(x=>x.grp===c.grp).map(x=>({key:x.id,label:x.short}))}));
 }
 
 for(const s of SC){
-  const lab=()=>s.name, tones=r=>s.toks.map(t=>nm(tr(r,t))).join('  ');
-  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Formel: '+s.name+'?',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
-  add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Skala hat die Formel  '+degShow(s.f)+' ?',a:s.name,x:'Merkhilfe: '+s.hint}));
+  const lab=()=>s.name, tones=r=>s.toks.map(t=>nm(tr(r,t))).join(' '), n=s.toks.length-1;
+  const names=s.name+(s.also?' (auch: '+s.also+')':'');
+  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Wie lautet die Stufenformel von '+s.name+'? (Ziffern bezogen auf die Durtonleiter)',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
+  add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Tonleiter hat die Stufenformel '+degShow(s.f)+'?',a:names,x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':tone','sc','card','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks);
-    return {q:'Welche Töne hat '+nm(r)+' '+s.name+'?',a:tones(r),x:degShow(s.f)};});
-  add('sc:'+s.id+':fret','sc','fret','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks), p=rootPos(pc(r),0), names={};
-    s.toks.slice(1).forEach(t=>{const n=tr(r,t); names[pc(n)]=nm(n);});
-    return {prompt:'Tippe alle Töne von '+nm(r)+' '+s.name+'. Der Grundton ist markiert.',root:p,rootName:nm(r),
-            pcs:Object.keys(names).map(Number),names,sol:tones(r)+'  ·  '+degShow(s.f)};});
+    return {q:'Welche Töne hat '+s.full(nm(r))+'?',a:tones(r),x:'Stufenformel '+degShow(s.f)};});
+  add('sc:'+s.id+':fret','sc','fret','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks), p=rootPos(pc(r),0), nn={};
+    s.toks.slice(1).forEach(t=>{const x=tr(r,t); nn[pc(x)]=nm(x);});
+    return {prompt:'Tippe die '+n+' übrigen Töne von '+s.full(nm(r))+'. Der Grundton '+nm(r)+' ist markiert. Jeder Ton einmal, Lage und Reihenfolge sind egal.',root:p,rootName:nm(r),
+            pcs:Object.keys(nn).map(Number),names:nn,sol:tones(r)+' · '+degShow(s.f)};});
   add('sc:'+s.id+':ear','sc','ear','sc:'+s.id,lab,()=>({
-    prompt:'Welche Tonleiter hörst du?',kind:'sc',root:48+rnd(10),correct:s.id,opts:SC.map(x=>({key:x.id,label:x.name}))}));
+    prompt:'Welche Tonleiter hörst du? Aufwärts vom Grundton bis zur Oktave.',kind:'sc',root:48+rnd(10),correct:s.id,opts:SC.map(x=>({key:x.id,label:x.name}))}));
 }
 
 for(const k of KEYS){
-  const lab=()=>nm(k.root)+'-Dur', cid='ky:'+k.id;
-  add(cid+':sig','ky','card',cid,lab,()=>({q:'Welche Vorzeichen hat '+lab()+'?',a:sigText(k.k),x:'Parallele Molltonart: '+nm(tr(k.root,'6'))+'-Moll'}));
-  add(cid+':cnt','ky','card',cid,lab,()=>({q:'Welche Dur-Tonart hat '+sigCount(k.k)+'?',a:lab(),x:sigText(k.k)}));
-  add(cid+':rel','ky','card',cid,lab,()=>({q:'Welche Molltonart ist die Parallele von '+lab()+'?',a:nm(tr(k.root,'6'))+'-Moll',x:'VI. Stufe, eine kleine Terz unter dem Dur-Grundton'}));
-  add(cid+':251','ky','card',cid,lab,()=>({q:'II–V–I in '+lab()+'?',a:[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join('  –  '),x:'Dorisch – Mixolydisch – Ionisch'}));
-  add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(n=>names[pc(n)]=nm(n));
-    return {prompt:'Tippe die Grundtöne von II–V–I in '+lab()+', in dieser Reihenfolge.',root:null,ordered:ns.map(pc),names,
-            sol:[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join('  –  ')};});
+  const lab=()=>keyName(k.root,false), cid='ky:'+k.id, rel=()=>keyName(tr(k.root,'6'),true), sym=k.k>0?'♯':'♭';
+  const chords=()=>[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join(' – ');
+  add(cid+':sig','ky','card',cid,lab,()=>({q:'Wie viele und welche Vorzeichen hat '+lab()+'?',a:sigText(k.k),x:'Paralleltonart: '+rel()}));
+  add(cid+':cnt','ky','card',cid,lab,()=>({q:'Welche Dur-Tonart hat '+(k.k===0?'keine Vorzeichen':(Math.abs(k.k)===1?'ein':Math.abs(k.k))+' '+sym+' als Vorzeichen')+'?',a:lab(),x:sigText(k.k)}));
+  add(cid+':rel','ky','card',cid,lab,()=>({q:'Welche Molltonart ist die Paralleltonart von '+lab()+' (gleiche Vorzeichen)?',a:rel(),x:'VI. Stufe, eine kleine Terz unter dem Dur-Grundton'}));
+  add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Vierklänge der Kadenz II–V–I in '+lab()+'?',a:chords(),
+    x:'Passende Tonleitern: '+[DEG[1],DEG[4],DEG[0]].map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')}));
+  add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe die Grundtöne der Kadenz II–V–I in '+lab()+', in dieser Reihenfolge. Die Lage ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
 }
 for(const d of DEG){
   const lab=()=>'Stufe '+d.rn, cid='st:'+d.i;
-  add(cid+':typ','ky','card',cid,lab,()=>({q:'Stufe '+d.rn+' in Dur: welcher Vierklang, welcher Modus?',a:d.sym+'  ·  '+d.mode,x:'In C-Dur: '+degChord(KEYS[0],d)}));
+  add(cid+':typ','ky','card',cid,lab,()=>({q:'Welcher Vierklang-Typ und welche Tonleiter (Modus) gehören zur '+d.rn+'. Stufe in Dur? Gewusst nur, wenn beides stimmt.',a:d.sym+' · '+d.mode,
+    x:'In C-Dur: '+degChord(KEYS[0],d)+', '+nm(degRoot(KEYS[0],d))+'-'+d.mode}));
   add(cid+':app','ky','card',cid,lab,()=>{const k=pick(KEYS);
-    return {q:'Wie heißt der Stufenakkord '+d.rn+' in '+nm(k.root)+'-Dur?',a:degChord(k,d),x:'Dazu passt '+nm(tr(k.root,String(d.i+1)))+' '+d.mode};});
+    return {q:'Wie heißt der Vierklang auf der '+d.rn+'. Stufe von '+keyName(k.root,false)+'?',a:degChord(k,d),x:'Dazu passt '+nm(degRoot(k,d))+'-'+d.mode};});
   if(d.i>0) add(cid+':ear','ky','ear',cid,lab,()=>({
-    prompt:'Erst erklingt die I. Stufe, dann ein zweiter Akkord derselben Tonart. Welche Stufe ist der zweite?',kind:'st',root:48+rnd(8),correct:String(d.i),
-    opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+'  ('+x.sym+')'}))}));
+    prompt:'Erst erklingt der Vierklang der I. Stufe, dann ein zweiter Vierklang derselben Tonart, beide in Grundstellung. Auf welcher Stufe steht der zweite?',kind:'st',root:48+rnd(8),correct:String(d.i),
+    opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+' ('+x.sym+')'}))}));
 }
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
 
@@ -223,4 +250,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {ITEMS,IV,CH,SC,KEYS,DEG,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound};
+export {ITEMS,IV,CH,SC,KEYS,DEG,keyName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound};

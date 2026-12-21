@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, midiAt, earSeq, fresh, grade, counts, buildRound, setGerman } from '../public/harmonie/theorie.js';
+import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound, setGerman } from '../public/harmonie/theorie.js';
 
 const item = (id) => ITEMS.find((it) => it.id === id);
 
@@ -17,7 +17,9 @@ test('Jede Aufgabe lässt sich in beiden Schreibweisen oft erzeugen und ist spie
     for (const it of ITEMS) for (let i = 0; i < 60; i++) {
       const q = it.gen();
       const text = JSON.stringify(q) + it.label();
-      assert.doesNotMatch(text, /undefined|NaN|♭♭♭|♯♯/, it.id);
+      assert.doesNotMatch(text, /undefined|NaN|♭♭♭|♯♯|  /, it.id);
+      assert.doesNotMatch(text, /\b1 Halbtonschritte/, it.id);
+      if (german) assert.doesNotMatch(text.replace(/Beispiel|Bluestonleiter/g, ''), /(?<![A-Za-zäöü])B(?!♭)/, it.id + ': bloßes B in deutscher Schreibweise');
       if (it.mode === 'card') assert.ok(q.q && q.a, it.id);
       if (it.mode === 'fret') {
         if (q.root) assert.ok(q.root.s >= 0 && q.root.s < 2 && q.root.f >= 0 && q.root.f < 12, it.id);
@@ -48,18 +50,44 @@ test('Töne werden richtig buchstabiert', () => {
   setGerman(false);
   assert.equal(nm(tr(N(2, 0), '3')), 'G♯'); // große Terz über E
   assert.equal(nm(tr(N(6, -1), 'b7')), 'A♭'); // kleine Septime über B♭
-  assert.equal(sigText(3), '3 ♯:  F♯ C♯ G♯');
-  assert.equal(item('ky:Eb:sig').gen().a, '3 ♭:  B♭ E♭ A♭');
-  assert.equal(item('ky:A:rel').gen().a, 'F♯-Moll');
-  assert.equal(item('ky:Bb:251').gen().a, 'Cm7  –  F7  –  B♭maj7');
-  assert.equal(item('st:6:typ').gen().a, 'm7♭5  ·  Lokrisch');
+  assert.equal(sigText(3), '3 ♯: F♯ C♯ G♯');
+  assert.equal(item('ky:Eb:sig').gen().a, '3 ♭: B♭ E♭ A♭');
+  assert.equal(item('ky:A:rel').gen().a, 'f♯-Moll');
+  assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
+  assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch');
+  assert.equal(item('st:6:typ').gen().a, 'm7♭5 · Lokrisch');
 });
 
-test('Deutsche Schreibweise: H und B', () => {
+test('Zwei Schreibweisen: B und B♭ oder H und B♭, nie ein bloßes B für den Ton b', () => {
+  setGerman(false);
+  assert.equal(keyName(N(6, 0), false), 'B-Dur (deutsch: H-Dur)');
+  assert.equal(keyName(N(6, 0), true), 'b-Moll (deutsch: h-Moll)');
+  assert.equal(keyName(N(6, -1), false), 'B♭-Dur');
   setGerman(true);
   assert.equal(item('ky:B:sig').label(), 'H-Dur');
-  assert.equal(item('ky:Bb:251').gen().a, 'Cm7  –  F7  –  Bmaj7');
+  assert.equal(item('ky:Bb:sig').label(), 'B♭-Dur');
+  assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
+  assert.equal(item('ky:D:rel').gen().a, 'h-Moll');
+  assert.equal(item('ky:Db:rel').gen().a, 'b♭-Moll');
+  assert.equal(item('ky:F:sig').gen().a, '1 ♭: B♭');
   setGerman(false);
+});
+
+test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Lage', () => {
+  setGerman(false);
+  for (let i = 0; i < 20; i++) {
+    assert.match(item('ch:min:fret').gen().prompt, /^Tippe die 2 fehlenden Töne von \S+m \(Moll-Dreiklang\)\. Der Grundton \S+ ist markiert\. Lage und Reihenfolge sind egal\.$/);
+    assert.match(item('ch:dom7:fret').gen().prompt, /^Tippe die 3 fehlenden Töne von \S+7 \(Dominantseptakkord\)/);
+    assert.match(item('ch:min:tone').gen().q, /^Welche Töne hat \S+m \(Moll-Dreiklang\)\?$/);
+    assert.match(item('sc:dor:fret').gen().prompt, /^Tippe die 6 übrigen Töne von \S+-Dorisch\./);
+    assert.match(item('sc:pmoll:fret').gen().prompt, /^Tippe die 4 übrigen Töne von \S+-Moll-Pentatonik\./);
+    assert.match(item('iv:g7:fret').gen().prompt, /genau eine große Septime höher klingt.*eine andere Oktave zählt nicht/);
+    assert.match(item('st:2:app').gen().q, /^Wie heißt der Vierklang auf der III\. Stufe von /);
+  }
+  assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
+  assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);
+  assert.equal(item('sc:pmoll:name').gen().a, 'Moll-Pentatonik (auch: pentatonisch Moll)');
+  assert.equal(item('ky:G:cnt').gen().q, 'Welche Dur-Tonart hat ein ♯ als Vorzeichen?');
 });
 
 test('Wiederholungsplan: Aufstieg nur am fälligen Tag, Fehler führen zurück', () => {
