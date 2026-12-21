@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound } from './theorie.js?v=0.59.0';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.60.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -49,13 +49,14 @@ function chipRow(obj,names,after){
 }
 function home(){
   setNav('home'); R=null;
-  const c=counts(S), n=Math.min(ROUND,c.due+c.neu);
+  const c=counts(S), prev=buildRound(S,false), n=prev.length;
+  const nNew=prev.filter(it=>!S.items[it.id]).length, nOpen=prev.filter(it=>isOpen(S.items[it.id])).length, nRep=n-nNew-nOpen;
   let status;
-  if(n>0) status=h('p',{class:'mute small'},'Die nächste Runde: '+Math.min(c.due,ROUND)+' fällige und '+(n-Math.min(c.due,ROUND))+' neue Aufgaben.');
+  if(n>0) status=h('p',{class:'mute small'},'Die nächste Runde: '+nRep+' zum Wiederholen, '+nNew+' neu'+(nOpen?', '+nOpen+(nOpen===1?' Aufgabe, die noch nicht sitzt.':' Aufgaben, die noch nicht sitzen.'):'.'));
   else status=h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
   show(
     h('h2',{},'Was sitzt wirklich?'),
-    h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder, was nicht sitzt, schon morgen.'),
+    h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder, was nicht sitzt, schon morgen, aber nie mehr als drei solche Aufgaben pro Runde.'),
     h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
     h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
     h('div',{class:'stats'},
@@ -63,6 +64,7 @@ function home(){
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
       h('div',{class:'stat'},h('b',{},String(c.safe)),h('span',{},'sicher'))),
     status,
+    c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. Pro Runde kommen höchstens '+HARD_MAX+' davon, immer dieselben, bis sie sitzen'+(c.parked?'; '+c.parked+(c.parked===1?' wartet':' warten')+' so lange.':'.')):null,
     n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
        :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)')
   );
@@ -91,15 +93,15 @@ function next(){
 function finish(e,ok,answerText){
   if(!R.free){S.items[e.it.id]=grade(S.items[e.it.id],ok,e.retry,today());save();}
   if(!e.retry){R.done++; if(ok){R.firstOk++;R.streak++;R.best=Math.max(R.best,R.streak);} else {R.streak=0;R.missed.push({label:e.it.label(),mode:MODES[e.it.mode],a:answerText});}}
-  if(!ok&&e.tries<2) R.q.splice(Math.min(R.q.length,R.i+3),0,{it:e.it,retry:true,tries:e.tries+1});
+  if(!ok&&e.tries<1) R.q.splice(Math.min(R.q.length,R.i+3),0,{it:e.it,retry:true,tries:e.tries+1});
   R.i++; next();
 }
 function end(){
-  const c=counts(S), more=c.due+c.neu>0;
+  const c=counts(S), more=buildRound(S,false).length>0;
   show(
     h('h2',{},R.firstOk+' von '+R.total+' im ersten Versuch'),
     h('p',{class:'mute'},R.free?'Freies Üben, der Plan bleibt unverändert.':(R.best>1?'Längste Serie: '+R.best+'. ':'')+(c.nextDue!=null&&!c.due?'Nächste Wiederholung in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):'')),
-    R.missed.length?h('div',{class:'card'},h('span',{class:'tag'},'Kommt morgen wieder'),
+    R.missed.length?h('div',{class:'card'},h('span',{class:'tag'},'Sitzt noch nicht'),
       h('ul',{class:'list'},R.missed.map(m=>h('li',{},m.label+' ('+m.mode+')'+(m.a?':  '+m.a:''))))):null,
     h('div',{class:'row',style:'margin-top:18px'},
       more?h('button',{class:'btn primary',type:'button',onclick:()=>start(false)},'Noch eine Runde'):null,

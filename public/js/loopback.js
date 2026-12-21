@@ -6,7 +6,7 @@
 //
 // Reine Rechnung ohne Browser-Schnittstellen, damit sie sich in Node prüfen lässt.
 
-import { median, spread } from './judge.js?v=0.59.0';
+import { median, spread } from './judge.js?v=0.60.0';
 
 export const CHIRP_DUR = 0.04; // Sekunden
 export const CHIRP_F = [500, 8000]; // Hz, was auch ein Handylautsprecher wiedergibt
