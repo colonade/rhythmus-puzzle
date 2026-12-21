@@ -391,6 +391,11 @@ stammt aus keinem bestimmten Lehrbuch.
   1, 2, 4, 8 und 16 Tagen wieder. Ein Fehler führt zwei Fächer zurück; die Aufgabe kommt in derselben Runde
   noch einmal und am nächsten Tag wieder. Was beim allerersten Versuch sitzt, beginnt in Fach 2. Eine Runde
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
+- **Was noch nicht sitzt, wird dosiert:** Aufgaben in Fach 0 oder 1 kommen höchstens zu dritt in eine Runde,
+  und höchstens sechs sind gleichzeitig in Arbeit, immer dieselben, bis sie Fach 2 erreichen; die übrigen
+  warten. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
+  aufgefüllt. Warten schon zwölf oder mehr Aufgaben, kommen nur noch zwei neue je Runde dazu. Eine
+  misslungene Aufgabe kommt in derselben Runde genau einmal wieder.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
   zählen. Auf dem Griffbrett zählt bei Intervallen die genaue Tonhöhe, bei Akkorden und Tonleitern jeder Ton
   einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden. Wer den Grundton

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound } from '../public/harmonie/theorie.js';
+import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 const item = (id) => ITEMS.find((it) => it.id === id);
 
@@ -124,8 +124,8 @@ test('Eine Runde nimmt zuerst Fälliges und füllt mit Neuem auf', () => {
   const S = fresh();
   assert.equal(buildRound(S, false, 100).length, 10);
   const due = ITEMS.slice(0, 4);
-  for (const it of due) S.items[it.id] = { f: 1, due: 99, n: 1, ok: 1 };
-  S.items[ITEMS[4].id] = { f: 3, due: 104, n: 2, ok: 2 }; // noch nicht fällig
+  for (const it of due) S.items[it.id] = { f: 2, due: 99, n: 1, ok: 1, last: 97 };
+  S.items[ITEMS[4].id] = { f: 3, due: 104, n: 2, ok: 2, last: 100 }; // noch nicht fällig
   const round = buildRound(S, false, 100);
   assert.equal(round.length, 10);
   for (const it of due) assert.ok(round.includes(it), it.id);
@@ -140,7 +140,73 @@ test('Nur gewählte Themen und Abfragearten kommen vor; ohne Fälliges und Neues
   S.opt.modes = { card: 0, fret: 0, ear: 1 };
   const round = buildRound(S, false, 100);
   assert.ok(round.length && round.every((it) => it.theme === 'iv' && it.mode === 'ear'));
-  for (const it of ITEMS) S.items[it.id] = { f: 2, due: 200, n: 1, ok: 1 };
+  for (const it of ITEMS) S.items[it.id] = { f: 2, due: 200, n: 1, ok: 1, last: 99 };
   assert.equal(buildRound(S, false, 100).length, 0);
   assert.equal(buildRound(S, true, 100).length, 10, 'frei üben geht immer');
+});
+
+test('Was noch nicht sitzt, wird dosiert: höchstens drei pro Runde, immer dieselben, der Rest wartet', () => {
+  const S = fresh();
+  // 30 Aufgaben nicht gewusst, an verschiedenen Tagen zum ersten Mal gesehen
+  const open = ITEMS.slice(0, 30);
+  open.forEach((it, i) => { S.items[it.id] = { f: 0, due: 100, n: 1, ok: 0, t0: 90 + (i % 10), last: 100 }; });
+  const act = activeSet(S);
+  assert.equal(act.size, ACTIVE);
+  for (let k = 0; k < 20; k++) {
+    const round = buildRound(S, false, 100);
+    const hard = round.filter((it) => isOpen(S.items[it.id]));
+    assert.equal(round.length, 10);
+    assert.equal(hard.length, HARD_MAX, 'nie mehr als drei');
+    assert.ok(hard.every((it) => act.has(it.id)), 'nur aus dem, was in Arbeit ist');
+    assert.equal(round.filter((it) => !S.items[it.id]).length, 10 - HARD_MAX, 'der Rest ist neu');
+  }
+  const c = counts(S, 100);
+  assert.deepEqual([c.open, c.parked, c.due], [30, 30 - ACTIVE, ACTIVE], 'Wartendes zählt nicht als fällig');
+
+  // Sitzt eine Aufgabe (Fach 2), rückt die nächste nach
+  const first = [...act][0];
+  S.items[first] = { ...S.items[first], f: 2, due: 102 };
+  const act2 = activeSet(S);
+  assert.equal(act2.size, ACTIVE);
+  assert.ok(!act2.has(first));
+  assert.equal([...act2].filter((id) => !act.has(id)).length, 1);
+});
+
+test('Ist nichts Neues mehr da, wird mit Bekanntem aufgefüllt statt nur Ungelerntes zu fragen', () => {
+  const S = fresh();
+  ITEMS.forEach((it, i) => { S.items[it.id] = i < 20
+    ? { f: 0, due: 100, n: 2, ok: 0, t0: 95, last: 100 }
+    : { f: 3, due: 150, n: 3, ok: 3, t0: 90, last: 60 + (i % 30) }; });
+  const round = buildRound(S, false, 100);
+  assert.equal(round.length, 10);
+  assert.equal(round.filter((it) => isOpen(S.items[it.id])).length, HARD_MAX);
+  assert.equal(round.filter((it) => S.items[it.id].f >= 2).length, 10 - HARD_MAX);
+  // Auffrischen zählt nicht als fälliger Erfolg: das Fach bleibt
+  const known = round.find((it) => S.items[it.id].f >= 2);
+  assert.equal(grade(S.items[known.id], true, false, 100).f, 3);
+});
+
+test('Wer heute alles aus der Arbeitsliste erledigt hat, bekommt keine Runde nur aus Wartendem', () => {
+  const S = fresh();
+  ITEMS.forEach((it, i) => { S.items[it.id] = i < 20
+    ? { f: i < 6 ? 1 : 0, due: i < 6 ? 101 : 100, n: 2, ok: 0, t0: i < 6 ? 90 : 95, last: 100 }
+    : { f: 3, due: 150, n: 3, ok: 3, t0: 90, last: 80 }; });
+  assert.equal(buildRound(S, false, 100).length, 0, 'die sechs in Arbeit sind erst morgen fällig, der Rest wartet');
+  assert.equal(counts(S, 100).nextDue, 1);
+  assert.equal(buildRound(S, false, 101).filter((it) => isOpen(S.items[it.id])).length, HARD_MAX);
+});
+
+test('Wartet schon viel Ungelerntes, kommt nur wenig Neues dazu', () => {
+  const S = fresh();
+  ITEMS.forEach((it, i) => {
+    if (i < 20) S.items[it.id] = { f: 0, due: 100, n: 1, ok: 0, t0: 95, last: 100 }; // 6 in Arbeit, 14 warten
+    else if (i < 120) S.items[it.id] = { f: 3, due: 150, n: 3, ok: 3, t0: 90, last: 70 }; // bekannt, nicht fällig
+  });
+  for (let k = 0; k < 10; k++) {
+    const round = buildRound(S, false, 100);
+    assert.equal(round.length, 10);
+    assert.equal(round.filter((it) => isOpen(S.items[it.id])).length, HARD_MAX);
+    assert.equal(round.filter((it) => !S.items[it.id]).length, 2, 'höchstens zwei neue');
+    assert.equal(round.filter((it) => S.items[it.id] && S.items[it.id].f >= 2).length, 5);
+  }
 });

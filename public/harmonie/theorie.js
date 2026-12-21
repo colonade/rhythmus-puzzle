@@ -3,7 +3,8 @@
 // Themen: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde.
 // Abfragearten: Karteikarte, Bass-Griffbrett (E A D G, 12 Bünde), Gehör.
 // Jede Aufgabe liegt in einem Fach 0 bis 5. Gelingt sie an einem fälligen Tag, kommt sie nach
-// 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was beim allerersten
+// 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was noch nicht sitzt, wird dosiert
+// (höchstens sechs solche Aufgaben gleichzeitig in Arbeit, höchstens drei je Runde). Was beim allerersten
 // Versuch sitzt, beginnt in Fach 2. Alle Zahlen sind begründete Startwerte, keine Messwerte.
 // Der Inhalt ist allgemeine Harmonielehre und stammt aus keinem bestimmten Lehrbuch.
 
@@ -204,7 +205,7 @@ const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
 const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1}}});
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);};
 function grade(st,ok,retry,day){            // st darf undefined sein; gibt neuen Zustand zurück
-  st=st?Object.assign({},st):{f:0,due:day,n:0,ok:0};
+  st=st?Object.assign({},st):{f:0,due:day,n:0,ok:0,t0:day};
   if(!retry){
     st.n++; if(ok) st.ok++;
     if(ok){ if(st.n===1) st.f=2; else if(day>=st.due) st.f=Math.min(5,st.f+1); st.due=day+INT[st.f]; }
@@ -214,24 +215,52 @@ function grade(st,ok,retry,day){            // st darf undefined sein; gibt neue
   st.last=day; return st;
 }
 const pool=S=>ITEMS.filter(it=>S.opt.themes[it.theme]&&S.opt.modes[it.mode]);
+// Was noch nicht sitzt (Fach 0 oder 1), wird dosiert: Höchstens ACTIVE solche Aufgaben sind gleichzeitig
+// „in Arbeit", und zwar immer dieselben, bis sie Fach 2 erreichen; die übrigen warten. Pro Runde kommen
+// höchstens HARD_MAX davon vor, der Rest der Runde ist Wiederholung und Neues. Ohne diese Grenze füllt sich
+// jede Runde mit dem, was man noch nicht kann, und man rät nur noch.
+const HARD_MAX=3, ACTIVE=6, BACKLOG=12, NEW_SLOW=2;   // ab BACKLOG wartenden Aufgaben nur noch NEW_SLOW neue je Runde
+const isOpen=st=>!!st&&st.f<=1;
+function activeSet(S,p=pool(S)){
+  const key=it=>{const st=S.items[it.id]; return st.t0??st.last??0;};
+  return new Set(p.filter(it=>isOpen(S.items[it.id])).sort((a,b)=>key(a)-key(b)||(a.id<b.id?-1:1)).slice(0,ACTIVE).map(it=>it.id));
+}
 function counts(S,t=today()){
-  let due=0,neu=0,safe=0,nextDue=null;
-  for(const it of pool(S)){const st=S.items[it.id];
-    if(!st) neu++; else { if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; if(st.f>=4) safe++; }}
-  return {due,neu,safe,nextDue:nextDue===null?null:nextDue-t};
+  const p=pool(S), act=activeSet(S,p);
+  let due=0,neu=0,safe=0,open=0,parked=0,nextDue=null;
+  for(const it of p){const st=S.items[it.id];
+    if(!st){neu++; continue;}
+    if(st.f>=4) safe++;
+    if(isOpen(st)){open++; if(!act.has(it.id)){parked++; continue;}}
+    if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due;
+  }
+  return {due,neu,safe,open,parked,nextDue:nextDue===null?null:nextDue-t};
 }
 function buildRound(S,free,t=today()){
-  const p=pool(S);
-  let sel=shuffle(p.filter(it=>S.items[it.id]&&S.items[it.id].due<=t)).sort((a,b)=>S.items[a.id].due-S.items[b.id].due).slice(0,ROUND);
-  if(sel.length<ROUND){
-    const groups={};
-    for(const it of p) if(!S.items[it.id]) (groups[it.theme+it.mode]=groups[it.theme+it.mode]||[]).push(it);
-    let gl=shuffle(Object.values(groups));
-    while(sel.length<ROUND&&gl.length){
-      for(const g of gl){ if(sel.length>=ROUND) break; sel.push(g.splice(rnd(Math.min(6,g.length)),1)[0]); }
+  const p=pool(S), act=activeSet(S,p), isDue=it=>S.items[it.id]&&S.items[it.id].due<=t;
+  // 1. höchstens HARD_MAX fällige Aufgaben aus dem, was gerade in Arbeit ist (feste Reihenfolge)
+  const hard=p.filter(it=>act.has(it.id)&&isDue(it)).sort((a,b)=>S.items[b.id].f-S.items[a.id].f||(a.id<b.id?-1:1)).slice(0,HARD_MAX);
+  // 2. fällige Wiederholungen von dem, was schon einmal saß
+  let sel=hard.concat(shuffle(p.filter(it=>isDue(it)&&!isOpen(S.items[it.id]))).sort((a,b)=>S.items[a.id].due-S.items[b.id].due).slice(0,ROUND-hard.length));
+  // 3. Neues, reihum aus allen gewählten Themen und Abfragearten. Wartet schon viel Ungelerntes, kommt nur
+  //    wenig Neues dazu, damit der Berg nicht weiter wächst.
+  const parked=p.filter(it=>isOpen(S.items[it.id])&&!act.has(it.id)).length;
+  const groups={};
+  for(const it of p) if(!S.items[it.id]) (groups[it.theme+it.mode]=groups[it.theme+it.mode]||[]).push(it);
+  let gl=shuffle(Object.values(groups));
+  const addNew=limit=>{
+    while(sel.length<limit&&gl.length){
+      for(const g of gl){ if(sel.length>=limit) break; sel.push(g.splice(rnd(Math.min(6,g.length)),1)[0]); }
       gl=gl.filter(g=>g.length);
     }
+  };
+  addNew(parked>=BACKLOG?Math.min(ROUND,sel.length+NEW_SLOW):ROUND);
+  // 4. Noch Platz: mit Bekanntem auffrischen (am längsten nicht gesehen), damit die Runde gemischt bleibt
+  if(sel.length&&sel.length<ROUND){
+    const have=new Set(sel);
+    sel=sel.concat(shuffle(p.filter(it=>S.items[it.id]&&!isOpen(S.items[it.id])&&!have.has(it))).sort((a,b)=>S.items[a.id].last-S.items[b.id].last).slice(0,ROUND-sel.length));
   }
+  addNew(ROUND);   // gibt es zu wenig Bekanntes, doch mit Neuem auffüllen
   if(free&&!sel.length) sel=shuffle(p).slice(0,ROUND);
   sel=shuffle(sel);
   for(let i=1;i<sel.length;i++) if(sel[i].cid===sel[i-1].cid){
@@ -241,4 +270,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {ITEMS,IV,CH,SC,KEYS,DEG,keyName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound};
+export {ITEMS,IV,CH,SC,KEYS,DEG,keyName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
