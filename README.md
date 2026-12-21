@@ -391,7 +391,12 @@ stammt aus keinem bestimmten Lehrbuch.
   1, 2, 4, 8 und 16 Tagen wieder. Ein Fehler führt zwei Fächer zurück; die Aufgabe kommt in derselben Runde
   noch einmal und am nächsten Tag wieder. Was beim allerersten Versuch sitzt, beginnt in Fach 2. Eine Runde
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
-- Themen, Abfragearten und Notennamen (B/B♭ oder H/B) stehen auf dem Startbildschirm. Der Stand liegt in
+- Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
+  zählen. Auf dem Griffbrett zählt bei Intervallen die genaue Tonhöhe, bei Akkorden und Tonleitern jeder Ton
+  einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden.
+- Notennamen: international (B und B♭) oder mit deutschem H (H und B♭). Ein bloßes „B" für den Ton b gibt es
+  nicht, auch nicht in Akkordsymbolen; bei „B-Dur" steht in der internationalen Schreibweise „deutsch: H-Dur" dabei.
+- Themen, Abfragearten und Notennamen stehen auf dem Startbildschirm. Der Stand liegt in
   einem eigenen Speicherplatz (`rhythmus-puzzle.harmonie.v1`), getrennt vom Rhythmus-Teil, und lässt sich
   im Fortschritt als Datei sichern und laden.
 
