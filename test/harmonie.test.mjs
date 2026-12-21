@@ -85,6 +85,16 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Lage', () =
     assert.match(item('st:2:app').gen().q, /^Wie heißt der Vierklang auf der III\. Stufe von /);
   }
   assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
+  // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, ♭7 = verminderte
+  assert.equal(item('sc:ion:form').gen().a, '1 2 3 4 5 6 maj7');
+  assert.equal(item('sc:mix:form').gen().a, '1 2 3 4 5 6 7');
+  assert.equal(item('sc:hm:form').gen().a, '1 2 ♭3 4 5 ♭6 maj7');
+  assert.equal(item('sc:ion:name').gen().q, 'Welche Tonleiter hat die Stufenformel 1 2 3 4 5 6 maj7?');
+  assert.equal(item('ch:maj7:form').gen().a, '1 3 5 maj7');
+  assert.equal(item('ch:dom7:form').gen().a, '1 3 5 7');
+  assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 ♭7');
+  assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7');
+  assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7');
   assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);
   assert.equal(item('sc:pmoll:name').gen().a, 'Moll-Pentatonik (auch: pentatonisch Moll)');
   assert.equal(item('ky:G:cnt').gen().q, 'Welche Dur-Tonart hat ein ♯ als Vorzeichen?');
