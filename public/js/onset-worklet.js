@@ -200,7 +200,7 @@ class OnsetDetector extends AudioWorkletProcessor {
       if (e.data && e.data.bpm > 0) this.echo = Math.max(ECHO_MIN, Math.min(ECHO, (ECHO_SHARE * 15) / e.data.bpm));
     };
     // Die App prüft damit, ob dieser Programmteil zu ihrer Fassung passt.
-    this.port.postMessage({ ready: true, version: '0.57.1' });
+    this.port.postMessage({ ready: true, version: '0.58.0' });
     if (this.kind === 'bass') this.setupBass();
     else if (this.kind !== 'capture') this.setupHell();
     if (this.kind === 'capture' || this.capturing) this.setupCapture();

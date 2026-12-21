@@ -373,17 +373,22 @@ body.covered .paper .nb { opacity: var(--shown, 1); }
 .tabs {
   position: sticky; bottom: 0; z-index: 5;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  /* fünf Reiter; „Einstellungen" ist das längste Wort und bekommt etwas mehr Platz */
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr) minmax(0, 1fr); gap: 2px;
   background: var(--deck);
   box-shadow: 0 -6px 16px rgba(20, 33, 61, 0.18);
 }
-.tabs button {
+.tabs button, .tabs a {
   min-height: 56px; padding: 6px 2px 5px; border: 0; border-radius: 12px; background: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   font-size: 12px; font-weight: 600; color: var(--deck-muted);
 }
+.tabs a { text-decoration: none; } /* führt auf eine eigene Seite (Harmonielehre) */
 .tabs svg { width: 24px; height: 24px; }
 .tabs button[aria-current="page"] { background: #FFFFFF; color: var(--ink); font-weight: 700; }
+@media (max-width: 400px) {
+  .tabs button, .tabs a { font-size: 11px; }
+}
 
 @media (min-width: 680px) {
   .tabs { border-radius: 18px 18px 0 0; }

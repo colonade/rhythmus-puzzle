@@ -374,6 +374,30 @@ anders sein.
     antippen zeigt Datum und die falschen Teile; ein angefangener Durchgang mit „Weiter".
   - „Fortschritt löschen" löscht alles davon. Gespeichert wird nur auf dem Gerät.
 
+## Harmonielehre
+
+Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
+den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
+Paralleltonart, Stufenvierklänge, II–V–I in zwölf Tonarten). Der Inhalt ist allgemeine Harmonielehre und
+stammt aus keinem bestimmten Lehrbuch.
+
+- **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
+  Grundtöne wechseln bei jeder Abfrage.
+- **Griffbrett:** viersaitiger Bass (E A D G), 12 Bünde. Getippt werden Intervalle, Akkordtöne, Skalen oder
+  die Grundtöne von II–V–I. Jeder Tipp klingt; als gekonnt zählt nur ein Durchgang ohne Fehlgriff.
+- **Gehör:** Intervalle, Akkorde, Tonleitern und Stufen erkennen. Nach einem Fehler lassen sich die eigene
+  Antwort und die richtige direkt nacheinander anhören; was oft verwechselt wird, steht im Fortschritt.
+- **Wiederholungsplan:** Jede Aufgabe liegt in einem Fach. Gelingt sie an einem fälligen Tag, kommt sie nach
+  1, 2, 4, 8 und 16 Tagen wieder. Ein Fehler führt zwei Fächer zurück; die Aufgabe kommt in derselben Runde
+  noch einmal und am nächsten Tag wieder. Was beim allerersten Versuch sitzt, beginnt in Fach 2. Eine Runde
+  hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
+- Themen, Abfragearten und Notennamen (B/B♭ oder H/B) stehen auf dem Startbildschirm. Der Stand liegt in
+  einem eigenen Speicherplatz (`rhythmus-puzzle.harmonie.v1`), getrennt vom Rhythmus-Teil, und lässt sich
+  im Fortschritt als Datei sichern und laden.
+
+Die Seite teilt sich mit der App Schrift, Farben und die Leiste unten (`css/app.css`); eigene Klassen
+beginnen mit `h-`. Der Service Worker hält sie mit bereit, sie läuft also auch ohne Netz.
+
 ## Bekannte Grenzen
 
 - iPhone und iPad sind nicht getestet. Die App meldet ihren Ton dort als Wiedergabe an, damit ihn der
@@ -473,11 +497,14 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       fonts/                    Schrift Atkinson Hyperlegible (Next und Mono) und Notenschrift Bravura
                                 (Teilmenge, BRAVURA-OFL.txt), beide SIL Open Font License
       js/notation.js            Takt in Noten als SVG
+      harmonie/                 Harmonielehre als eigene Seite: index.html, harmonie.css,
+                                theorie.js (Aufgaben und Wiederholungsplan, ohne Oberfläche, getestet), app.js (Oberfläche)
     test/judge.test.mjs         Tests für Katalog und Bewertung
     test/calib.test.mjs         Tests für die Kalibrierung und das Prüfen gespeicherter Daten
     test/onset.test.mjs         Tests für die Anschlag-Erkennung
     test/loopback.test.mjs      Tests für das Messen ohne Spielen (nachgebaute Aufnahmen)
     test/notation.test.mjs      Tests für den Notensatz (Noten und Pausen je Stelle, Balken, Triolen jedes Teils)
+    test/harmonie.test.mjs      Tests für die Harmonielehre (Tonnamen, Aufgaben, Wiederholungsplan)
     test/fixtures/              kurze Aufnahmen eines echten E-Basses für diese Tests (CC0, siehe LIESMICH.txt)
     tools/set-version.py        trägt eine neue Versionsnummer in alle Dateien ein
 

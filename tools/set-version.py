@@ -36,10 +36,12 @@ def main():
 
     v = "?v=" + version
     # Importe zwischen den Programmdateien
-    for name in sorted(os.listdir(os.path.join(root, "js"))):
-        if not name.endswith(".js"):
+    scripts = [os.path.join("js", n) for n in sorted(os.listdir(os.path.join(root, "js")))]
+    scripts += [os.path.join("harmonie", n) for n in sorted(os.listdir(os.path.join(root, "harmonie")))]
+    for rel in scripts:
+        if not rel.endswith(".js"):
             continue
-        path = os.path.join(root, "js", name)
+        path = os.path.join(root, rel)
         text = open(path, encoding="utf-8").read()
         new = re.sub(r"(from '\./[a-z-]+\.js)(\?v=[^']*)?'", lambda m: m.group(1) + v + "'", text)
         new = re.sub(r"(new URL\('\./[a-z-]+\.js)(\?v=[^']*)?'", lambda m: m.group(1) + v + "'", new)
@@ -56,6 +58,11 @@ def main():
         (r'(href="css/app\.css)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
         (r'(src="js/boot\.js)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
         (r'(src="js/app\.js)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
+    ])
+    rewrite("harmonie/index.html", [
+        (r'(href="\.\./css/app\.css)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
+        (r'(href="harmonie\.css)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
+        (r'(src="app\.js)(\?v=[^"]*)?(")', r"\g<1>%s\g<3>" % v),
     ])
     print("Version %s eingetragen (%d Dateien geändert)." % (version, changed))
 
