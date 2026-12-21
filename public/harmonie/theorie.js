@@ -28,7 +28,10 @@ function tr(root,tok){
   const diff=((target-NAT[l])%12+12)%12;
   return N(l, diff>6?diff-12:diff);
 }
-const degShow=f=>f.replace(/b/g,'♭').replace(/#/g,'♯');
+// Anzeige der Stufen. Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, ♭7 = verminderte Septime.
+// Intern bleibt es bei 7 / b7 / bb7 (bezogen auf die Durtonleiter); nur die Anzeige ist anders.
+const SEPT={'7':'maj7','b7':'7','bb7':'♭7'};
+const degShow=f=>f.split(' ').map(t=>SEPT[t]||t.replace(/b/g,'♭').replace(/#/g,'♯')).join(' ');
 const semisOf=f=>f.split(' ').map(t=>parseDeg(t).semis);
 const ROOTS=[N(0,0),N(1,-1),N(1,0),N(2,-1),N(2,0),N(3,0),N(3,1),N(4,0),N(5,-1),N(5,0),N(6,-1),N(6,0),N(0,1)];
 const awkward=n=>Math.abs(n.a)>1||(n.a===-1&&(n.l===0||n.l===3))||(n.a===1&&(n.l===2||n.l===6));
@@ -63,7 +66,7 @@ const CH=[
  ['dom7','Dominantseptakkord','7','7 (Dominantsept)','1 3 5 b7','4',''],
  ['m7','Moll-Septakkord','m7','m7','1 b3 5 b7','4',''],
  ['m7b5','halbverminderter Septakkord','m7♭5','m7♭5 (halbvermindert)','1 b3 b5 b7','4','auch ø geschrieben'],
- ['dim7','verminderter Septakkord','°7','°7 (vermindert)','1 b3 b5 bb7','4','auch dim7 geschrieben; die ♭♭7 klingt wie die große Sexte'],
+ ['dim7','verminderter Septakkord','°7','°7 (vermindert)','1 b3 b5 bb7','4','auch dim7 geschrieben; die verminderte Septime (♭7) klingt wie die große Sexte'],
  ['mmaj7','Moll-Major-Septakkord','m(maj7)','m(maj7)','1 b3 5 7','4',''],
  ['6','Dur-Akkord mit Sexte','6','6 (Dur mit Sexte)','1 3 5 6','4',''],['m6','Moll-Akkord mit Sexte','m6','m6 (Moll mit Sexte)','1 b3 5 6','4','']
 ].map(([id,name,sym,short,f,grp,also])=>({id,name,sym,short,f,grp,also,toks:f.split(' ')}));
@@ -157,7 +160,7 @@ for(const c of CH){
   const lab=()=>c.name+(c.sym?' ('+c.sym+')':''), cl=r=>nm(r)+c.sym+' ('+c.name+')', also=c.also?' · '+c.also:'';
   const tones=r=>c.toks.map(t=>nm(tr(r,t))).join(' '), n=c.toks.length-1;
   add('ch:'+c.id+':form','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
-    return {q:'Wie lautet die Stufenformel für: '+lab()+'? (Ziffern bezogen auf die Durtonleiter)',a:degShow(c.f),
+    return {q:'Wie lautet die Stufenformel für: '+lab()+'? (bezogen auf die Durtonleiter; 7 = kleine, maj7 = große Septime)',a:degShow(c.f),
             x:c.toks.map(t=>TOKNAME[t]).join(' – ')+' · Beispiel '+nm(r)+c.sym+': '+tones(r)+also};});
   add('ch:'+c.id+':tone','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
     return {q:'Welche Töne hat '+cl(r)+'?',a:tones(r),x:'Stufenformel '+degShow(c.f)+also};});
@@ -173,7 +176,7 @@ for(const c of CH){
 for(const s of SC){
   const lab=()=>s.name, tones=r=>s.toks.map(t=>nm(tr(r,t))).join(' '), n=s.toks.length-1;
   const names=s.name+(s.also?' (auch: '+s.also+')':'');
-  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Wie lautet die Stufenformel von '+s.name+'? (Ziffern bezogen auf die Durtonleiter)',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
+  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Wie lautet die Stufenformel von '+s.name+'? (bezogen auf die Durtonleiter; 7 = kleine, maj7 = große Septime)',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Tonleiter hat die Stufenformel '+degShow(s.f)+'?',a:names,x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':tone','sc','card','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks);
     return {q:'Welche Töne hat '+s.full(nm(r))+'?',a:tones(r),x:'Stufenformel '+degShow(s.f)};});
