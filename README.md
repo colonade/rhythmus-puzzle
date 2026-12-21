@@ -393,7 +393,9 @@ stammt aus keinem bestimmten Lehrbuch.
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
   zählen. Auf dem Griffbrett zählt bei Intervallen die genaue Tonhöhe, bei Akkorden und Tonleitern jeder Ton
-  einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden.
+  einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden. Wer den Grundton
+  in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach der
+  Aufgabe erscheinen dieselben Töne in allen Lagen.
 - Notennamen: international (B und B♭) oder mit deutschem H (H und B♭). Ein bloßes „B" für den Ton b gibt es
   nicht, auch nicht in Akkordsymbolen; bei „B-Dur" steht in der internationalen Schreibweise „deutsch: H-Dur" dabei.
 - Themen, Abfragearten und Notennamen stehen auf dem Startbildschirm. Der Stand liegt in
