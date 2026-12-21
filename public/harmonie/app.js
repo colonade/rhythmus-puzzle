@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.1';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.2';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -178,7 +178,7 @@ function renderFret(e,q){
     let hit=false;
     if(q.exact!=null) hit=m===q.exact;
     else if(q.ordered) hit=p===q.ordered[step];
-    else { if(p===rootPc) return; hit=q.pcs.includes(p); }
+    else { if(p===rootPc){ fbd.mark(st,f,'root',q.rootName); return; } hit=q.pcs.includes(p); }   // Grundton in jeder Lage: zeigen, zählt nicht
     if(!hit){ wrong++; if(!fbd.has(st,f)){fbd.mark(st,f,'bad','×'); setTimeout(()=>fbd.unmark(st,f),600);} return; }
     fbd.mark(st,f,'ok',q.names[p]);
     if(q.exact!=null) return complete(false);
@@ -188,7 +188,10 @@ function renderFret(e,q){
   if(q.root) fbd.mark(q.root.s,q.root.f,'root',q.rootName);
   function complete(gaveUp){
     done=true; const ok=!gaveUp&&wrong===0;
-    if(gaveUp||wrong){                       // Lösung in der Lage rund um den Grundton zeigen
+    if(q.pcs){                               // Akkord oder Tonleiter: danach dieselben Töne in allen Lagen zeigen
+      for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){const pp=midiAt(st,f)%12; if(fbd.has(st,f)) continue;
+        if(pp===rootPc) fbd.mark(st,f,'root',q.rootName); else if(q.pcs.includes(pp)) fbd.mark(st,f,'sol',q.names[pp]);}
+    } else if(gaveUp||wrong){                // Intervall oder Grundtöne: Lösung zeigen
       const want=q.exact!=null?null:(q.ordered||q.pcs);
       for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){const m=midiAt(st,f); if(fbd.has(st,f)) continue;
         if(q.exact!=null?m===q.exact:want.includes(m%12)&&(!q.root||Math.abs(f-q.root.f)<=3)&&(q.root||f<=5)) fbd.mark(st,f,'sol',q.names[m%12]);}
@@ -196,6 +199,7 @@ function renderFret(e,q){
     give.hidden=true;
     fb.replaceChildren(
       h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig, ohne Fehlgriff.':gaveUp?'Lösung:':wrong+(wrong===1?' Fehlgriff.':' Fehlgriffe.')),
+      q.pcs?h('p',{class:'mute small'},'Die Kreise zeigen dieselben Töne in allen Lagen. Jede davon zählt.'):null,
       h('p',{class:'small'},q.sol),
       h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol)},'Weiter'));
   }
