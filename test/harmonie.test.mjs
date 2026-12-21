@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound, setGerman } from '../public/harmonie/theorie.js';
+import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound } from '../public/harmonie/theorie.js';
 
 const item = (id) => ITEMS.find((it) => it.id === id);
 
@@ -11,15 +11,14 @@ test('Jede Aufgabe hat eine eigene Kennung, alle Themen und Abfragearten sind be
   }
 });
 
-test('Jede Aufgabe lässt sich in beiden Schreibweisen oft erzeugen und ist spielbar', () => {
-  for (const german of [false, true]) {
-    setGerman(german);
+test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
+  {
     for (const it of ITEMS) for (let i = 0; i < 60; i++) {
       const q = it.gen();
       const text = JSON.stringify(q) + it.label();
       assert.doesNotMatch(text, /undefined|NaN|♭♭♭|♯♯|  /, it.id);
       assert.doesNotMatch(text, /\b1 Halbtonschritte/, it.id);
-      if (german) assert.doesNotMatch(text.replace(/Beispiel|Bluestonleiter/g, ''), /(?<![A-Za-zäöü])B(?!♭)/, it.id + ': bloßes B in deutscher Schreibweise');
+      assert.doesNotMatch(text.replace(/Harmonisch/g, ''), /(?<![A-Za-zäöüÄÖÜ])H(?![a-zäöü])/, it.id + ': ein H wird nie geschrieben');
       if (it.mode === 'card') assert.ok(q.q && q.a, it.id);
       if (it.mode === 'fret') {
         if (q.root) assert.ok(q.root.s >= 0 && q.root.s < 2 && q.root.f >= 0 && q.root.f < 12, it.id);
@@ -43,38 +42,41 @@ test('Jede Aufgabe lässt sich in beiden Schreibweisen oft erzeugen und ist spie
       }
     }
   }
-  setGerman(false);
 });
 
 test('Töne werden richtig buchstabiert', () => {
-  setGerman(false);
   assert.equal(nm(tr(N(2, 0), '3')), 'G♯'); // große Terz über E
   assert.equal(nm(tr(N(6, -1), 'b7')), 'A♭'); // kleine Septime über B♭
   assert.equal(sigText(3), '3 ♯: F♯ C♯ G♯');
   assert.equal(item('ky:Eb:sig').gen().a, '3 ♭: B♭ E♭ A♭');
-  assert.equal(item('ky:A:rel').gen().a, 'f♯-Moll');
+  assert.equal(item('ky:A:rel').gen().a, 'F♯-Moll');
   assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
   assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch');
-  assert.equal(item('st:6:typ').gen().a, 'm7♭5 · Lokrisch');
+  assert.equal(item('st:6:typ').gen().a, 'm7/♭5 · Lokrisch');
 });
 
-test('Zwei Schreibweisen: B und B♭ oder H und B♭, nie ein bloßes B für den Ton b', () => {
-  setGerman(false);
-  assert.equal(keyName(N(6, 0), false), 'B-Dur (deutsch: H-Dur)');
-  assert.equal(keyName(N(6, 0), true), 'b-Moll (deutsch: h-Moll)');
+test('Notennamen international: B und B♭, Tonarten ohne Zusatz', () => {
+  assert.equal(keyName(N(6, 0), false), 'B-Dur');
+  assert.equal(keyName(N(6, 0), true), 'B-Moll');
   assert.equal(keyName(N(6, -1), false), 'B♭-Dur');
-  setGerman(true);
-  assert.equal(item('ky:B:sig').label(), 'H-Dur');
-  assert.equal(item('ky:Bb:sig').label(), 'B♭-Dur');
-  assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
-  assert.equal(item('ky:D:rel').gen().a, 'h-Moll');
-  assert.equal(item('ky:Db:rel').gen().a, 'b♭-Moll');
+  assert.equal(item('ky:B:sig').label(), 'B-Dur');
+  assert.equal(item('ky:D:rel').gen().a, 'B-Moll');
+  assert.equal(item('ky:Db:rel').gen().a, 'B♭-Moll');
   assert.equal(item('ky:F:sig').gen().a, '1 ♭: B♭');
-  setGerman(false);
+});
+
+test('Akkorde wie im Lehrbuch: vier Basis-Dreiklänge, sieben Haupt-Vierklänge', () => {
+  const ids = ITEMS.filter((it) => it.id.endsWith(':form') && it.theme === 'ch').map((it) => it.id.split(':')[1]);
+  assert.deepEqual(ids, ['maj', 'min', 'dim', 'aug', 'sus4', 'maj7s5', 'maj7', 'dom7', 'mmaj7', 'm7', 'm7b5', 'dim7', '6', 'm6']);
+  assert.equal(item('ch:maj7s5:form').gen().a, '1 3 ♯5 maj7');
+  assert.match(item('ch:maj7s5:tone').gen().q, /maj7\/♯5 \(übermäßiger Major-7-Akkord\)/);
+  assert.match(item('ch:m7b5:tone').gen().q, /m7\/♭5 \(halbverminderter Septakkord\)/);
+  assert.match(item('ch:dim:tone').gen().q, /^Welche Töne hat \S+° \(verminderter Dreiklang\)\?$/);
+  const ear = item('ch:maj7s5:ear').gen();
+  assert.deepEqual(earSeq(ear.kind, ear.correct, 48).at(-1).m, [48, 52, 56, 59]);
 });
 
 test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Lage', () => {
-  setGerman(false);
   for (let i = 0; i < 20; i++) {
     assert.match(item('ch:min:fret').gen().prompt, /^Tippe die 2 fehlenden Töne von \S+m \(Moll-Dreiklang\)\. Der Grundton \S+ ist markiert\. Lage und Reihenfolge sind egal\.$/);
     assert.match(item('ch:dom7:fret').gen().prompt, /^Tippe die 3 fehlenden Töne von \S+7 \(Dominantseptakkord\)/);
@@ -85,14 +87,14 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Lage', () =
     assert.match(item('st:2:app').gen().q, /^Wie heißt der Vierklang auf der III\. Stufe von /);
   }
   assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
-  // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, ♭7 = verminderte
+  // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, °7 = verminderte
   assert.equal(item('sc:ion:form').gen().a, '1 2 3 4 5 6 maj7');
   assert.equal(item('sc:mix:form').gen().a, '1 2 3 4 5 6 7');
   assert.equal(item('sc:hm:form').gen().a, '1 2 ♭3 4 5 ♭6 maj7');
   assert.equal(item('sc:ion:name').gen().q, 'Welche Tonleiter hat die Stufenformel 1 2 3 4 5 6 maj7?');
   assert.equal(item('ch:maj7:form').gen().a, '1 3 5 maj7');
   assert.equal(item('ch:dom7:form').gen().a, '1 3 5 7');
-  assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 ♭7');
+  assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 °7');
   assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7');
   assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7');
   assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);

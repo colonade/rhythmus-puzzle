@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.3';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound } from './theorie.js?v=0.59.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -17,7 +17,7 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(c.nodeType?c:document.createTextNode(c));
   return e;
 }
-function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);S.opt.german=!!(r.opt&&r.opt.german);}}catch(e){} setGerman(S.opt.german);}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 function show(...nodes){$app.replaceChildren(...nodes);window.scrollTo(0,0);}
 function setNav(w){for(const k of ['home','prog']){const b=document.getElementById('nav-'+k); if(k===w) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');}
@@ -58,10 +58,6 @@ function home(){
     h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder, was nicht sitzt, schon morgen.'),
     h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
     h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
-    h('h3',{},'Notennamen'),
-    h('div',{class:'seg'},
-      h('button',{type:'button','aria-pressed':S.opt.german?'false':'true',onclick:()=>{S.opt.german=false;setGerman(false);save();home();}},'B und B♭'),
-      h('button',{type:'button','aria-pressed':S.opt.german?'true':'false',onclick:()=>{S.opt.german=true;setGerman(true);save();home();}},'H und B♭')),
     h('div',{class:'stats'},
       h('div',{class:'stat due'},h('b',{},String(c.due)),h('span',{},'fällig')),
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),

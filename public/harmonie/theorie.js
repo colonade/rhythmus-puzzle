@@ -8,16 +8,10 @@
 // Der Inhalt ist allgemeine Harmonielehre und stammt aus keinem bestimmten Lehrbuch.
 
 const NAT=[0,2,4,5,7,9,11], LET=['C','D','E','F','G','A','B'];
-let GERMAN=false;
-export function setGerman(v){GERMAN=!!v;}
 const N=(l,a)=>({l,a});
 const pc=n=>((NAT[n.l]+n.a)%12+12)%12;
-// Zwei Schreibweisen: international (B und B♭) oder mit deutschem H (H und B♭). Ein bloßes „B" für den Ton b
-// gibt es nicht: neben E♭ und A♭ sähe es wie das internationale B aus, in Akkordsymbolen (Bm7) erst recht.
-function nm(n){
-  const base=GERMAN&&n.l===6&&n.a>=0?'H':LET[n.l];
-  return base+(n.a>0?'♯'.repeat(n.a):'♭'.repeat(-n.a));
-}
+// Notennamen international: B und B♭. Ein H wird nie geschrieben.
+function nm(n){ return LET[n.l]+(n.a>0?'♯'.repeat(n.a):'♭'.repeat(-n.a)); }
 function parseDeg(tok){
   const m=/^([b#]*)(\d)$/.exec(tok); const n=+m[2]; let acc=0;
   for(const c of m[1]) acc+=(c==='#'?1:-1);
@@ -28,9 +22,9 @@ function tr(root,tok){
   const diff=((target-NAT[l])%12+12)%12;
   return N(l, diff>6?diff-12:diff);
 }
-// Anzeige der Stufen. Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, ♭7 = verminderte Septime.
+// Anzeige der Stufen. Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, °7 = verminderte Septime.
 // Intern bleibt es bei 7 / b7 / bb7 (bezogen auf die Durtonleiter); nur die Anzeige ist anders.
-const SEPT={'7':'maj7','b7':'7','bb7':'♭7'};
+const SEPT={'7':'maj7','b7':'7','bb7':'°7'};
 const degShow=f=>f.split(' ').map(t=>SEPT[t]||t.replace(/b/g,'♭').replace(/#/g,'♯')).join(' ');
 const semisOf=f=>f.split(' ').map(t=>parseDeg(t).semis);
 const ROOTS=[N(0,0),N(1,-1),N(1,0),N(2,-1),N(2,0),N(3,0),N(3,1),N(4,0),N(5,-1),N(5,0),N(6,-1),N(6,0),N(0,1)];
@@ -59,15 +53,16 @@ const IV=[
 // Kennung, Name, Symbol, Beschriftung im Gehör-Teil, Stufenformel, Drei- oder Vierklang, andere Schreibweisen
 const CH=[
  ['maj','Dur-Dreiklang','','Dur','1 3 5','3',''],['min','Moll-Dreiklang','m','Moll','1 b3 5','3',''],
- ['dim','verminderter Dreiklang','dim','vermindert','1 b3 b5','3','auch ° geschrieben'],
+ ['dim','verminderter Dreiklang','°','vermindert','1 b3 b5','3','auch dim geschrieben'],
  ['aug','übermäßiger Dreiklang','+','übermäßig','1 3 #5','3','auch aug geschrieben'],
- ['sus4','Sus4-Dreiklang','sus4','sus4','1 4 5','3',''],
- ['maj7','Major-7-Akkord','maj7','maj7','1 3 5 7','4','auch Δ oder Δ7 geschrieben; großer Septakkord'],
+ ['sus4','Sus4-Dreiklang','sus4','sus4','1 4 5','3','Quartvorhalt: die Quarte ersetzt die Terz'],
+ ['maj7s5','übermäßiger Major-7-Akkord','maj7/♯5','maj7/♯5','1 3 #5 7','4','auch maj7♯5 geschrieben'],
+ ['maj7','Major-7-Akkord','maj7','maj7','1 3 5 7','4','auch Δ oder Δ7 geschrieben'],
  ['dom7','Dominantseptakkord','7','7 (Dominantsept)','1 3 5 b7','4',''],
+ ['mmaj7','Moll-Major-7-Akkord','m(maj7)','m(maj7)','1 b3 5 7','4','auch m maj7 geschrieben'],
  ['m7','Moll-Septakkord','m7','m7','1 b3 5 b7','4',''],
- ['m7b5','halbverminderter Septakkord','m7♭5','m7♭5 (halbvermindert)','1 b3 b5 b7','4','auch ø geschrieben'],
- ['dim7','verminderter Septakkord','°7','°7 (vermindert)','1 b3 b5 bb7','4','auch dim7 geschrieben; die verminderte Septime (♭7) klingt wie die große Sexte'],
- ['mmaj7','Moll-Major-Septakkord','m(maj7)','m(maj7)','1 b3 5 7','4',''],
+ ['m7b5','halbverminderter Septakkord','m7/♭5','m7/♭5 (halbvermindert)','1 b3 b5 b7','4','auch m7♭5 oder ø geschrieben'],
+ ['dim7','verminderter Septakkord','°7','°7 (vermindert)','1 b3 b5 bb7','4','auch dim7 geschrieben; nur kleine Terzen, die verminderte Septime klingt wie die große Sexte'],
  ['6','Dur-Akkord mit Sexte','6','6 (Dur mit Sexte)','1 3 5 6','4',''],['m6','Moll-Akkord mit Sexte','m6','m6 (Moll mit Sexte)','1 b3 5 6','4','']
 ].map(([id,name,sym,short,f,grp,also])=>({id,name,sym,short,f,grp,also,toks:f.split(' ')}));
 
@@ -93,16 +88,9 @@ const KEYS=[[N(0,0),0],[N(4,0),1],[N(1,0),2],[N(5,0),3],[N(2,0),4],[N(6,0),5],[N
 const SHARPS=[N(3,1),N(0,1),N(4,1),N(1,1),N(5,1),N(2,1)], FLATS=[N(6,-1),N(2,-1),N(5,-1),N(1,-1),N(4,-1),N(0,-1)];
 const sigCount=k=>k===0?'keine Vorzeichen':Math.abs(k)+' '+(k>0?'♯':'♭');
 const sigText=k=>k===0?'keine Vorzeichen':sigCount(k)+': '+(k>0?SHARPS:FLATS).slice(0,Math.abs(k)).map(nm).join(' ');
-// Tonartname. Molltonarten klein (a-Moll). In der Schreibweise B/B♭ steht beim Ton B dabei, dass er auf
-// Deutsch H heißt: „B-Dur" liest ein deutschsprachiger Musiker sonst als B♭-Dur.
-function keyName(root,minor){
-  let n=nm(root); if(minor) n=n[0].toLowerCase()+n.slice(1);
-  n+=minor?'-Moll':'-Dur';
-  if(!GERMAN&&root.l===6&&root.a===0) n+=' (deutsch: '+(minor?'h-Moll':'H-Dur')+')';
-  return n;
-}
+const keyName=(root,minor)=>nm(root)+(minor?'-Moll':'-Dur');
 const DEG=[['I','maj7','Ionisch'],['II','m7','Dorisch'],['III','m7','Phrygisch'],['IV','maj7','Lydisch'],
-           ['V','7','Mixolydisch'],['VI','m7','Äolisch'],['VII','m7♭5','Lokrisch']].map(([rn,sym,mode],i)=>({rn,sym,mode,i}));
+           ['V','7','Mixolydisch'],['VI','m7','Äolisch'],['VII','m7/♭5','Lokrisch']].map(([rn,sym,mode],i)=>({rn,sym,mode,i}));
 const degRoot=(key,d)=>tr(key.root,String(d.i+1));
 const degChord=(key,d)=>nm(degRoot(key,d))+d.sym;
 
@@ -160,7 +148,7 @@ for(const c of CH){
   const lab=()=>c.name+(c.sym?' ('+c.sym+')':''), cl=r=>nm(r)+c.sym+' ('+c.name+')', also=c.also?' · '+c.also:'';
   const tones=r=>c.toks.map(t=>nm(tr(r,t))).join(' '), n=c.toks.length-1;
   add('ch:'+c.id+':form','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
-    return {q:'Wie lautet die Stufenformel für: '+lab()+'? (bezogen auf die Durtonleiter; 7 = kleine, maj7 = große Septime)',a:degShow(c.f),
+    return {q:'Wie lautet die Stufenformel für: '+lab()+'? (7 = kleine, maj7 = große Septime)',a:degShow(c.f),
             x:c.toks.map(t=>TOKNAME[t]).join(' – ')+' · Beispiel '+nm(r)+c.sym+': '+tones(r)+also};});
   add('ch:'+c.id+':tone','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
     return {q:'Welche Töne hat '+cl(r)+'?',a:tones(r),x:'Stufenformel '+degShow(c.f)+also};});
@@ -176,7 +164,7 @@ for(const c of CH){
 for(const s of SC){
   const lab=()=>s.name, tones=r=>s.toks.map(t=>nm(tr(r,t))).join(' '), n=s.toks.length-1;
   const names=s.name+(s.also?' (auch: '+s.also+')':'');
-  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Wie lautet die Stufenformel von '+s.name+'? (bezogen auf die Durtonleiter; 7 = kleine, maj7 = große Septime)',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
+  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Wie lautet die Stufenformel von '+s.name+'? (7 = kleine, maj7 = große Septime)',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Tonleiter hat die Stufenformel '+degShow(s.f)+'?',a:names,x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':tone','sc','card','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks);
     return {q:'Welche Töne hat '+s.full(nm(r))+'?',a:tones(r),x:'Stufenformel '+degShow(s.f)};});
@@ -213,7 +201,7 @@ const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?C
 
 /* ================= Wiederholungsplan ================= */
 const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
-const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1},german:false}});
+const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1}}});
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);};
 function grade(st,ok,retry,day){            // st darf undefined sein; gibt neuen Zustand zurück
   st=st?Object.assign({},st):{f:0,due:day,n:0,ok:0};

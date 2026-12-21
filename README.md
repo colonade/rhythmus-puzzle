@@ -396,9 +396,10 @@ stammt aus keinem bestimmten Lehrbuch.
   einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden. Wer den Grundton
   in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach der
   Aufgabe erscheinen dieselben Töne in allen Lagen.
-- Notennamen: international (B und B♭) oder mit deutschem H (H und B♭). Ein bloßes „B" für den Ton b gibt es
-  nicht, auch nicht in Akkordsymbolen; bei „B-Dur" steht in der internationalen Schreibweise „deutsch: H-Dur" dabei.
-- Stufenformeln schreiben die Septimen wie im Akkordsymbol: 7 ist die kleine, maj7 die große, ♭7 die
+- Notennamen sind international: B und B♭. Ein H wird nie geschrieben.
+- Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
+  (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
+- Stufenformeln schreiben die Septimen wie im Akkordsymbol: 7 ist die kleine, maj7 die große, °7 die
   verminderte Septime (Ionisch: 1 2 3 4 5 6 maj7, Mixolydisch: 1 2 3 4 5 6 7).
 - Themen, Abfragearten und Notennamen stehen auf dem Startbildschirm. Der Stand liegt in
   einem eigenen Speicherplatz (`rhythmus-puzzle.harmonie.v1`), getrennt vom Rhythmus-Teil, und lässt sich
