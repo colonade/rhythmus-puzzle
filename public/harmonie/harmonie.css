@@ -1,0 +1,102 @@
+/* Harmonielehre: eigene Seite neben dem Rhythmus-Puzzle. Farben, Schrift, Karten und die Leiste
+   unten kommen aus ../css/app.css; hier steht nur, was die Harmonielehre zusätzlich braucht.
+   Eigene Klassen beginnen mit h-, damit sie sich mit denen der App nie in die Quere kommen.
+   Das Griffbrett ist wie der Takt eine dunkle Gerätefläche. Richtig ist grün, daneben orange. */
+
+.hl .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hl .view > * { margin: 0; }
+.hl .card p { margin: 0; }
+.hl h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.hl h3 { margin-top: 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.hl .h-mute { color: var(--muted); }
+.hl .h-small { font-size: 14px; }
+
+.hl .h-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hl .h-chip {
+  min-height: 48px; padding: 0 16px; border: 2px solid var(--card); border-radius: 12px; background: var(--card);
+  display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
+}
+.hl .h-chip::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ring); }
+.hl .h-chip[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); }
+.hl .h-chip[aria-pressed="true"]::before { background: var(--blue); border-color: var(--blue); }
+.hl .h-seg { display: inline-flex; align-self: flex-start; border-radius: 12px; overflow: hidden; background: var(--card); }
+.hl .h-seg button { min-height: 48px; padding: 0 16px; border: 0; background: none; font-size: 15px; font-weight: 600; }
+.hl .h-seg button[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
+
+.hl .h-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hl .h-stat { background: var(--card); border-radius: 16px; padding: 12px 14px; }
+.hl .h-stat b { display: block; font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.hl .h-stat.h-due b { color: var(--orange); }
+.hl .h-stat span { font-size: 13px; color: var(--muted); }
+
+.hl .btn { border-color: var(--line); }
+.hl .view > .btn:not(.primary) { border-color: var(--card); }
+.hl .btn.primary { border-color: var(--blue); }
+.hl .btn.h-ok { border-color: var(--teal); background: var(--teal); color: #FFFFFF; }
+.hl .btn.h-bad { border-color: var(--orange); color: var(--orange); }
+.hl .btn.h-wide { width: 100%; }
+.hl .h-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hl .h-row > .btn { flex: 1 1 150px; }
+.hl button:focus-visible, .hl a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.hl .h-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.hl .h-bar i { display: block; height: 100%; background: var(--blue); transition: width 0.2s; }
+.hl .h-meta { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.hl .h-tag { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.hl .h-tag.h-retry { color: var(--orange); }
+.hl .h-q { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.hl .h-ans { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 2px dashed var(--line); }
+.hl .h-ans .h-a { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.3; }
+.hl .h-fb { font-weight: 700; }
+.hl .h-fb.h-ok { color: var(--teal); }
+.hl .h-fb.h-bad { color: var(--orange); }
+.hl .h-fbbox { display: flex; flex-direction: column; gap: 10px; }
+.hl .h-fbbox:empty { display: none; }
+
+.hl .h-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.hl .h-opt { min-height: 50px; padding: 6px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); font-size: 15px; font-weight: 600; }
+.hl .h-opt.h-right { border-color: var(--teal); background: var(--teal); color: #FFFFFF; }
+.hl .h-opt.h-wrong { border-color: var(--orange); background: var(--orange-pale); color: var(--orange); }
+.hl .h-opt:disabled { cursor: default; }
+
+/* Griffbrett */
+.hl .h-fretwrap { overflow-x: auto; margin: 0 -6px; padding: 0 6px; }
+.hl svg.h-fret { display: block; width: 100%; min-width: 560px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.hl .h-fret .h-board { fill: var(--deck); }
+.hl .h-fret .h-fl { stroke: var(--deck-line); stroke-width: 2; }
+.hl .h-fret .h-nut { stroke: var(--ring); stroke-width: 6; }
+.hl .h-fret .h-st { stroke: var(--deck-muted); }
+.hl .h-fret .h-inlay { fill: var(--deck-tile); }
+.hl .h-fret .h-num { fill: var(--muted); font: 600 12px var(--mono); text-anchor: middle; }
+.hl .h-fret .h-sn { fill: var(--muted); font: 700 13px var(--sans); text-anchor: middle; }
+.hl .h-fret .h-hit { fill: transparent; cursor: pointer; }
+.hl .h-fret .h-dot text { font: 700 13px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: var(--ink); }
+.hl .h-fret .h-dot circle { pointer-events: none; }
+.hl .h-fret .h-dot.h-root circle { fill: #FFFFFF; stroke: var(--ink); stroke-width: 2; }
+.hl .h-fret .h-dot.h-ok circle { fill: var(--teal-lit); }
+.hl .h-fret .h-dot.h-bad circle { fill: var(--orange-lit); }
+.hl .h-fret .h-dot.h-sol circle { fill: var(--deck); stroke: #FFFFFF; stroke-width: 2.5; stroke-dasharray: 4 3; }
+.hl .h-fret .h-dot.h-sol text { fill: #FFFFFF; }
+
+/* Fortschritt */
+.hl .card.h-tight { padding: 8px 12px; }
+.hl table.h-prog { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hl table.h-prog th { padding: 4px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; }
+.hl table.h-prog td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.hl table.h-prog td.h-m, .hl table.h-prog th.h-m { width: 72px; text-align: center; }
+.hl .h-meter { display: inline-flex; gap: 2px; vertical-align: middle; }
+.hl .h-meter i { width: 9px; height: 14px; border-radius: 2px; background: var(--line); }
+.hl .h-meter i.h-on { background: var(--blue); }
+.hl .h-meter.h-due i.h-on { background: var(--orange); }
+.hl .h-meter.h-due i { background: var(--orange-soft); }
+.hl .h-meter.h-new i { background: none; border: 1.5px solid var(--line); }
+.hl .h-conf { display: block; font-size: 13px; color: var(--muted); }
+.hl .h-list { margin: 0; padding-left: 20px; }
+.hl .h-list li { margin-bottom: 4px; }
+.hl input[type="file"] { display: none; }
+
+@media (max-width: 420px) {
+  .hl .h-q { font-size: 19px; }
+  .hl table.h-prog td.h-m, .hl table.h-prog th.h-m { width: 62px; }
+  .hl .h-meter i { width: 8px; }
+}

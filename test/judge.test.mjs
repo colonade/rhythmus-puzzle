@@ -307,7 +307,9 @@ test('Offline: der Service Worker hält genau die Dateien der App bereit', () =>
   walk(root, '');
   const skip = (f) => f === 'sw.js' || f.startsWith('.') || f.endsWith('.txt') || f.endsWith('.md') || f.endsWith('.bak') || f.includes('/LIESMICH') || f.includes('/OFL');
   const wanted = files.filter((f) => !skip(f)).sort();
-  const have = listed.filter((f) => f !== './').sort();
+  // Verzeichnisadressen ('./', 'harmonie/') stehen zusätzlich drin, damit die Seiten auch ohne Netz aufgehen
+  const have = listed.filter((f) => !f.endsWith('/')).sort();
+  assert.ok(listed.includes('./') && listed.includes('harmonie/'), 'Startadressen fehlen in ASSETS');
   assert.deepEqual(have, wanted, 'ASSETS in sw.js passt nicht zu den Dateien in public/');
 });
 

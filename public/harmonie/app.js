@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
+// Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, setGerman } from './theorie.js?v=0.58.0';
+
+const STORE = 'rhythmus-puzzle.harmonie.v1';
+let S = fresh();
+const $app=document.getElementById('app');
+// Eigene Klassen bekommen den Vorsatz h-; card, btn und primary kommen aus ../css/app.css.
+const SHARED=new Set(['card','btn','primary']);
+const cls=v=>v.split(/\s+/).filter(Boolean).map(c=>SHARED.has(c)?c:'h-'+c).join(' ');
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  for(const k in (attrs||{})){const v=attrs[k];
+    if(k==='class') e.className=cls(v); else if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
+    else if(k==='style') e.style.cssText=v; else if(v===true) e.setAttribute(k,''); else if(v!==false&&v!=null) e.setAttribute(k,v);}
+  for(const c of kids.flat()) if(c!=null&&c!==false) e.append(c.nodeType?c:document.createTextNode(c));
+  return e;
+}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);S.opt.german=!!(r.opt&&r.opt.german);}}catch(e){} setGerman(S.opt.german);}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
+function show(...nodes){$app.replaceChildren(...nodes);window.scrollTo(0,0);}
+function setNav(w){for(const k of ['home','prog']){const b=document.getElementById('nav-'+k); if(k===w) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');}
+  document.getElementById('view-title').textContent=w==='prog'?'Fortschritt':'Harmonie';}
+
+/* ---- Klang ---- */
+let AC=null, curOut=null;
+function ac(){ if(!AC){const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; AC=new C();} if(AC.state==='suspended') AC.resume(); return AC; }
+function playSeq(ev,bass){
+  const c=ac(); if(!c) return;
+  if(curOut) curOut.gain.setTargetAtTime(0,c.currentTime,.02);
+  const out=c.createGain(); out.gain.value=1; out.connect(c.destination); curOut=out;
+  for(const e of ev) for(const m of e.m){
+    const f=440*Math.pow(2,(m-69)/12), t0=c.currentTime+.04+e.t, g=c.createGain(), lp=c.createBiquadFilter();
+    lp.type='lowpass'; lp.frequency.value=bass?1200:2600;
+    const o1=c.createOscillator(), o2=c.createOscillator(), g2=c.createGain();
+    o1.type='triangle'; o1.frequency.value=f; o2.type=bass?'sawtooth':'sine'; o2.frequency.value=bass?f:f*2; g2.gain.value=bass?.3:.18;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(out);
+    const peak=(bass?.5:.26)/Math.sqrt(e.m.length);
+    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(peak,t0+.012); g.gain.exponentialRampToValueAtTime(.001,t0+e.d);
+    o1.start(t0); o2.start(t0); o1.stop(t0+e.d+.05); o2.stop(t0+e.d+.05);
+  }
+}
+
+/* ---- Start ---- */
+function chipRow(obj,names,after){
+  return h('div',{class:'chips'},Object.keys(names).map(k=>h('button',{class:'chip',type:'button','aria-pressed':obj[k]?'true':'false',
+    onclick:()=>{obj[k]=obj[k]?0:1; if(!Object.values(obj).some(Boolean)) obj[k]=1; save(); after();}},names[k])));
+}
+function home(){
+  setNav('home'); R=null;
+  const c=counts(S), n=Math.min(ROUND,c.due+c.neu);
+  let status;
+  if(n>0) status=h('p',{class:'mute small'},'Die nächste Runde: '+Math.min(c.due,ROUND)+' fällige und '+(n-Math.min(c.due,ROUND))+' neue Aufgaben.');
+  else status=h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
+  show(
+    h('h2',{},'Was sitzt wirklich?'),
+    h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder, was nicht sitzt, schon morgen.'),
+    h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
+    h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
+    h('h3',{},'Notennamen'),
+    h('div',{class:'seg'},
+      h('button',{type:'button','aria-pressed':S.opt.german?'false':'true',onclick:()=>{S.opt.german=false;setGerman(false);save();home();}},'B und B♭'),
+      h('button',{type:'button','aria-pressed':S.opt.german?'true':'false',onclick:()=>{S.opt.german=true;setGerman(true);save();home();}},'H und B')),
+    h('div',{class:'stats'},
+      h('div',{class:'stat due'},h('b',{},String(c.due)),h('span',{},'fällig')),
+      h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
+      h('div',{class:'stat'},h('b',{},String(c.safe)),h('span',{},'sicher'))),
+    status,
+    n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
+       :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)')
+  );
+}
+
+/* ---- Runde ---- */
+let R=null;
+function start(free){
+  ac();
+  const sel=buildRound(S,free); if(!sel.length) return home();
+  R={q:sel.map(it=>({it,retry:false,tries:0})),i:0,total:sel.length,done:0,firstOk:0,missed:[],streak:0,best:0,free};
+  next();
+}
+function frame(e,...body){
+  return [
+    h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*R.done/R.total)+'%'})),
+    h('div',{class:'meta'},h('span',{},'Aufgabe '+Math.min(R.done+1,R.total)+' von '+R.total+(R.free?' · frei':'')),h('span',{},R.streak>1?'Serie '+R.streak:'')),
+    h('div',{class:'card'},h('span',{class:'tag'+(e.retry?' retry':'')},(e.retry?'Noch einmal · ':'')+THEMES[e.it.theme]+' · '+MODES[e.it.mode]),...body)
+  ];
+}
+function next(){
+  if(R.i>=R.q.length) return end();
+  const e=R.q[R.i], q=e.it.gen();
+  ({card:renderCard,fret:renderFret,ear:renderEar})[e.it.mode](e,q);
+}
+function finish(e,ok,answerText){
+  if(!R.free){S.items[e.it.id]=grade(S.items[e.it.id],ok,e.retry,today());save();}
+  if(!e.retry){R.done++; if(ok){R.firstOk++;R.streak++;R.best=Math.max(R.best,R.streak);} else {R.streak=0;R.missed.push({label:e.it.label(),mode:MODES[e.it.mode],a:answerText});}}
+  if(!ok&&e.tries<2) R.q.splice(Math.min(R.q.length,R.i+3),0,{it:e.it,retry:true,tries:e.tries+1});
+  R.i++; next();
+}
+function end(){
+  const c=counts(S), more=c.due+c.neu>0;
+  show(
+    h('h2',{},R.firstOk+' von '+R.total+' im ersten Versuch'),
+    h('p',{class:'mute'},R.free?'Freies Üben, der Plan bleibt unverändert.':(R.best>1?'Längste Serie: '+R.best+'. ':'')+(c.nextDue!=null&&!c.due?'Nächste Wiederholung in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):'')),
+    R.missed.length?h('div',{class:'card'},h('span',{class:'tag'},'Kommt morgen wieder'),
+      h('ul',{class:'list'},R.missed.map(m=>h('li',{},m.label+' ('+m.mode+')'+(m.a?':  '+m.a:''))))):null,
+    h('div',{class:'row',style:'margin-top:18px'},
+      more?h('button',{class:'btn primary',type:'button',onclick:()=>start(false)},'Noch eine Runde'):null,
+      h('button',{class:'btn',type:'button',onclick:home},'Zur Übersicht'))
+  );
+}
+
+function renderCard(e,q){
+  const ans=h('div',{class:'ans',hidden:true},h('p',{class:'a'},q.a),h('p',{class:'mute small'},q.x||''),
+    h('div',{class:'row',style:'margin-top:14px'},
+      h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a)},'Nicht gewusst'),
+      h('button',{class:'btn ok',type:'button',onclick:()=>finish(e,true)},'Gewusst')));
+  const rev=h('button',{class:'btn primary wide',type:'button',onclick:()=>{ans.hidden=false;rev.hidden=true;}},'Aufdecken');
+  show(...frame(e,h('p',{class:'q'},q.q),rev,ans));
+}
+
+function renderEar(e,q){
+  const seq=k=>earSeq(q.kind,k,q.root);
+  const fb=h('div',{class:'fbbox'});
+  let done=false;
+  const btns=q.opts.map(o=>h('button',{class:'opt',type:'button','data-key':o.key,onclick:()=>choose(o)},o.label));
+  function choose(o){
+    if(done) return; done=true;
+    const ok=o.key===q.correct, right=q.opts.find(x=>x.key===q.correct);
+    for(const b of btns){b.disabled=true; if(b.dataset.key===q.correct) b.classList.add('h-right'); else if(b.dataset.key===o.key) b.classList.add('h-wrong');}
+    if(!ok){const ck=q.kind+':'+q.correct; S.conf[ck]=S.conf[ck]||{}; S.conf[ck][o.key]=(S.conf[ck][o.key]||0)+1; save();}
+    fb.replaceChildren(
+      h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig: '+right.label:'Das war '+right.label+'.'),
+      ok?null:h('p',{class:'mute small'},'Hör beide direkt nacheinander, bis du den Unterschied benennen kannst.'),
+      ok?null:h('div',{class:'row'},
+        h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(o.key))},'▶ Deine Antwort: '+o.label),
+        h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(q.correct))},'▶ Richtig: '+right.label)),
+      h('button',{class:'btn primary wide',type:'button',style:'margin-top:12px',onclick:()=>finish(e,ok)},'Weiter'));
+  }
+  show(...frame(e,h('p',{class:'q'},q.prompt),
+    h('button',{class:'btn wide',type:'button',onclick:()=>playSeq(seq(q.correct))},'▶ Noch einmal hören'),
+    h('div',{class:'opts'},btns),fb));
+  playSeq(seq(q.correct));
+}
+
+const SVG='http://www.w3.org/2000/svg';
+function s(tag,attrs,text){const e=document.createElementNS(SVG,tag); for(const k in attrs) e.setAttribute(k,k==='class'?cls(attrs[k]):attrs[k]); if(text!=null) e.textContent=text; return e;}
+function fretboard(onTap){
+  const W=50, X0=64, Y0=34, DY=46, svg=s('svg',{class:'fret',viewBox:'0 0 '+(X0+12*W+8)+' 214',role:'group','aria-label':'Bass-Griffbrett, vier Saiten, 12 Bünde'});
+  const cx=f=>f===0?X0-26:X0+W*(f-.5), cy=st=>Y0+(3-st)*DY;
+  svg.append(s('rect',{class:'board',x:X0,y:Y0-20,width:12*W,height:3*DY+40,rx:4}));
+  for(const f of [3,5,7,9]) svg.append(s('circle',{class:'inlay',cx:cx(f),cy:Y0+1.5*DY,r:7}));
+  svg.append(s('circle',{class:'inlay',cx:cx(12),cy:Y0+.5*DY,r:7}),s('circle',{class:'inlay',cx:cx(12),cy:Y0+2.5*DY,r:7}));
+  for(let f=0;f<=12;f++) svg.append(s('line',{class:f?'fl':'nut',x1:X0+W*f,x2:X0+W*f,y1:Y0-20,y2:Y0+3*DY+20}));
+  for(let st=0;st<4;st++){
+    svg.append(s('line',{class:'st',x1:X0-48,x2:X0+12*W,y1:cy(st),y2:cy(st),'stroke-width':1.6+(3-st)*.9}));
+    svg.append(s('text',{class:'sn',x:8,y:cy(st)+4},['E','A','D','G'][st]));
+  }
+  for(const f of [3,5,7,9,12]) svg.append(s('text',{class:'num',x:cx(f),y:208},f));
+  const layer=s('g',{}); svg.append(layer);
+  for(let st=0;st<4;st++) for(let f=0;f<=12;f++){
+    const r=s('rect',{class:'hit',x:f===0?X0-48:X0+W*(f-1),y:cy(st)-DY/2,width:f===0?48:W,height:DY,'data-s':st,'data-f':f});
+    r.addEventListener('click',()=>onTap(st,f)); svg.append(r);
+  }
+  const marks=new Map();
+  function draw(){layer.replaceChildren(); for(const [k,m] of marks){const [st,f]=k.split(':').map(Number), g=s('g',{class:'dot '+m.cls});
+    g.append(s('circle',{cx:cx(f),cy:cy(st),r:16}),s('text',{x:cx(f),y:cy(st)},m.label)); layer.append(g);}}
+  return {svg,mark(st,f,cls,label){marks.set(st+':'+f,{cls,label});draw();},unmark(st,f){marks.delete(st+':'+f);draw();},has:(st,f)=>marks.has(st+':'+f)};
+}
+function renderFret(e,q){
+  let wrong=0, done=false, step=0; const found=new Set();
+  const rootPc=q.root?midiAt(q.root.s,q.root.f)%12:-1;
+  const fb=h('div',{class:'fbbox'});
+  const fbd=fretboard((st,f)=>{
+    const m=midiAt(st,f), p=m%12; playSeq([{m:[m],t:0,d:1.1}],true);
+    if(done) return;
+    let hit=false;
+    if(q.exact!=null) hit=m===q.exact;
+    else if(q.ordered) hit=p===q.ordered[step];
+    else { if(p===rootPc) return; hit=q.pcs.includes(p); }
+    if(!hit){ wrong++; if(!fbd.has(st,f)){fbd.mark(st,f,'bad','×'); setTimeout(()=>fbd.unmark(st,f),600);} return; }
+    fbd.mark(st,f,'ok',q.names[p]);
+    if(q.exact!=null) return complete(false);
+    if(q.ordered){ step++; if(step===q.ordered.length) complete(false); return; }
+    found.add(p); if(found.size===q.pcs.length) complete(false);
+  });
+  if(q.root) fbd.mark(q.root.s,q.root.f,'root',q.rootName);
+  function complete(gaveUp){
+    done=true; const ok=!gaveUp&&wrong===0;
+    if(gaveUp||wrong){                       // Lösung in der Lage rund um den Grundton zeigen
+      const want=q.exact!=null?null:(q.ordered||q.pcs);
+      for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){const m=midiAt(st,f); if(fbd.has(st,f)) continue;
+        if(q.exact!=null?m===q.exact:want.includes(m%12)&&(!q.root||Math.abs(f-q.root.f)<=3)&&(q.root||f<=5)) fbd.mark(st,f,'sol',q.names[m%12]);}
+    }
+    give.hidden=true;
+    fb.replaceChildren(
+      h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig, ohne Fehlgriff.':gaveUp?'Lösung:':wrong+(wrong===1?' Fehlgriff.':' Fehlgriffe.')),
+      h('p',{class:'small'},q.sol),
+      h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol)},'Weiter'));
+  }
+  const give=h('button',{class:'btn',type:'button',onclick:()=>complete(true)},'Lösung zeigen');
+  const wrap=h('div',{class:'fretwrap'},fbd.svg);
+  show(...frame(e,h('p',{class:'q'},q.prompt),wrap,give,fb));
+  if(q.root) wrap.scrollLeft=Math.max(0,(q.root.f-2)*wrap.scrollWidth/13);
+}
+
+/* ---- Fortschritt ---- */
+function meter(items){
+  if(!items.length) return h('span',{class:'mute'},'–');
+  const t=today(), seen=items.filter(it=>S.items[it.id]);
+  if(!seen.length) return h('span',{class:'meter new',title:'neu'},[1,2,3,4,5].map(()=>h('i',{})));
+  const f=Math.min(...seen.map(it=>S.items[it.id].f)), due=seen.some(it=>S.items[it.id].due<=t);
+  return h('span',{class:'meter'+(due?' due':''),title:'Fach '+f+(due?', fällig':'')+(seen.length<items.length?', teils neu':'')},[1,2,3,4,5].map(i=>h('i',{class:i<=f?'on':''})));
+}
+function progress(){
+  setNav('prog');
+  const out=[h('p',{class:'mute'},'Fünf Felder je Abfrageart: je voller, desto länger der Abstand bis zur nächsten Wiederholung (1, 2, 4, 8, 16 Tage). Orange heißt fällig, leer heißt neu.')];
+  for(const th in THEMES){
+    const groups=new Map();
+    for(const it of ITEMS) if(it.theme===th){ if(!groups.has(it.cid)) groups.set(it.cid,[]); groups.get(it.cid).push(it); }
+    const rows=[...groups.entries()].map(([cid,its])=>{
+      const [kind,key]=cid.split(':'), cf=S.conf[(kind==='st'?'st':kind)+':'+key]; let conf=null;
+      if(cf){const top=Object.entries(cf).sort((a,b)=>b[1]-a[1])[0]; if(top&&top[1]>=2) conf=h('span',{class:'conf'},'im Gehör oft verwechselt mit '+optLabel(kind,top[0]));}
+      return h('tr',{},h('td',{},its[0].label(),conf),...Object.keys(MODES).map(m=>h('td',{class:'m'},meter(its.filter(it=>it.mode===m)))));
+    });
+    out.push(h('h3',{},THEMES[th]),h('div',{class:'card tight'},
+      h('table',{class:'prog'},h('thead',{},h('tr',{},h('th',{},''),...Object.values(MODES).map(n=>h('th',{class:'m'},n)))),h('tbody',{},rows))));
+  }
+  const file=h('input',{type:'file',accept:'application/json,.json',onchange:ev=>{
+    const f=ev.target.files[0]; if(!f) return;
+    f.text().then(t=>{const r=JSON.parse(t); if(!r||typeof r.items!=='object') throw 0; localStorage.setItem(STORE,JSON.stringify(r)); S.items={};S.conf={}; load(); progress();})
+     .catch(()=>{note.textContent='Die Datei konnte nicht gelesen werden.';});}});
+  const note=h('p',{class:'mute small',role:'status'},'Der Stand liegt nur in diesem Browser. Mit der Sicherung nimmst du ihn auf ein anderes Gerät mit.');
+  let armed=false;
+  const reset=h('button',{class:'btn bad',type:'button',onclick:()=>{
+    if(!armed){armed=true;reset.textContent='Wirklich alles löschen?';return;}
+    S.items={};S.conf={};save();progress();}},'Stand zurücksetzen');
+  out.push(h('h3',{},'Sicherung'),note,h('div',{class:'row'},
+    h('button',{class:'btn',type:'button',onclick:()=>{
+      const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'harmonielehre-stand.json'}); document.body.append(a); a.click(); a.remove();}},'Stand sichern'),
+    h('button',{class:'btn',type:'button',onclick:()=>file.click()},'Stand laden'),reset),file);
+  show(...out);
+}
+
+document.getElementById('nav-home').addEventListener('click',home);
+document.getElementById('nav-prog').addEventListener('click',progress);
+load(); home();

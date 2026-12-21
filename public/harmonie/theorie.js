@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Harmonielehre: Aufgaben und Wiederholungsplan, ohne Oberfläche (getestet).
+// Themen: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde.
+// Abfragearten: Karteikarte, Bass-Griffbrett (E A D G, 12 Bünde), Gehör.
+// Jede Aufgabe liegt in einem Fach 0 bis 5. Gelingt sie an einem fälligen Tag, kommt sie nach
+// 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was beim allerersten
+// Versuch sitzt, beginnt in Fach 2. Alle Zahlen sind begründete Startwerte, keine Messwerte.
+// Der Inhalt ist allgemeine Harmonielehre und stammt aus keinem bestimmten Lehrbuch.
+
+const NAT=[0,2,4,5,7,9,11], LET=['C','D','E','F','G','A','B'];
+let GERMAN=false;
+export function setGerman(v){GERMAN=!!v;}
+const N=(l,a)=>({l,a});
+const pc=n=>((NAT[n.l]+n.a)%12+12)%12;
+function nm(n){
+  let base=LET[n.l], a=n.a;
+  if(GERMAN&&n.l===6){ if(a<0){base='B';a+=1;} else base='H'; }
+  return base+(a>0?'♯'.repeat(a):'♭'.repeat(-a));
+}
+function parseDeg(tok){
+  const m=/^([b#]*)(\d)$/.exec(tok); const n=+m[2]; let acc=0;
+  for(const c of m[1]) acc+=(c==='#'?1:-1);
+  return {steps:n-1, semis:NAT[(n-1)%7]+(n>7?12:0)+acc};
+}
+function tr(root,tok){
+  const d=parseDeg(tok), l=(root.l+d.steps)%7, target=(pc(root)+d.semis)%12;
+  const diff=((target-NAT[l])%12+12)%12;
+  return N(l, diff>6?diff-12:diff);
+}
+const degShow=f=>f.replace(/b/g,'♭').replace(/#/g,'♯');
+const semisOf=f=>f.split(' ').map(t=>parseDeg(t).semis);
+const ROOTS=[N(0,0),N(1,-1),N(1,0),N(2,-1),N(2,0),N(3,0),N(3,1),N(4,0),N(5,-1),N(5,0),N(6,-1),N(6,0),N(0,1)];
+const awkward=n=>Math.abs(n.a)>1||(n.a===-1&&(n.l===0||n.l===3))||(n.a===1&&(n.l===2||n.l===6));
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pickRoot(toks){
+  for(let i=0;i<120;i++){const r=pick(ROOTS); if(toks.every(t=>!awkward(tr(r,t)))) return r;}
+  for(let i=0;i<120;i++){const r=pick(ROOTS); if(toks.every(t=>Math.abs(tr(r,t).a)<=1)) return r;}
+  return N(0,0);
+}
+
+const IV=[
+ ['k2','kleine Sekunde','eine','b2'],['g2','große Sekunde','eine','2'],['k3','kleine Terz','eine','b3'],
+ ['g3','große Terz','eine','3'],['r4','reine Quarte','eine','4'],['tt','Tritonus','einen','#4'],
+ ['r5','reine Quinte','eine','5'],['k6','kleine Sexte','eine','b6'],['g6','große Sexte','eine','6'],
+ ['k7','kleine Septime','eine','b7'],['g7','große Septime','eine','7'],['r8','Oktave','eine','8']
+].map(([id,name,art,tok])=>({id,name,art,tok,semis:parseDeg(tok).semis}));
+
+const CH=[
+ ['maj','Dur-Dreiklang','','Dur','1 3 5','3'],['min','Moll-Dreiklang','m','Moll','1 b3 5','3'],
+ ['dim','verminderter Dreiklang','dim','vermindert','1 b3 b5','3'],['aug','übermäßiger Dreiklang','+','übermäßig','1 3 #5','3'],
+ ['sus4','Sus4-Dreiklang','sus4','sus4','1 4 5','3'],
+ ['maj7','Major-Septakkord','maj7','maj7','1 3 5 7','4'],['dom7','Dominantseptakkord','7','7','1 3 5 b7','4'],
+ ['m7','Moll-Septakkord','m7','m7','1 b3 5 b7','4'],['m7b5','halbverminderter Septakkord','m7♭5','m7♭5','1 b3 b5 b7','4'],
+ ['dim7','verminderter Septakkord','°7','°7','1 b3 b5 bb7','4'],['mmaj7','Moll-Major-Septakkord','m(maj7)','m(maj7)','1 b3 5 7','4'],
+ ['6','Dur-Sextakkord','6','6','1 3 5 6','4'],['m6','Moll-Sextakkord','m6','m6','1 b3 5 6','4']
+].map(([id,name,sym,short,f,grp])=>({id,name,sym,short,f,grp,toks:f.split(' ')}));
+
+const SC=[
+ ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','die Durtonleiter'],
+ ['dor','Dorisch','1 2 b3 4 5 6 b7','Moll mit großer Sexte'],
+ ['phr','Phrygisch','1 b2 b3 4 5 b6 b7','Moll mit kleiner Sekunde'],
+ ['lyd','Lydisch','1 2 3 #4 5 6 7','Dur mit übermäßiger Quarte'],
+ ['mix','Mixolydisch','1 2 3 4 5 6 b7','Dur mit kleiner Septime'],
+ ['aeo','Äolisch (natürlich Moll)','1 2 b3 4 5 b6 b7','die natürliche Molltonleiter'],
+ ['lok','Lokrisch','1 b2 b3 4 b5 b6 b7','kleine Sekunde und verminderte Quinte'],
+ ['hm','Harmonisch Moll','1 2 b3 4 5 b6 7','natürlich Moll mit großer Septime'],
+ ['mm','Melodisch Moll','1 2 b3 4 5 6 7','Dur mit kleiner Terz'],
+ ['pdur','Dur-Pentatonik','1 2 3 5 6','Dur ohne Quarte und Septime'],
+ ['pmoll','Moll-Pentatonik','1 b3 4 5 b7','natürlich Moll ohne Sekunde und Sexte'],
+ ['blues','Bluestonleiter','1 b3 4 b5 5 b7','Moll-Pentatonik plus verminderte Quinte']
+].map(([id,name,f,hint])=>({id,name,f,hint,toks:f.split(' ')}));
+
+const KEYS=[[N(0,0),0],[N(4,0),1],[N(1,0),2],[N(5,0),3],[N(2,0),4],[N(6,0),5],[N(3,1),6],
+            [N(3,0),-1],[N(6,-1),-2],[N(2,-1),-3],[N(5,-1),-4],[N(1,-1),-5]]
+  .map(([root,k])=>({root,k,id:LET[root.l]+(root.a>0?'s':root.a<0?'b':'')}));
+const SHARPS=[N(3,1),N(0,1),N(4,1),N(1,1),N(5,1),N(2,1)], FLATS=[N(6,-1),N(2,-1),N(5,-1),N(1,-1),N(4,-1),N(0,-1)];
+const sigCount=k=>k===0?'keine Vorzeichen':Math.abs(k)+' '+(k>0?'♯':'♭');
+const sigText=k=>k===0?'keine Vorzeichen':sigCount(k)+':  '+(k>0?SHARPS:FLATS).slice(0,Math.abs(k)).map(nm).join(' ');
+const DEG=[['I','maj7','Ionisch'],['II','m7','Dorisch'],['III','m7','Phrygisch'],['IV','maj7','Lydisch'],
+           ['V','7','Mixolydisch'],['VI','m7','Äolisch'],['VII','m7♭5','Lokrisch']].map(([rn,sym,mode],i)=>({rn,sym,mode,i}));
+const degChord=(key,d)=>nm(tr(key.root,String(d.i+1)))+d.sym;
+
+/* ================= Griffbrett ================= */
+const OPEN=[28,33,38,43], MAXF=12;           // E1 A1 D2 G2
+const midiAt=(s,f)=>OPEN[s]+f;
+function rootPos(pcWanted,reach){
+  const c=[];
+  for(const s of [0,1]){const f=((pcWanted-OPEN[s])%12+12)%12; if(OPEN[s]+f+reach<=OPEN[3]+MAXF) c.push({s,f});}
+  return pick(c);
+}
+// Schreibweise des markierten Tons so wählen, dass der gesuchte Ton keinen sperrigen Namen bekommt (C statt H♯)
+const SPELL=ROOTS.concat([N(4,-1),N(1,1),N(4,1),N(5,1)]);
+const rootForPc=(p,tok)=>{const c=SPELL.filter(r=>pc(r)===p); return c.find(r=>!awkward(tr(r,tok)))||c[0];};
+
+/* ================= Aufgaben ================= */
+const THEMES={iv:'Intervalle',ch:'Drei- und Vierklänge',sc:'Tonleitern und Modi',ky:'Tonarten und Stufenakkorde'};
+const MODES={card:'Karteikarten',fret:'Griffbrett',ear:'Gehör'};
+const ITEMS=[];
+function add(id,theme,mode,cid,label,gen){ITEMS.push({id,theme,mode,cid,label,gen});}
+
+function earSeq(kind,key,root){
+  if(kind==='iv'){const s=IV.find(x=>x.id===key).semis; return [{m:[root],t:0,d:.8},{m:[root+s],t:.75,d:.8},{m:[root,root+s],t:1.7,d:1.5}];}
+  if(kind==='ch'){const ss=semisOf(CH.find(x=>x.id===key).f); const ev=ss.map((s,i)=>({m:[root+s],t:i*.34,d:.5})); ev.push({m:ss.map(s=>root+s),t:ss.length*.34+.25,d:1.7}); return ev;}
+  if(kind==='sc'){const ss=semisOf(SC.find(x=>x.id===key).f).concat(12); return ss.map((s,i)=>({m:[root+s],t:i*.3,d:.42}));}
+  if(kind==='st'){const sm=j=>root+NAT[j%7]+12*Math.floor(j/7), chord=i=>[i,i+2,i+4,i+6].map(sm); return [{m:chord(0),t:0,d:1.2},{m:chord(+key),t:1.5,d:1.7}];}
+  return [];
+}
+
+for(const v of IV){
+  const lab=()=>v.name, both=v.id==='tt'?['#4','b5']:[v.tok];
+  if(v.id!=='r8'){
+    add('iv:'+v.id+':ton','iv','card','iv:'+v.id,lab,()=>{
+      const r=pickRoot(both), n=tr(r,v.tok);
+      const a=v.id==='tt'?nm(n)+' (als ♯4) oder '+nm(tr(r,'b5'))+' (als ♭5)':nm(n);
+      return {q:'Welcher Ton liegt '+v.art+' '+v.name+' über '+nm(r)+'?',a,x:v.semis+' Halbtonschritte · Stufe '+degShow(v.tok)};
+    });
+    add('iv:'+v.id+':name','iv','card','iv:'+v.id,lab,()=>{
+      const r=pickRoot(both), n=tr(r,v.tok);
+      return {q:'Welches Intervall ist '+nm(r)+' → '+nm(n)+' (aufwärts)?',a:v.name,x:v.semis+' Halbtonschritte · Stufe '+degShow(v.tok)};
+    });
+  }
+  add('iv:'+v.id+':fret','iv','fret','iv:'+v.id,lab,()=>{
+    const p=rootPos(rnd(12),v.semis), rm=midiAt(p.s,p.f), rn=rootForPc(rm%12,v.tok), tn=awkward(tr(rn,v.tok))&&v.id==='tt'?tr(rn,'b5'):tr(rn,v.tok);
+    return {prompt:'Tippe '+v.art+' '+v.name+' über dem markierten Ton.',root:p,rootName:nm(rn),exact:rm+v.semis,
+            names:{[(rm+v.semis)%12]:nm(tn)},sol:nm(rn)+' → '+nm(tn)+' · '+v.semis+' Halbtonschritte'};
+  });
+  add('iv:'+v.id+':ear','iv','ear','iv:'+v.id,lab,()=>({
+    prompt:'Welches Intervall hörst du?',kind:'iv',root:48+rnd(13),correct:v.id,opts:IV.map(x=>({key:x.id,label:x.name}))}));
+}
+
+for(const c of CH){
+  const lab=()=>c.name+(c.sym?' ('+c.sym+')':''), cl=r=>nm(r)+c.sym+(c.id==='maj'?' (Dur-Dreiklang)':'');
+  const tones=r=>c.toks.map(t=>nm(tr(r,t))).join('  ');
+  add('ch:'+c.id+':form','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
+    return {q:'Aufbau: '+lab()+'?',a:degShow(c.f),x:'Beispiel '+cl(r)+':  '+tones(r)};});
+  add('ch:'+c.id+':tone','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
+    return {q:'Welche Töne hat '+cl(r)+'?',a:tones(r),x:c.name+' · '+degShow(c.f)};});
+  add('ch:'+c.id+':fret','ch','fret','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks), p=rootPos(pc(r),0), names={};
+    c.toks.slice(1).forEach(t=>{const n=tr(r,t); names[pc(n)]=nm(n);});
+    return {prompt:'Tippe die Töne von '+cl(r)+'. Der Grundton ist markiert.',root:p,rootName:nm(r),
+            pcs:Object.keys(names).map(Number),names,sol:tones(r)+'  ·  '+degShow(c.f)};});
+  add('ch:'+c.id+':ear','ch','ear','ch:'+c.id,lab,()=>({
+    prompt:c.grp==='3'?'Welchen Dreiklang hörst du?':'Welchen Vierklang hörst du?',kind:'ch',root:48+rnd(10),correct:c.id,
+    opts:CH.filter(x=>x.grp===c.grp).map(x=>({key:x.id,label:x.short}))}));
+}
+
+for(const s of SC){
+  const lab=()=>s.name, tones=r=>s.toks.map(t=>nm(tr(r,t))).join('  ');
+  add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Formel: '+s.name+'?',a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
+  add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Skala hat die Formel  '+degShow(s.f)+' ?',a:s.name,x:'Merkhilfe: '+s.hint}));
+  add('sc:'+s.id+':tone','sc','card','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks);
+    return {q:'Welche Töne hat '+nm(r)+' '+s.name+'?',a:tones(r),x:degShow(s.f)};});
+  add('sc:'+s.id+':fret','sc','fret','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks), p=rootPos(pc(r),0), names={};
+    s.toks.slice(1).forEach(t=>{const n=tr(r,t); names[pc(n)]=nm(n);});
+    return {prompt:'Tippe alle Töne von '+nm(r)+' '+s.name+'. Der Grundton ist markiert.',root:p,rootName:nm(r),
+            pcs:Object.keys(names).map(Number),names,sol:tones(r)+'  ·  '+degShow(s.f)};});
+  add('sc:'+s.id+':ear','sc','ear','sc:'+s.id,lab,()=>({
+    prompt:'Welche Tonleiter hörst du?',kind:'sc',root:48+rnd(10),correct:s.id,opts:SC.map(x=>({key:x.id,label:x.name}))}));
+}
+
+for(const k of KEYS){
+  const lab=()=>nm(k.root)+'-Dur', cid='ky:'+k.id;
+  add(cid+':sig','ky','card',cid,lab,()=>({q:'Welche Vorzeichen hat '+lab()+'?',a:sigText(k.k),x:'Parallele Molltonart: '+nm(tr(k.root,'6'))+'-Moll'}));
+  add(cid+':cnt','ky','card',cid,lab,()=>({q:'Welche Dur-Tonart hat '+sigCount(k.k)+'?',a:lab(),x:sigText(k.k)}));
+  add(cid+':rel','ky','card',cid,lab,()=>({q:'Welche Molltonart ist die Parallele von '+lab()+'?',a:nm(tr(k.root,'6'))+'-Moll',x:'VI. Stufe, eine kleine Terz unter dem Dur-Grundton'}));
+  add(cid+':251','ky','card',cid,lab,()=>({q:'II–V–I in '+lab()+'?',a:[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join('  –  '),x:'Dorisch – Mixolydisch – Ionisch'}));
+  add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(n=>names[pc(n)]=nm(n));
+    return {prompt:'Tippe die Grundtöne von II–V–I in '+lab()+', in dieser Reihenfolge.',root:null,ordered:ns.map(pc),names,
+            sol:[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join('  –  ')};});
+}
+for(const d of DEG){
+  const lab=()=>'Stufe '+d.rn, cid='st:'+d.i;
+  add(cid+':typ','ky','card',cid,lab,()=>({q:'Stufe '+d.rn+' in Dur: welcher Vierklang, welcher Modus?',a:d.sym+'  ·  '+d.mode,x:'In C-Dur: '+degChord(KEYS[0],d)}));
+  add(cid+':app','ky','card',cid,lab,()=>{const k=pick(KEYS);
+    return {q:'Wie heißt der Stufenakkord '+d.rn+' in '+nm(k.root)+'-Dur?',a:degChord(k,d),x:'Dazu passt '+nm(tr(k.root,String(d.i+1)))+' '+d.mode};});
+  if(d.i>0) add(cid+':ear','ky','ear',cid,lab,()=>({
+    prompt:'Erst erklingt die I. Stufe, dann ein zweiter Akkord derselben Tonart. Welche Stufe ist der zweite?',kind:'st',root:48+rnd(8),correct:String(d.i),
+    opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+'  ('+x.sym+')'}))}));
+}
+const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
+
+/* ================= Wiederholungsplan ================= */
+const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
+const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1},german:false}});
+const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);};
+function grade(st,ok,retry,day){            // st darf undefined sein; gibt neuen Zustand zurück
+  st=st?Object.assign({},st):{f:0,due:day,n:0,ok:0};
+  if(!retry){
+    st.n++; if(ok) st.ok++;
+    if(ok){ if(st.n===1) st.f=2; else if(day>=st.due) st.f=Math.min(5,st.f+1); st.due=day+INT[st.f]; }
+    else { st.f=Math.max(0,st.f-2); st.due=day; }
+  } else if(ok){ if(st.f===0) st.f=1; st.due=day+INT[st.f]; }
+  else st.due=day;
+  st.last=day; return st;
+}
+const pool=S=>ITEMS.filter(it=>S.opt.themes[it.theme]&&S.opt.modes[it.mode]);
+function counts(S,t=today()){
+  let due=0,neu=0,safe=0,nextDue=null;
+  for(const it of pool(S)){const st=S.items[it.id];
+    if(!st) neu++; else { if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; if(st.f>=4) safe++; }}
+  return {due,neu,safe,nextDue:nextDue===null?null:nextDue-t};
+}
+function buildRound(S,free,t=today()){
+  const p=pool(S);
+  let sel=shuffle(p.filter(it=>S.items[it.id]&&S.items[it.id].due<=t)).sort((a,b)=>S.items[a.id].due-S.items[b.id].due).slice(0,ROUND);
+  if(sel.length<ROUND){
+    const groups={};
+    for(const it of p) if(!S.items[it.id]) (groups[it.theme+it.mode]=groups[it.theme+it.mode]||[]).push(it);
+    let gl=shuffle(Object.values(groups));
+    while(sel.length<ROUND&&gl.length){
+      for(const g of gl){ if(sel.length>=ROUND) break; sel.push(g.splice(rnd(Math.min(6,g.length)),1)[0]); }
+      gl=gl.filter(g=>g.length);
+    }
+  }
+  if(free&&!sel.length) sel=shuffle(p).slice(0,ROUND);
+  sel=shuffle(sel);
+  for(let i=1;i<sel.length;i++) if(sel[i].cid===sel[i-1].cid){
+    const j=sel.findIndex((x,k)=>k>i&&x.cid!==sel[i-1].cid); if(j>0)[sel[i],sel[j]]=[sel[j],sel[i]];
+  }
+  return sel;
+}
+
+
+export {ITEMS,IV,CH,SC,KEYS,DEG,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound};
