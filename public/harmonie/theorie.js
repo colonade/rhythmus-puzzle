@@ -221,7 +221,7 @@ for(const s of SC){
 }
 
 // „Die Stufen heißen nach der Tonleiter von A-Dur; deshalb C♯ und nicht D♭."
-const keyEnh=(k,roots)=>{const ex=enhExample(roots); return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,false)+'; deshalb '+ex+'.':'';};
+const keyEnh=(k,roots,minor=false)=>{const ex=enhExample(roots); return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,minor)+'; deshalb '+ex+'.':'';};
 for(const k of KEYS){
   const lab=()=>keyName(k.root,false), q=()=>keyQ(k.root,false), cid='ky:'+k.id, rel=()=>keyQ(tr(k.root,'6'),true), sym=k.k>0?'♯':'♭', fs=k.id==='Fs';
   const chords=()=>[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join(' – ');
@@ -233,6 +233,35 @@ for(const k of KEYS){
     x:'Passende Tonleitern: '+[DEG[1],DEG[4],DEG[0]].map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')+keyEnh(k,[DEG[1],DEG[4],DEG[0]].map(d=>degRoot(k,d)))}));
   add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
     return {prompt:'Tippe nacheinander die drei Grundtöne der Kadenz II–V–I in '+q()+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
+}
+// Weitere Kadenzen in Dur, je als Karte und als Folge von Grundtönen auf dem Griffbrett:
+// die klassische Kadenz mit den drei Hauptdreiklängen, der Turnaround und die Kadenz aller Stufen in Quarten.
+const TRI=['','m','m','','','m','°'];                       // Stufendreiklänge in Dur
+const CAD=[
+ {id:'1451',degs:[0,3,4,0],tri:true, name:'der Kadenz I–IV–V–I',what:'Dreiklänge',count:'vier',
+  order:'erst I, dann IV, dann V, dann wieder I',note:'Tonika – Subdominante – Dominante – Tonika: die drei Hauptdreiklänge'},
+ {id:'1625',degs:[0,5,1,4],tri:false,name:'des Turnarounds I–VI–II–V',what:'Vierklänge',count:'vier',
+  order:'erst I, dann VI, dann II, dann V',note:'Der Turnaround führt zurück zur I. Stufe.'},
+ {id:'q4',  degs:[0,3,6,2,5,1,4,0],tri:false,name:'der Kadenz in Quarten I–IV–VII–III–VI–II–V–I',what:'Vierklänge',count:'acht',
+  order:'I – IV – VII – III – VI – II – V – I',note:'Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'}
+];
+for(const k of KEYS) for(const c of CAD){
+  const lab=()=>keyName(k.root,false), cid='ky:'+k.id, roots=()=>c.degs.map(i=>degRoot(k,DEG[i]));
+  const chords=()=>c.degs.map(i=>nm(degRoot(k,DEG[i]))+(c.tri?TRI[i]:DEG[i].sym)).join(' – ');
+  add(cid+':'+c.id,'ky','card',cid,lab,()=>({q:'Wie heißen die '+c.what+' '+c.name+' in '+keyQ(k.root,false)+'?',a:chords(),x:c.note+keyEnh(k,roots())}));
+  add(cid+':'+c.id+'f','ky','fret',cid,lab,()=>{const ns=roots(), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die '+c.count+' Grundtöne '+c.name+' in '+keyQ(k.root,false)+': '+c.order+'. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
+}
+// Moll-Kadenz II–V–I: II und V aus Harmonisch Moll (halbvermindert, Dominantseptakkord), Ziel ist der Moll-Dreiklang.
+const MKEYS=[N(5,0),N(2,0),N(6,0),N(3,1),N(0,1),N(4,1),N(2,-1),N(1,0),N(4,0),N(0,0),N(3,0),N(6,-1)]
+  .map(root=>({root,id:LET[root.l]+(root.a>0?'s':root.a<0?'b':'')}));
+for(const k of MKEYS){
+  const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['2','5','1'].map(t=>tr(k.root,t));
+  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m7/♭5 – '+nm(b)+'7 – '+nm(c)+'m';};
+  add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+'?',a:chords(),
+    x:'II und V kommen aus '+nm(k.root)+'-Harmonisch-Moll. Als Vierklang wäre die I. Stufe dort '+nm(k.root)+'m(maj7); gespielt wird oft auch '+nm(k.root)+'m7 oder '+nm(k.root)+'m6.'+keyEnh(k,ns(),true)}));
+  add(cid+':251f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die drei Grundtöne der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
 }
 for(const d of DEG){
   const lab=()=>'Stufe '+d.rn, cid='st:'+d.i;
@@ -319,4 +348,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {ITEMS,IV,CH,SC,KEYS,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};

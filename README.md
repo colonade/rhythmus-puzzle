@@ -378,7 +378,8 @@ anders sein.
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
 den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
-Paralleltonart, Stufenvierklänge, II–V–I in zwölf Tonarten). Der Inhalt ist allgemeine Harmonielehre und
+Paralleltonart, Stufenvierklänge und fünf Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
+der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten und die Moll-Kadenz II–V–I). Der Inhalt ist allgemeine Harmonielehre und
 stammt aus keinem bestimmten Lehrbuch.
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die

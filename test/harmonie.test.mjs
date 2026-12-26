@@ -27,7 +27,7 @@ test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
           assert.ok(q.names[q.exact % 12], it.id);
           assert.doesNotMatch(q.names[q.exact % 12], /^(?:[BHE]♯|[CF]♭)$/, it.id + ': sperriger Tonname');
         } else if (q.ordered) {
-          assert.ok(q.ordered.length === 3 && q.ordered.every((p) => q.names[p]), it.id);
+          assert.ok(q.ordered.length >= 3 && q.ordered.every((p) => q.names[p]), it.id);
         } else {
           const rootPc = midiAt(q.root.s, q.root.f) % 12;
           assert.ok(q.pcs.length >= 2 && !q.pcs.includes(rootPc) && q.pcs.every((p) => q.names[p]), it.id);
@@ -288,4 +288,35 @@ test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und rich
   assert.match(item('sc:dor:tone').gen().x + item('sc:lyd:tone').gen().x, /Stufenformel/);
   assert.equal(item('ky:C:251').gen().x.includes('\n'), false);
   assert.match(item('ky:E:251').gen().x, /\nDie Stufen heißen nach den Tönen von E-Dur; deshalb F♯ und nicht G♭\.$/);
+});
+
+test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
+  assert.equal(ITEMS.length, 338);
+  for (const kind of ['251', '251f', '1451', '1451f', '1625', '1625f', 'q4', 'q4f']) assert.equal(ITEMS.filter((it) => it.id.startsWith('ky:') && it.id.endsWith(':' + kind)).length, 12, kind);
+  assert.equal(ITEMS.filter((it) => it.id.startsWith('mk:')).length, 24);
+  assert.equal(item('ky:C:1451').gen().q, 'Wie heißen die Dreiklänge der Kadenz I–IV–V–I in C-Dur?');
+  assert.equal(item('ky:C:1451').gen().a, 'C – F – G – C');
+  assert.equal(item('ky:A:1451').gen().a, 'A – D – E – A');
+  assert.equal(item('ky:C:1625').gen().a, 'Cmaj7 – Am7 – Dm7 – G7');
+  assert.equal(item('ky:Bb:1625').gen().a, 'B♭maj7 – Gm7 – Cm7 – F7');
+  assert.equal(item('ky:C:q4').gen().a, 'Cmaj7 – Fmaj7 – Bm7/♭5 – Em7 – Am7 – Dm7 – G7 – Cmaj7');
+  assert.equal(item('ky:E:q4').gen().a, 'Emaj7 – Amaj7 – D♯m7/♭5 – G♯m7 – C♯m7 – F♯m7 – B7 – Emaj7');
+  assert.equal(item('mk:A:251').gen().a, 'Bm7/♭5 – E7 – Am');
+  assert.equal(item('mk:C:251').gen().a, 'Dm7/♭5 – G7 – Cm');
+  assert.equal(item('mk:Eb:251').gen().a, 'Fm7/♭5 – B♭7 – E♭m');
+  assert.equal(item('mk:Fs:251').gen().a, 'G♯m7/♭5 – C♯7 – F♯m');
+  assert.equal(item('mk:B:251').gen().q, 'Wie heißen die Akkorde der Moll-Kadenz II–V–I in B-Moll (Grundton B, nicht B♭)?');
+  // Griffbrett: Grundtöne in der genannten Reihenfolge
+  const pcs = (id) => item(id).gen().ordered;
+  assert.deepEqual(pcs('ky:C:1451f'), [0, 5, 7, 0]);
+  assert.deepEqual(pcs('ky:C:1625f'), [0, 9, 2, 7]);
+  assert.deepEqual(pcs('ky:C:q4f'), [0, 5, 11, 4, 9, 2, 7, 0]);
+  assert.deepEqual(pcs('ky:G:q4f'), [7, 0, 6, 11, 4, 9, 2, 7]);
+  assert.deepEqual(pcs('mk:A:251f'), [11, 4, 9]);
+  assert.match(item('ky:C:q4f').gen().prompt, /^Tippe nacheinander die acht Grundtöne der Kadenz in Quarten I–IV–VII–III–VI–II–V–I in C-Dur: I – IV – VII – III – VI – II – V – I\. Die Oktave ist egal\.$/);
+  // in jeder Tonart: Akkorde leitereigen, ein Buchstabe je Stufe
+  for (const it of ITEMS.filter((x) => /:(1451|1625|q4)$/.test(x.id) || /^mk:.*:251$/.test(x.id))) {
+    const a = it.gen().a;
+    assert.doesNotMatch(a, /undefined|NaN|♯♯|♭♭|B♯|C♭|F♭/, it.id + ' ' + a);
+  }
 });
