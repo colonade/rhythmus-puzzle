@@ -51,7 +51,9 @@ test('Töne werden richtig buchstabiert', () => {
   assert.equal(item('ky:Eb:sig').gen().a, '3 ♭: B♭ E♭ A♭');
   assert.equal(item('ky:A:rel').gen().a, 'F♯-Moll');
   assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
-  assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch\nDie Stufen heißen nach den Tönen von B♭-Dur; deshalb B♭ und nicht A♯.');
+  assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch');
+  assert.match(item('ky:Fs:q4').gen().x, /deshalb E♯ und nicht F\.$/);
+  assert.match(item('ky:Db:1451').gen().x, /deshalb G♭ und nicht F♯\.$/);
   assert.equal(item('st:6:typ').gen().a, 'm7/♭5 · Lokrisch');
 });
 
@@ -172,7 +174,7 @@ test('Was noch nicht sitzt, wird dosiert: höchstens drei pro Runde, immer diese
     assert.equal(round.filter((it) => !S.items[it.id]).length, 10 - HARD_MAX, 'der Rest ist neu');
   }
   const c = counts(S, 100);
-  assert.deepEqual([c.open, c.parked, c.due], [30, 30 - ACTIVE, ACTIVE], 'Wartendes zählt nicht als fällig');
+  assert.deepEqual([c.open, c.parked, c.openDue, c.due], [30, 30 - ACTIVE, 30, 0], '„fällig" zählt nur Wiederholungen von Gekonntem');
 
   // Sitzt eine Aufgabe (Fach 2), rückt die nächste nach
   const first = [...act][0];
@@ -197,14 +199,18 @@ test('Ist nichts Neues mehr da, wird mit Bekanntem aufgefüllt statt nur Ungeler
   assert.equal(grade(S.items[known.id], true, false, 100).f, 3);
 });
 
-test('Wer heute alles aus der Arbeitsliste erledigt hat, bekommt keine Runde nur aus Wartendem', () => {
+test('Sind die sechs in Arbeit heute schon gelungen, rücken Wartende nach, höchstens drei pro Runde', () => {
   const S = fresh();
   ITEMS.forEach((it, i) => { S.items[it.id] = i < 20
-    ? { f: i < 6 ? 1 : 0, due: i < 6 ? 101 : 100, n: 2, ok: 0, t0: i < 6 ? 90 : 95, last: 100 }
+    ? { f: i < 6 ? 1 : 0, due: i < 6 ? 101 : 100, n: 2, ok: 0, t0: i < 6 ? 90 : 95, o: 1000 + i, last: 100 }
     : { f: 3, due: 150, n: 3, ok: 3, t0: 90, last: 80 }; });
-  assert.equal(buildRound(S, false, 100).length, 0, 'die sechs in Arbeit sind erst morgen fällig, der Rest wartet');
-  assert.equal(counts(S, 100).nextDue, 1);
-  assert.equal(buildRound(S, false, 101).filter((it) => isOpen(S.items[it.id])).length, HARD_MAX);
+  const round = buildRound(S, false, 100), hard = round.filter((it) => isOpen(S.items[it.id]));
+  assert.equal(round.length, 10);
+  assert.deepEqual(hard.map((it) => it.id).sort(), ITEMS.slice(6, 9).map((it) => it.id).sort(), 'die drei, die am längsten warten');
+  assert.equal(round.filter((it) => S.items[it.id].f >= 2).length, 7, 'der Rest ist Auffrischen');
+  // am nächsten Tag haben die sechs in Arbeit wieder Vorrang
+  const next = buildRound(S, false, 101).filter((it) => isOpen(S.items[it.id]));
+  assert.ok(next.length === HARD_MAX && next.every((it) => ITEMS.indexOf(it) < 6));
 });
 
 test('Wartet schon viel Ungelerntes, kommt nur wenig Neues dazu', () => {

@@ -69,7 +69,7 @@ const CH=[
 
 // Kennung, Name, Stufenformel, Merkhilfe, Name mit Grundton, anderer gebräuchlicher Name
 const SC=[
- ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','Halbtonschritte zwischen 3 und 4 sowie zwischen maj7 und 8',r=>r+'-Ionisch (= '+r+'-Dur)',''],
+ ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','Halbtonschritte zwischen 3 und 4 sowie zwischen maj7 und 8',r=>r+'-Ionisch (= '+r+'-Dur'+(r==='B'?', Grundton B, nicht B♭':'')+')',''],
  ['dor','Dorisch','1 2 b3 4 5 6 b7','natürlich Moll mit großer Sexte',null,''],
  ['phr','Phrygisch','1 b2 b3 4 5 b6 b7','natürlich Moll mit kleiner Sekunde',null,''],
  ['lyd','Lydisch','1 2 3 #4 5 6 7','Dur mit übermäßiger Quarte',null,''],
@@ -221,7 +221,7 @@ for(const s of SC){
 }
 
 // „Die Stufen heißen nach der Tonleiter von A-Dur; deshalb C♯ und nicht D♭."
-const keyEnh=(k,roots,minor=false)=>{const ex=enhExample(roots); return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,minor)+'; deshalb '+ex+'.':'';};
+const keyEnh=(k,roots,minor=false)=>{const ex=enhExample(roots.filter(r=>pc(r)!==pc(k.root))); /* den Grundton der Tonart nennt schon die Frage */ return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,minor)+'; deshalb '+ex+'.':'';};
 for(const k of KEYS){
   const lab=()=>keyName(k.root,false), q=()=>keyQ(k.root,false), cid='ky:'+k.id, rel=()=>keyQ(tr(k.root,'6'),true), sym=k.k>0?'♯':'♭', fs=k.id==='Fs';
   const chords=()=>[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join(' – ');
@@ -305,19 +305,25 @@ function activeSet(S,p=pool(S)){
 }
 function counts(S,t=today()){
   const p=pool(S), act=activeSet(S,p);
-  let due=0,neu=0,safe=0,open=0,parked=0,nextDue=null;
+  let due=0,neu=0,safe=0,open=0,openDue=0,parked=0,nextDue=null;
   for(const it of p){const st=S.items[it.id];
     if(!st){neu++; continue;}
     if(st.f>=4) safe++;
-    if(isOpen(st)){open++; if(!act.has(it.id)){parked++; continue;}}
+    if(isOpen(st)){open++; if(!act.has(it.id)) parked++; if(st.due<=t) openDue++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; continue;}
     if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due;
   }
-  return {due,neu,safe,open,parked,nextDue:nextDue===null?null:nextDue-t};
+  return {due,neu,safe,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
 }
 function buildRound(S,free,t=today()){
   const p=pool(S), act=activeSet(S,p), isDue=it=>S.items[it.id]&&S.items[it.id].due<=t;
   // 1. höchstens HARD_MAX fällige Aufgaben aus dem, was gerade in Arbeit ist (feste Reihenfolge)
-  const hard=p.filter(it=>act.has(it.id)&&isDue(it)).sort((a,b)=>S.items[b.id].f-S.items[a.id].f||(a.id<b.id?-1:1)).slice(0,HARD_MAX);
+  let hard=p.filter(it=>act.has(it.id)&&isDue(it)).sort((a,b)=>S.items[b.id].f-S.items[a.id].f||(a.id<b.id?-1:1)).slice(0,HARD_MAX);
+  //    Sind von den sechs heute weniger als drei fällig (weil sie heute schon gelangen), rücken Wartende nach,
+  //    die am längsten warten zuerst. Sonst hieße es „nichts fällig", obwohl vieles noch nicht sitzt.
+  if(hard.length<HARD_MAX){
+    const okey=it=>{const st=S.items[it.id]; return st.o??(st.t0??st.last??0)*864e5;};
+    hard=hard.concat(p.filter(it=>isOpen(S.items[it.id])&&!act.has(it.id)&&isDue(it)).sort((a,b)=>okey(a)-okey(b)||(a.id<b.id?-1:1)).slice(0,HARD_MAX-hard.length));
+  }
   // 2. fällige Wiederholungen von dem, was schon einmal saß
   let sel=hard.concat(shuffle(p.filter(it=>isDue(it)&&!isOpen(S.items[it.id]))).sort((a,b)=>S.items[a.id].due-S.items[b.id].due).slice(0,ROUND-hard.length));
   // 3. Neues, reihum aus allen gewählten Themen und Abfragearten. Wartet schon viel Ungelerntes, kommt nur

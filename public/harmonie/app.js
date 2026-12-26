@@ -60,10 +60,7 @@ function home(){
                nNew?nNew+' neu':null, nFresh?nFresh+' zum Auffrischen (noch nicht fällig)':null].filter(Boolean);
   const status=n>0?h('p',{class:'mute small'},'Die nächste Runde: '+parts.join(', ')+'.')
     :h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
-  const active=c.open-c.parked;
-  const openLine=c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. '
-    +(c.parked?active+' davon '+(active===1?'ist':'sind')+' gerade dran, höchstens '+HARD_MAX+' pro Runde; '+c.parked+(c.parked===1?' wartet':' warten')+', bis ein Platz frei wird.'
-              :'Davon kommen höchstens '+HARD_MAX+' pro Runde.')):null;
+  const openLine=c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. Davon kommen höchstens '+HARD_MAX+' pro Runde, die ältesten zuerst.'):null;
   show(
     h('h2',{},'Was sitzt wirklich?'),
     h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder. Was noch nicht sitzt, kommt in kleinen Portionen, bis es sitzt.'),
@@ -96,7 +93,7 @@ function frame(e,...body){
 }
 function next(){
   if(R.i>=R.q.length) return end();
-  const e=R.q[R.i], q=e.it.gen();
+  const e=R.q[R.i], q=(R.cur&&R.cur.i===R.i)?R.cur.q:e.it.gen(); R.cur={i:R.i,q};
   ({card:renderCard,fret:renderFret,ear:renderEar})[e.it.mode](e,q);
 }
 function finish(e,ok,answerText,askedText){
@@ -143,7 +140,7 @@ function renderEar(e,q){
       ok?null:h('div',{class:'row'},
         h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(o.key))},'▶ Deine Antwort: '+o.label),
         h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(q.correct))},'▶ Richtig: '+right.label)),
-      h('button',{class:'btn primary wide',type:'button',style:'margin-top:12px',onclick:()=>finish(e,ok,right.label,'nicht erkannt')},'Weiter'));
+      h('button',{class:'btn primary wide',type:'button',style:'margin-top:12px',onclick:()=>finish(e,ok,right.label,((q.prompt.match(/[^.!?]*\?/)||[''])[0]).trim())},'Weiter'));
     reveal(fb);
   }
   show(...frame(e,h('p',{class:'q'},q.prompt),

@@ -394,7 +394,8 @@ stammt aus keinem bestimmten Lehrbuch.
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
 - **Was noch nicht sitzt, wird dosiert:** Aufgaben in Fach 0 oder 1 kommen höchstens zu dritt in eine Runde,
   und höchstens sechs sind gleichzeitig in Arbeit, immer dieselben, bis sie Fach 2 erreichen; die übrigen
-  warten in der Reihenfolge, in der sie offen wurden. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
+  warten in der Reihenfolge, in der sie offen wurden. Sind von den sechs heute weniger als drei fällig,
+  rücken Wartende für diese Runde nach. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
   aufgefüllt. Warten schon zwölf oder mehr Aufgaben, kommen nur noch zwei neue je Runde dazu. Eine
   misslungene Aufgabe kommt in derselben Runde genau einmal wieder.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
