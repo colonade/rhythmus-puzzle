@@ -393,15 +393,17 @@ stammt aus keinem bestimmten Lehrbuch.
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
 - **Was noch nicht sitzt, wird dosiert:** Aufgaben in Fach 0 oder 1 kommen höchstens zu dritt in eine Runde,
   und höchstens sechs sind gleichzeitig in Arbeit, immer dieselben, bis sie Fach 2 erreichen; die übrigen
-  warten. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
+  warten in der Reihenfolge, in der sie offen wurden. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
   aufgefüllt. Warten schon zwölf oder mehr Aufgaben, kommen nur noch zwei neue je Runde dazu. Eine
   misslungene Aufgabe kommt in derselben Runde genau einmal wieder.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
   zählen. Auf dem Griffbrett zählt bei Intervallen die genaue Tonhöhe, bei Akkorden und Tonleitern jeder Ton
   einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden. Wer den Grundton
-  in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach der
-  Aufgabe erscheinen dieselben Töne in allen Lagen.
-- Notennamen sind international: B und B♭. Ein H wird nie geschrieben.
+  in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach
+  jeder Griffbrett-Aufgabe bleibt jede richtige Stelle im Bild: beim Intervall jede Stelle mit genau diesem
+  Ton, sonst die Töne in allen Lagen.
+- Notennamen sind international: B und B♭. Ein H wird nie geschrieben. Bei der Tonart auf B steht
+  „(Grundton B, nicht B♭)" dabei, weil „B-Dur" im Deutschen sonst als B♭-Dur gelesen wird.
 - Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
   (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
 - Stufenformeln schreiben die Septimen wie im Akkordsymbol: 7 ist die kleine, maj7 die große, °7 die
