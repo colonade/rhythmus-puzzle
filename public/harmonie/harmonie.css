@@ -75,8 +75,9 @@
 .hl .h-fret .h-dot.h-root circle { fill: #FFFFFF; stroke: var(--ink); stroke-width: 2; }
 .hl .h-fret .h-dot.h-ok circle { fill: var(--teal-lit); }
 .hl .h-fret .h-dot.h-bad circle { fill: var(--orange-lit); }
-.hl .h-fret .h-dot.h-sol circle { fill: var(--deck); stroke: #FFFFFF; stroke-width: 2.5; stroke-dasharray: 4 3; }
-.hl .h-fret .h-dot.h-sol text { fill: #FFFFFF; }
+/* gezeigte Lösung: hell und gestrichelt, auf dem dunklen Griffbrett wie neben ihm (leere Saite) gleich gut zu sehen */
+.hl .h-fret .h-dot.h-sol circle { fill: #FFFFFF; stroke: var(--teal); stroke-width: 3; stroke-dasharray: 4 3; }
+.hl .h-fret .h-dot.h-sol text { fill: var(--ink); }
 
 /* Fortschritt */
 .hl .card.h-tight { padding: 8px 12px; }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.60.0';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.60.1';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -19,7 +19,9 @@ function h(tag,attrs,...kids){
 }
 function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
-function show(...nodes){$app.replaceChildren(...nodes);window.scrollTo(0,0);}
+// Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
+const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
+function show(...nodes){put($app,...nodes);window.scrollTo(0,0);}
 function setNav(w){for(const k of ['home','prog']){const b=document.getElementById('nav-'+k); if(k===w) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');}
   document.getElementById('view-title').textContent=w==='prog'?'Fortschritt':'Harmonie';}
 
@@ -128,7 +130,7 @@ function renderEar(e,q){
     const ok=o.key===q.correct, right=q.opts.find(x=>x.key===q.correct);
     for(const b of btns){b.disabled=true; if(b.dataset.key===q.correct) b.classList.add('h-right'); else if(b.dataset.key===o.key) b.classList.add('h-wrong');}
     if(!ok){const ck=q.kind+':'+q.correct; S.conf[ck]=S.conf[ck]||{}; S.conf[ck][o.key]=(S.conf[ck][o.key]||0)+1; save();}
-    fb.replaceChildren(
+    put(fb,
       h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig: '+right.label:'Das war '+right.label+'.'),
       ok?null:h('p',{class:'mute small'},'Hör beide direkt nacheinander, bis du den Unterschied benennen kannst.'),
       ok?null:h('div',{class:'row'},
@@ -164,7 +166,9 @@ function fretboard(onTap){
   const marks=new Map();
   function draw(){layer.replaceChildren(); for(const [k,m] of marks){const [st,f]=k.split(':').map(Number), g=s('g',{class:'dot '+m.cls});
     g.append(s('circle',{cx:cx(f),cy:cy(st),r:16}),s('text',{x:cx(f),y:cy(st)},m.label)); layer.append(g);}}
-  return {svg,mark(st,f,cls,label){marks.set(st+':'+f,{cls,label});draw();},unmark(st,f){marks.delete(st+':'+f);draw();},has:(st,f)=>marks.has(st+':'+f)};
+  return {svg,mark(st,f,cls,label){marks.set(st+':'+f,{cls,label});draw();},unmark(st,f){marks.delete(st+':'+f);draw();},has:(st,f)=>marks.has(st+':'+f),
+    cls:(st,f)=>(marks.get(st+':'+f)||{}).cls||null,
+    unmarkBad(st,f){if(this.cls(st,f)==='bad') this.unmark(st,f);}};
 }
 function renderFret(e,q){
   let wrong=0, done=false, step=0; const found=new Set();
@@ -177,7 +181,7 @@ function renderFret(e,q){
     if(q.exact!=null) hit=m===q.exact;
     else if(q.ordered) hit=p===q.ordered[step];
     else { if(p===rootPc){ fbd.mark(st,f,'root',q.rootName); return; } hit=q.pcs.includes(p); }   // Grundton in jeder Lage: zeigen, zählt nicht
-    if(!hit){ wrong++; if(!fbd.has(st,f)){fbd.mark(st,f,'bad','×'); setTimeout(()=>fbd.unmark(st,f),600);} return; }
+    if(!hit){ wrong++; if(!fbd.has(st,f)){fbd.mark(st,f,'bad','×'); setTimeout(()=>fbd.unmarkBad(st,f),600);} return; }
     fbd.mark(st,f,'ok',q.names[p]);
     if(q.exact!=null) return complete(false);
     if(q.ordered){ step++; if(step===q.ordered.length) complete(false); return; }
@@ -186,18 +190,18 @@ function renderFret(e,q){
   if(q.root) fbd.mark(q.root.s,q.root.f,'root',q.rootName);
   function complete(gaveUp){
     done=true; const ok=!gaveUp&&wrong===0;
-    if(q.pcs){                               // Akkord oder Tonleiter: danach dieselben Töne in allen Lagen zeigen
-      for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){const pp=midiAt(st,f)%12; if(fbd.has(st,f)) continue;
-        if(pp===rootPc) fbd.mark(st,f,'root',q.rootName); else if(q.pcs.includes(pp)) fbd.mark(st,f,'sol',q.names[pp]);}
-    } else if(gaveUp||wrong){                // Intervall oder Grundtöne: Lösung zeigen
-      const want=q.exact!=null?null:(q.ordered||q.pcs);
-      for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){const m=midiAt(st,f); if(fbd.has(st,f)) continue;
-        if(q.exact!=null?m===q.exact:want.includes(m%12)&&(!q.root||Math.abs(f-q.root.f)<=3)&&(q.root||f<=5)) fbd.mark(st,f,'sol',q.names[m%12]);}
+    // Nach jeder Aufgabe bleibt jede richtige Stelle im Bild, in allen Lagen: beim Intervall jede Stelle mit genau
+    // diesem Ton, bei Akkord, Tonleiter und II–V–I jede Stelle mit einem der Töne. Ein Fehlgriff-Kreuz weicht dafür.
+    const want=q.exact!=null?null:(q.ordered||q.pcs);
+    for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){
+      const m=midiAt(st,f), cur=fbd.cls(st,f); if(cur&&cur!=='bad') continue;
+      if(q.pcs&&m%12===rootPc) fbd.mark(st,f,'root',q.rootName);
+      else if(q.exact!=null?m===q.exact:want.includes(m%12)) fbd.mark(st,f,'sol',q.names[m%12]);
     }
     give.hidden=true;
-    fb.replaceChildren(
+    put(fb,
       h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig, ohne Fehlgriff.':gaveUp?'Lösung:':wrong+(wrong===1?' Fehlgriff.':' Fehlgriffe.')),
-      q.pcs?h('p',{class:'mute small'},'Die Kreise zeigen dieselben Töne in allen Lagen. Jede davon zählt.'):null,
+      h('p',{class:'mute small'},q.exact!=null?'Die Kreise zeigen jede Stelle, an der genau dieser Ton liegt.':'Die Kreise zeigen diese Töne in allen Lagen. Jede davon zählt.'),
       h('p',{class:'small'},q.sol),
       h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol)},'Weiter'));
   }

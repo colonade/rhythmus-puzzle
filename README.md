@@ -399,8 +399,9 @@ stammt aus keinem bestimmten Lehrbuch.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
   zählen. Auf dem Griffbrett zählt bei Intervallen die genaue Tonhöhe, bei Akkorden und Tonleitern jeder Ton
   einmal in beliebiger Lage; der markierte Grundton muss nicht noch einmal getippt werden. Wer den Grundton
-  in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach der
-  Aufgabe erscheinen dieselben Töne in allen Lagen.
+  in einer anderen Lage antippt, sieht ihn markiert, es zählt weder als Treffer noch als Fehlgriff. Nach
+  jeder Griffbrett-Aufgabe bleibt jede richtige Stelle im Bild: beim Intervall jede Stelle mit genau diesem
+  Ton, sonst die Töne in allen Lagen.
 - Notennamen sind international: B und B♭. Ein H wird nie geschrieben.
 - Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
   (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
