@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.60.1';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.61.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -22,6 +22,7 @@ function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 // Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
 const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
 function show(...nodes){put($app,...nodes);window.scrollTo(0,0);}
+function reveal(el){ const b=el.lastElementChild; if(b&&b.scrollIntoView) b.scrollIntoView({block:'center',behavior:'smooth'}); }
 function setNav(w){for(const k of ['home','prog']){const b=document.getElementById('nav-'+k); if(k===w) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');}
   document.getElementById('view-title').textContent=w==='prog'?'Fortschritt':'Harmonie';}
 
@@ -51,24 +52,30 @@ function chipRow(obj,names,after){
 }
 function home(){
   setNav('home'); R=null;
-  const c=counts(S), prev=buildRound(S,false), n=prev.length;
-  const nNew=prev.filter(it=>!S.items[it.id]).length, nOpen=prev.filter(it=>isOpen(S.items[it.id])).length, nRep=n-nNew-nOpen;
-  let status;
-  if(n>0) status=h('p',{class:'mute small'},'Die nächste Runde: '+nRep+' zum Wiederholen, '+nNew+' neu'+(nOpen?', '+nOpen+(nOpen===1?' Aufgabe, die noch nicht sitzt.':' Aufgaben, die noch nicht sitzen.'):'.'));
-  else status=h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
+  const c=counts(S), t=today(), prev=buildRound(S,false), n=prev.length;
+  // Woraus die nächste Runde besteht. „Fällig" heißt hier dasselbe wie in der Kachel: heute dran.
+  const nNew=prev.filter(it=>!S.items[it.id]).length, nOpen=prev.filter(it=>isOpen(S.items[it.id])).length;
+  const nDue=prev.filter(it=>S.items[it.id]&&!isOpen(S.items[it.id])&&S.items[it.id].due<=t).length, nFresh=n-nNew-nOpen-nDue;
+  const parts=[nDue?nDue+' fällig zum Wiederholen':null, nOpen?nOpen+(nOpen===1?' Aufgabe, die noch nicht sitzt':' Aufgaben, die noch nicht sitzen'):null,
+               nNew?nNew+' neu':null, nFresh?nFresh+' zum Auffrischen (noch nicht fällig)':null].filter(Boolean);
+  const status=n>0?h('p',{class:'mute small'},'Die nächste Runde: '+parts.join(', ')+'.')
+    :h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
+  const active=c.open-c.parked;
+  const openLine=c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. '
+    +(c.parked?active+' davon '+(active===1?'ist':'sind')+' gerade dran, höchstens '+HARD_MAX+' pro Runde; '+c.parked+(c.parked===1?' wartet':' warten')+', bis ein Platz frei wird.'
+              :'Davon kommen höchstens '+HARD_MAX+' pro Runde.')):null;
   show(
     h('h2',{},'Was sitzt wirklich?'),
-    h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder, was nicht sitzt, schon morgen, aber nie mehr als drei solche Aufgaben pro Runde.'),
-    h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
-    h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
+    h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder. Was noch nicht sitzt, kommt in kleinen Portionen, bis es sitzt.'),
     h('div',{class:'stats'},
       h('div',{class:'stat due'},h('b',{},String(c.due)),h('span',{},'fällig')),
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
       h('div',{class:'stat'},h('b',{},String(c.safe)),h('span',{},'sicher'))),
-    status,
-    c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. Pro Runde kommen höchstens '+HARD_MAX+' davon, immer dieselben, bis sie sitzen'+(c.parked?'; '+c.parked+(c.parked===1?' wartet':' warten')+' so lange.':'.')):null,
     n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
-       :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)')
+       :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)'),
+    status, openLine,
+    h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
+    h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home)
   );
 }
 
@@ -83,7 +90,7 @@ function start(free){
 function frame(e,...body){
   return [
     h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*R.done/R.total)+'%'})),
-    h('div',{class:'meta'},h('span',{},'Aufgabe '+Math.min(R.done+1,R.total)+' von '+R.total+(R.free?' · frei':'')),h('span',{},R.streak>1?'Serie '+R.streak:'')),
+    h('div',{class:'meta'},h('span',{},(e.retry?'Noch einmal':'Aufgabe '+Math.min(R.done+1,R.total)+' von '+R.total)+(R.free?' · frei':'')),h('span',{},R.streak>1?'Serie '+R.streak:'')),
     h('div',{class:'card'},h('span',{class:'tag'+(e.retry?' retry':'')},(e.retry?'Noch einmal · ':'')+THEMES[e.it.theme]+' · '+MODES[e.it.mode]),...body)
   ];
 }
@@ -92,9 +99,9 @@ function next(){
   const e=R.q[R.i], q=e.it.gen();
   ({card:renderCard,fret:renderFret,ear:renderEar})[e.it.mode](e,q);
 }
-function finish(e,ok,answerText){
+function finish(e,ok,answerText,askedText){
   if(!R.free){S.items[e.it.id]=grade(S.items[e.it.id],ok,e.retry,today());save();}
-  if(!e.retry){R.done++; if(ok){R.firstOk++;R.streak++;R.best=Math.max(R.best,R.streak);} else {R.streak=0;R.missed.push({label:e.it.label(),mode:MODES[e.it.mode],a:answerText});}}
+  if(!e.retry){R.done++; if(ok){R.firstOk++;R.streak++;R.best=Math.max(R.best,R.streak);} else {R.streak=0;R.missed.push({label:e.it.label(),mode:MODES[e.it.mode],q:askedText,a:answerText});}}
   if(!ok&&e.tries<1) R.q.splice(Math.min(R.q.length,R.i+3),0,{it:e.it,retry:true,tries:e.tries+1});
   R.i++; next();
 }
@@ -103,8 +110,8 @@ function end(){
   show(
     h('h2',{},R.firstOk+' von '+R.total+' im ersten Versuch'),
     h('p',{class:'mute'},R.free?'Freies Üben, der Plan bleibt unverändert.':(R.best>1?'Längste Serie: '+R.best+'. ':'')+(c.nextDue!=null&&!c.due?'Nächste Wiederholung in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):'')),
-    R.missed.length?h('div',{class:'card'},h('span',{class:'tag'},'Sitzt noch nicht'),
-      h('ul',{class:'list'},R.missed.map(m=>h('li',{},m.label+' ('+m.mode+')'+(m.a?':  '+m.a:''))))):null,
+    R.missed.length?h('div',{class:'card'},h('span',{class:'tag'},R.free?'Nicht gewusst':'Sitzt noch nicht'),
+      h('ul',{class:'list'},R.missed.map(m=>h('li',{},m.mode+': '+(m.q||m.label)+(m.a?' → '+m.a:''))))):null,
     h('div',{class:'row',style:'margin-top:18px'},
       more?h('button',{class:'btn primary',type:'button',onclick:()=>start(false)},'Noch eine Runde'):null,
       h('button',{class:'btn',type:'button',onclick:home},'Zur Übersicht'))
@@ -114,7 +121,7 @@ function end(){
 function renderCard(e,q){
   const ans=h('div',{class:'ans',hidden:true},h('p',{class:'a'},q.a),h('p',{class:'mute small'},q.x||''),
     h('div',{class:'row',style:'margin-top:14px'},
-      h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a)},'Nicht gewusst'),
+      h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a,q.q)},'Nicht gewusst'),
       h('button',{class:'btn ok',type:'button',onclick:()=>finish(e,true)},'Gewusst')));
   const rev=h('button',{class:'btn primary wide',type:'button',onclick:()=>{ans.hidden=false;rev.hidden=true;}},'Aufdecken');
   show(...frame(e,h('p',{class:'q'},q.q),rev,ans));
@@ -136,7 +143,8 @@ function renderEar(e,q){
       ok?null:h('div',{class:'row'},
         h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(o.key))},'▶ Deine Antwort: '+o.label),
         h('button',{class:'btn',type:'button',onclick:()=>playSeq(seq(q.correct))},'▶ Richtig: '+right.label)),
-      h('button',{class:'btn primary wide',type:'button',style:'margin-top:12px',onclick:()=>finish(e,ok)},'Weiter'));
+      h('button',{class:'btn primary wide',type:'button',style:'margin-top:12px',onclick:()=>finish(e,ok,right.label,'nicht erkannt')},'Weiter'));
+    reveal(fb);
   }
   show(...frame(e,h('p',{class:'q'},q.prompt),
     h('button',{class:'btn wide',type:'button',onclick:()=>playSeq(seq(q.correct))},'▶ Noch einmal hören'),
@@ -177,6 +185,7 @@ function renderFret(e,q){
   const fbd=fretboard((st,f)=>{
     const m=midiAt(st,f), p=m%12; playSeq([{m:[m],t:0,d:1.1}],true);
     if(done) return;
+    if(q.root&&st===q.root.s&&f===q.root.f) return;   // der markierte Ton selbst: weder Treffer noch Fehlgriff
     let hit=false;
     if(q.exact!=null) hit=m===q.exact;
     else if(q.ordered) hit=p===q.ordered[step];
@@ -203,11 +212,13 @@ function renderFret(e,q){
       h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig, ohne Fehlgriff.':gaveUp?'Lösung:':wrong+(wrong===1?' Fehlgriff.':' Fehlgriffe.')),
       h('p',{class:'mute small'},q.exact!=null?'Die Kreise zeigen jede Stelle, an der genau dieser Ton liegt.':'Die Kreise zeigen diese Töne in allen Lagen. Jede davon zählt.'),
       h('p',{class:'small'},q.sol),
-      h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol)},'Weiter'));
+      h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol,q.prompt.split('. ')[0].replace(/\.$/,''))},'Weiter'));
+    reveal(fb);
   }
   const give=h('button',{class:'btn',type:'button',onclick:()=>complete(true)},'Lösung zeigen');
   const wrap=h('div',{class:'fretwrap'},fbd.svg);
   show(...frame(e,h('p',{class:'q'},q.prompt),wrap,give,fb));
+  if(wrap.scrollWidth>wrap.clientWidth+4) wrap.after(h('p',{class:'mute small'},'Das Griffbrett lässt sich seitlich verschieben.'));
   if(q.root) wrap.scrollLeft=Math.max(0,(q.root.f-2)*wrap.scrollWidth/13);
 }
 
@@ -249,6 +260,6 @@ function progress(){
   show(...out);
 }
 
-document.getElementById('nav-home').addEventListener('click',home);
+document.getElementById('nav-home').addEventListener('click',()=>{ if(R&&R.i<R.q.length){setNav('home');next();} else home(); });
 document.getElementById('nav-prog').addEventListener('click',progress);
 load(); home();

@@ -55,12 +55,14 @@ test('Töne werden richtig buchstabiert', () => {
   assert.equal(item('st:6:typ').gen().a, 'm7/♭5 · Lokrisch');
 });
 
-test('Notennamen international: B und B♭, Tonarten ohne Zusatz', () => {
+test('Notennamen international: B und B♭; bei der Tonart auf B steht ein klärender Zusatz', () => {
   assert.equal(keyName(N(6, 0), false), 'B-Dur');
   assert.equal(keyName(N(6, 0), true), 'B-Moll');
   assert.equal(keyName(N(6, -1), false), 'B♭-Dur');
   assert.equal(item('ky:B:sig').label(), 'B-Dur');
-  assert.equal(item('ky:D:rel').gen().a, 'B-Moll');
+  assert.equal(item('ky:D:rel').gen().a, 'B-Moll (Grundton B, nicht B♭)');
+  assert.equal(item('ky:B:sig').gen().q, 'Wie viele und welche Vorzeichen hat B-Dur (Grundton B, nicht B♭)?');
+  assert.equal(item('ky:Bb:sig').gen().q, 'Wie viele und welche Vorzeichen hat B♭-Dur?');
   assert.equal(item('ky:Db:rel').gen().a, 'B♭-Moll');
   assert.equal(item('ky:F:sig').gen().a, '1 ♭: B♭');
 });
@@ -71,35 +73,44 @@ test('Akkorde wie im Lehrbuch: vier Basis-Dreiklänge, sieben Haupt-Vierklänge'
   assert.equal(item('ch:maj7s5:form').gen().a, '1 3 ♯5 maj7');
   assert.match(item('ch:maj7s5:tone').gen().q, /maj7\/♯5 \(übermäßiger Major-7-Akkord\)/);
   assert.match(item('ch:m7b5:tone').gen().q, /m7\/♭5 \(halbverminderter Septakkord\)/);
-  assert.match(item('ch:dim:tone').gen().q, /^Welche Töne hat \S+° \(verminderter Dreiklang\)\?$/);
+  assert.match(item('ch:dim:tone').gen().q, /^Aus welchen Tönen besteht der Akkord \S+° \(verminderter Dreiklang\)\? \(vom Grundton aufwärts\)$/);
   const ear = item('ch:maj7s5:ear').gen();
   assert.deepEqual(earSeq(ear.kind, ear.correct, 48).at(-1).m, [48, 52, 56, 59]);
 });
 
-test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Lage', () => {
+test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Oktave', () => {
   for (let i = 0; i < 20; i++) {
-    assert.match(item('ch:min:fret').gen().prompt, /^Tippe die 2 fehlenden Töne von \S+m \(Moll-Dreiklang\)\. Der Grundton \S+ ist markiert\. Lage und Reihenfolge sind egal\.$/);
-    assert.match(item('ch:dom7:fret').gen().prompt, /^Tippe die 3 fehlenden Töne von \S+7 \(Dominantseptakkord\)/);
-    assert.match(item('ch:min:tone').gen().q, /^Welche Töne hat \S+m \(Moll-Dreiklang\)\?$/);
-    assert.match(item('sc:dor:fret').gen().prompt, /^Tippe die 6 übrigen Töne von \S+-Dorisch\./);
-    assert.match(item('sc:pmoll:fret').gen().prompt, /^Tippe die 4 übrigen Töne von \S+-Moll-Pentatonik\./);
-    assert.match(item('iv:g7:fret').gen().prompt, /genau eine große Septime höher klingt.*eine andere Oktave zählt nicht/);
+    assert.match(item('ch:min:fret').gen().prompt, /^Tippe die 2 übrigen Töne des Akkords \S+m \(Moll-Dreiklang\)\. Der Grundton \S+ ist markiert und muss nicht getippt werden\. Jeder Ton einmal; Oktave und Reihenfolge sind egal\.$/);
+    assert.match(item('ch:dom7:fret').gen().prompt, /^Tippe die 3 übrigen Töne des Akkords \S+7 \(Dominantseptakkord\)/);
+    assert.match(item('ch:min:tone').gen().q, /^Aus welchen Tönen besteht der Akkord \S+m \(Moll-Dreiklang\)\?/);
+    assert.match(item('sc:dor:fret').gen().prompt, /^Tippe die 6 übrigen Töne der Tonleiter \S+-Dorisch\./);
+    assert.match(item('sc:pmoll:fret').gen().prompt, /^Tippe die 4 übrigen Töne der Tonleiter \S+-Moll-Pentatonik\./);
+    assert.match(item('iv:g7:fret').gen().prompt, /genau eine große Septime höher klingt.*genau diese Tonhöhe sein, nicht ihre Oktave/);
     assert.match(item('st:2:app').gen().q, /^Wie heißt der Vierklang auf der III\. Stufe von /);
+    assert.match(item('ky:C:251f').gen().prompt, /^Tippe nacheinander die drei Grundtöne der Kadenz II–V–I in C-Dur: erst II, dann V, dann I\./);
   }
+  // Der Hinweis zur Septime steht überall, wo eine Formel mit Septime gefragt oder gezeigt wird, und nur dort
+  assert.match(item('sc:mix:name').gen().q, /1 2 3 4 5 6 7\? \(7 = kleine, maj7 = große Septime\)$/);
+  assert.match(item('ch:dim7:form').gen().q, /\(7 = kleine, maj7 = große, °7 = verminderte Septime\)$/);
+  assert.doesNotMatch(item('ch:maj:form').gen().q, /Septime/);
+  assert.doesNotMatch(item('ch:6:form').gen().q, /Septime/);
+  // Der Tritonus wird in beiden Schreibweisen gefragt
+  const tt = new Set(Array.from({ length: 60 }, () => item('iv:tt:name').gen().a));
+  assert.deepEqual([...tt].sort(), ['Tritonus (hier als verminderte Quinte, ♭5)', 'Tritonus (hier als übermäßige Quarte, ♯4)']);
   assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
   // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, °7 = verminderte
   assert.equal(item('sc:ion:form').gen().a, '1 2 3 4 5 6 maj7');
   assert.equal(item('sc:mix:form').gen().a, '1 2 3 4 5 6 7');
   assert.equal(item('sc:hm:form').gen().a, '1 2 ♭3 4 5 ♭6 maj7');
-  assert.equal(item('sc:ion:name').gen().q, 'Welche Tonleiter hat die Stufenformel 1 2 3 4 5 6 maj7?');
+  assert.equal(item('sc:ion:name').gen().q, 'Welche Tonleiter hat die Stufenformel 1 2 3 4 5 6 maj7? (7 = kleine, maj7 = große Septime)');
   assert.equal(item('ch:maj7:form').gen().a, '1 3 5 maj7');
   assert.equal(item('ch:dom7:form').gen().a, '1 3 5 7');
   assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 °7');
-  assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7');
-  assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7');
+  assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7 (anderswo 7)');
+  assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7 (wie im Akkordsymbol; anderswo ♭7)');
   assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);
   assert.equal(item('sc:pmoll:name').gen().a, 'Moll-Pentatonik (auch: pentatonisch Moll)');
-  assert.equal(item('ky:G:cnt').gen().q, 'Welche Dur-Tonart hat ein ♯ als Vorzeichen?');
+  assert.equal(item('ky:G:cnt').gen().q, 'Welche Durtonart hat 1 ♯?');
 });
 
 test('Wiederholungsplan: Aufstieg nur am fälligen Tag, Fehler führen zurück', () => {
@@ -209,4 +220,23 @@ test('Wartet schon viel Ungelerntes, kommt nur wenig Neues dazu', () => {
     assert.equal(round.filter((it) => !S.items[it.id]).length, 2, 'höchstens zwei neue');
     assert.equal(round.filter((it) => S.items[it.id] && S.items[it.id].f >= 2).length, 5);
   }
+});
+
+test('Warteschlange: Wer zuerst offen war, bleibt dran, auch wenn am selben Tag weitere Aufgaben misslingen', () => {
+  const S = fresh();
+  ITEMS.slice(0, 20).forEach((it, i) => { S.items[it.id] = grade(undefined, false, false, 100, 1000 + (19 - i)); }); // spätere Kennung = früher offen
+  const first = activeSet(S);
+  assert.deepEqual([...first].sort(), ITEMS.slice(14, 20).map((it) => it.id).sort(), 'die sechs zuerst offenen');
+  // weitere Fehlversuche derselben Aufgaben und neue offene ändern die Auswahl nicht
+  for (const id of first) S.items[id] = grade(S.items[id], false, true, 100, 5000);
+  S.items[ITEMS[30].id] = grade(undefined, false, false, 100, 6000);
+  assert.deepEqual([...activeSet(S)].sort(), [...first].sort());
+  // sitzt eine Aufgabe wieder, verliert sie ihren Platz; fällt sie später erneut, stellt sie sich hinten an
+  const id = [...first][0];
+  let st = grade(S.items[id], true, true, 100, 7000);
+  st = grade(st, true, false, 101, 8000);
+  assert.equal(st.f, 2);
+  assert.equal(st.o, undefined);
+  st = grade(st, false, false, 103, 9000);
+  assert.equal(st.o, 9000);
 });
