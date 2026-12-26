@@ -406,6 +406,9 @@ stammt aus keinem bestimmten Lehrbuch.
   „(Grundton B, nicht B♭)" dabei, weil „B-Dur" im Deutschen sonst als B♭-Dur gelesen wird.
 - Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
   (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
+- Enharmonische Verwechslung: Trägt die Lösung einer Karte ein Vorzeichen, nennt sie den gleich klingenden Ton
+  und sagt, warum er hier nicht die Antwort ist (zu D♭: „C♯ klingt gleich, wäre aber eine übermäßige Prime").
+  Bei Akkord- und Tonleitertönen, II–V–I und Stufenakkorden steht die Regel mit einem Beispiel dabei.
 - Stufenformeln schreiben die Septimen wie im Akkordsymbol: 7 ist die kleine, maj7 die große, °7 die
   verminderte Septime (Ionisch: 1 2 3 4 5 6 maj7, Mixolydisch: 1 2 3 4 5 6 7).
 - Themen, Abfragearten und Notennamen stehen auf dem Startbildschirm. Der Stand liegt in

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 const item = (id) => ITEMS.find((it) => it.id === id);
 
@@ -51,7 +51,7 @@ test('Töne werden richtig buchstabiert', () => {
   assert.equal(item('ky:Eb:sig').gen().a, '3 ♭: B♭ E♭ A♭');
   assert.equal(item('ky:A:rel').gen().a, 'F♯-Moll');
   assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
-  assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch');
+  assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch\nDie Stufen heißen nach den Tönen von B♭-Dur; deshalb B♭ und nicht A♯.');
   assert.equal(item('st:6:typ').gen().a, 'm7/♭5 · Lokrisch');
 });
 
@@ -97,7 +97,7 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Oktave', ()
   // Der Tritonus wird in beiden Schreibweisen gefragt
   const tt = new Set(Array.from({ length: 60 }, () => item('iv:tt:name').gen().a));
   assert.deepEqual([...tt].sort(), ['Tritonus (hier als verminderte Quinte, ♭5)', 'Tritonus (hier als übermäßige Quarte, ♯4)']);
-  assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
+  assert.equal(item('iv:k2:ton').gen().x.split('\n')[0], '1 Halbtonschritt · Kurzschreibweise ♭2');
   // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, °7 = verminderte
   assert.equal(item('sc:ion:form').gen().a, '1 2 3 4 5 6 maj7');
   assert.equal(item('sc:mix:form').gen().a, '1 2 3 4 5 6 7');
@@ -106,8 +106,8 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Oktave', ()
   assert.equal(item('ch:maj7:form').gen().a, '1 3 5 maj7');
   assert.equal(item('ch:dom7:form').gen().a, '1 3 5 7');
   assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 °7');
-  assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7 (anderswo 7)');
-  assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7 (wie im Akkordsymbol; anderswo ♭7)');
+  assert.equal(item('iv:g7:ton').gen().x.split('\n')[0], '11 Halbtonschritte · Kurzschreibweise maj7 (anderswo 7)');
+  assert.equal(item('iv:k7:ton').gen().x.split('\n')[0], '10 Halbtonschritte · Kurzschreibweise 7 (wie im Akkordsymbol; anderswo ♭7)');
   assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);
   assert.equal(item('sc:pmoll:name').gen().a, 'Moll-Pentatonik (auch: pentatonisch Moll)');
   assert.equal(item('ky:G:cnt').gen().q, 'Welche Durtonart hat 1 ♯?');
@@ -239,4 +239,53 @@ test('Warteschlange: Wer zuerst offen war, bleibt dran, auch wenn am selben Tag 
   assert.equal(st.o, undefined);
   st = grade(st, false, false, 103, 9000);
   assert.equal(st.o, 9000);
+});
+
+test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und richtig benannt', () => {
+  const C = N(0, 0), n = (l, a) => N(l, a);
+  // gleich klingender Ton mit gewöhnlichem Namen; sperrige Namen (F♭, B♯) werden nicht angeboten
+  assert.equal(nm(twin(n(1, -1))), 'C♯'); // D♭
+  assert.equal(nm(twin(n(3, 1))), 'G♭'); // F♯
+  assert.equal(nm(twin(n(6, -1))), 'A♯'); // B♭
+  assert.equal(twin(n(2, 0)), null); // E: F♭ zählt nicht
+  for (const t of [n(1, -1), n(2, -1), n(3, 1), n(4, 1), n(5, -1), n(6, -1), n(0, 1)]) {
+    const u = twin(t);
+    assert.equal((([0, 2, 4, 5, 7, 9, 11][u.l] + u.a) % 12 + 12) % 12, (([0, 2, 4, 5, 7, 9, 11][t.l] + t.a) % 12 + 12) % 12, nm(t));
+    assert.notEqual(u.l, t.l);
+  }
+  // Name des Intervalls, das der andere Name ergäbe
+  assert.equal(ivName(C, n(0, 1)), 'übermäßige Prime'); // C → C♯
+  assert.equal(ivName(C, n(1, 1)), 'übermäßige Sekunde'); // C → D♯
+  assert.equal(ivName(n(6, 0), n(1, -1)), 'verminderte Terz'); // B → D♭
+  assert.equal(ivName(n(3, 1), n(6, -1)), 'verminderte Quarte'); // F♯ → B♭
+  assert.equal(ivName(C, n(4, 1)), 'übermäßige Quinte'); // C → G♯
+  assert.equal(ivName(n(6, 0), n(4, -1)), 'verminderte Sexte'); // B → G♭
+  assert.equal(ivName(n(0, 1), n(6, -1)), 'verminderte Septime'); // C♯ → B♭
+  assert.equal(ivName(n(1, 0), n(1, -1)), 'verminderte Oktave'); // D → D♭
+  assert.equal(ivName(C, n(2, -1)), 'kleine Terz');
+  assert.equal(ivName(C, n(4, 0)), 'reine Quinte');
+
+  // Auf den Karten: Hinweis genau dann, wenn die Antwort ein Vorzeichen trägt; der genannte Ton klingt gleich
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pcOf = (s) => (PC[s[0]] + (s.includes('♯') ? 1 : 0) - (s.includes('♭') ? 1 : 0) + 12) % 12;
+  for (const id of ['k2', 'g2', 'k3', 'g3', 'r4', 'r5', 'k6', 'g6', 'k7', 'g7']) for (let i = 0; i < 80; i++) {
+    const q = item('iv:' + id + ':ton').gen(), hint = q.x.split('\n')[1];
+    if (/[♯♭]/.test(q.a) && hint !== undefined) { // ohne gewöhnlichen Namen für das andere Intervall (D♭ → D♯) entfällt der Hinweis
+      assert.match(hint, /^\S+ klingt gleich, wäre aber eine (übermäßige|verminderte) (Prime|Sekunde|Terz|Quarte|Quinte|Sexte|Septime|Oktave)\.$/, id + ' ' + q.q);
+      assert.equal(pcOf(hint.split(' ')[0]), pcOf(q.a), id + ' ' + q.q);
+      assert.notEqual(hint.split(' ')[0][0], q.a[0]);
+    } else if (!/[♯♭]/.test(q.a)) assert.equal(hint, undefined, id + ' ' + q.q);
+  }
+  assert.equal(ivName(n(1, -1), n(1, 1)), null); // D♭ → D♯: kein gewöhnlicher Name
+  assert.equal(item('iv:tt:ton').gen().x.includes('\n'), false, 'der Tritonus nennt ohnehin beide Schreibweisen');
+  // Akkord- und Tonleitertöne, II–V–I
+  for (let i = 0; i < 80; i++) {
+    for (const id of ['ch:min:tone', 'ch:m7b5:tone', 'sc:dor:tone', 'sc:blues:tone']) {
+      const q = item(id).gen(), hint = q.x.split('\n')[1], altered = q.a.split(' ').slice(1).some((x) => /[♯♭]/.test(x));
+      if (hint) assert.match(hint, /; deshalb \S+ und nicht \S+\.$/, id);
+      if (!altered) assert.equal(hint, undefined, id + ' ' + q.a);
+    }
+  }
+  assert.match(item('sc:dor:tone').gen().x + item('sc:lyd:tone').gen().x, /Stufenformel/);
+  assert.equal(item('ky:C:251').gen().x.includes('\n'), false);
+  assert.match(item('ky:E:251').gen().x, /\nDie Stufen heißen nach den Tönen von E-Dur; deshalb F♯ und nicht G♭\.$/);
 });
