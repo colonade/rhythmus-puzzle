@@ -328,10 +328,10 @@ test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in all
 });
 
 test('Moll: klassische Kadenz I–IV–V–I und die Stufenvierklänge von Harmonisch Moll', () => {
-  assert.equal(item('mk:A:1451').gen().a, 'Am – Dm – E7 – Am');
-  assert.equal(item('mk:C:1451').gen().a, 'Cm – Fm – G7 – Cm');
-  assert.equal(item('mk:Eb:1451').gen().a, 'E♭m – A♭m – B♭7 – E♭m');
-  assert.equal(item('mk:Fs:1451').gen().a, 'F♯m – Bm – C♯7 – F♯m');
+  assert.equal(item('mk:A:1451').gen().a, 'Am – Dm – E (oder E7) – Am');
+  assert.equal(item('mk:C:1451').gen().a, 'Cm – Fm – G (oder G7) – Cm');
+  assert.equal(item('mk:Eb:1451').gen().a, 'E♭m – A♭m – B♭ (oder B♭7) – E♭m');
+  assert.equal(item('mk:Fs:1451').gen().a, 'F♯m – Bm – C♯ (oder C♯7) – F♯m');
   assert.match(item('mk:A:1451').gen().x, /große Terz G♯ ist der Leitton aus A-Harmonisch-Moll/);
   assert.match(item('mk:C:1451').gen().x, /große Terz B ist der Leitton aus C-Harmonisch-Moll/);
   assert.match(item('mk:Gs:1451').gen().x, /große Terz F mit Doppelkreuz \(klingt wie G\) ist der Leitton/);
