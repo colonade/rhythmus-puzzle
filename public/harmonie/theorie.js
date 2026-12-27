@@ -243,7 +243,7 @@ const CAD=[
  {id:'1625',degs:[0,5,1,4],tri:false,name:'des Turnarounds I–VI–II–V',what:'Vierklänge',count:'vier',
   order:'erst I, dann VI, dann II, dann V',note:'Der Turnaround führt zurück zur I. Stufe.'},
  {id:'q4',  degs:[0,3,6,2,5,1,4,0],tri:false,name:'der Kadenz in Quarten I–IV–VII–III–VI–II–V–I',what:'Vierklänge',count:'acht',
-  order:'I – IV – VII – III – VI – II – V – I',note:'Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'}
+  order:'I – IV – VII – III – VI – II – V – I',note:'Auch Quartkadenz der Stufenvierklänge oder diatonische Kadenz genannt. Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'}
 ];
 for(const k of KEYS) for(const c of CAD){
   const lab=()=>keyName(k.root,false), cid='ky:'+k.id, roots=()=>c.degs.map(i=>degRoot(k,DEG[i]));
@@ -262,6 +262,31 @@ for(const k of MKEYS){
     x:'II und V kommen aus '+nm(k.root)+'-Harmonisch-Moll. Als Vierklang wäre die I. Stufe dort '+nm(k.root)+'m(maj7); gespielt wird oft auch '+nm(k.root)+'m7 oder '+nm(k.root)+'m6.'+keyEnh(k,ns(),true)}));
   add(cid+':251f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
     return {prompt:'Tippe nacheinander die drei Grundtöne der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
+}
+// Klassische Kadenz in Moll (t – s – D – t): Tonika und Subdominante sind Moll-Dreiklänge, die Dominante bekommt
+// durch den Leitton aus Harmonisch Moll die große Terz und wird zum Dominantseptakkord.
+for(const k of MKEYS){
+  const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['1','4','5','1'].map(t=>tr(k.root,t));
+  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m – '+nm(b)+'m – '+nm(c)+'7 – '+nm(a)+'m';};
+  add(cid+':1451','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+'?',a:chords(),
+    x:'Tonika und Subdominante sind Moll-Dreiklänge. Die Dominante ist ein Dur-Akkord (V oder V7): Ihre große Terz '+(lt=>lt.a===2?LET[lt.l]+' mit Doppelkreuz (klingt wie '+nm(twin(lt))+')':nm(lt))(tr(k.root,'7'))+' ist der Leitton aus '+nm(k.root)+'-Harmonisch-Moll.'}));
+  add(cid+':1451f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die vier Grundtöne der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+': erst I, dann IV, dann V, dann wieder I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
+}
+// Stufenvierklänge von Harmonisch Moll: Typ je Stufe und Anwendung in einer Tonart.
+const HM_TOK=['1','2','b3','4','5','b6','7'];
+const HMDEG=[['I','m(maj7)'],['II','m7/♭5'],['III','maj7/♯5'],['IV','m7'],['V','7'],['VI','maj7'],['VII','°7']].map(([rn,sym],i)=>({i,rn,sym}));
+const hmName=root=>nm(root)+'-Harmonisch-Moll'+(root.l===6&&root.a===0?' (Grundton B, nicht B♭)':'');
+const hmScale=root=>HM_TOK.map(t=>nm(tr(root,t))).join(' ');
+const HM_KEYS=MKEYS.filter(k=>HM_TOK.every(t=>Math.abs(tr(k.root,t).a)<=1));   // ohne Doppelkreuz, also ohne G♯-Moll
+for(const d of HMDEG){
+  const lab=()=>'Harmonisch Moll, Stufe '+d.rn, cid='hm:'+d.i, A=MKEYS[0].root;
+  add(cid+':typ','ky','card',cid,lab,()=>({q:'Welcher Vierklang-Typ steht auf der '+d.rn+'. Stufe von Harmonisch Moll?',
+    a:d.sym+(d.sym==='7'?' (Dominantseptakkord)':''),
+    x:'In A-Harmonisch-Moll: '+nm(tr(A,HM_TOK[d.i]))+d.sym+'\nAlle Stufen: '+HMDEG.map(x=>x.rn+x.sym).join(' · ')}));
+  add(cid+':app','ky','card',cid,lab,()=>{const k=pick(HM_KEYS), r=tr(k.root,HM_TOK[d.i]);
+    return {q:'Wie heißt der Vierklang auf der '+d.rn+'. Stufe von '+hmName(k.root)+'?',a:nm(r)+d.sym,
+            x:'Töne von '+nm(k.root)+'-Harmonisch-Moll: '+hmScale(k.root)+(d.i===6?'\nDie VII. Stufe steht auf dem Leitton, einen Halbton unter dem Grundton.':'')};});
 }
 for(const d of DEG){
   const lab=()=>'Stufe '+d.rn, cid='st:'+d.i;
