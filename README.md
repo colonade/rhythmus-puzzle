@@ -380,11 +380,10 @@ Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. 
 den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
 Paralleltonart, Stufenvierklänge und Kadenzen, jede als eine Aufgabe mit wechselnder Tonart: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
 der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
-I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen wie im Lehrbuch mit
-hochgestellten Zusätzen. Dazu aus den Kapiteln 4 bis 8: die Akkordfolgen VI–II–V–I, III–VI–II–V–I und II–V–I–IV,
+I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen mit
+hochgestellten Zusätzen. Dazu kommen die Akkordfolgen VI–II–V–I, III–VI–II–V–I und II–V–I–IV,
 Schlüsse (authentisch, plagal, Halb-, Ganz- und Trugschluss), Funktionsbereiche und Parallelen, Akkordsynonyme,
-verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 13) und halbtonverwandte Skalenpaare. Der Inhalt ist allgemeine Harmonielehre und
-stammt aus keinem bestimmten Lehrbuch.
+verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 13) und halbtonverwandte Skalenpaare. Der Inhalt ist allgemeine Harmonielehre.
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
   Grundtöne wechseln bei jeder Abfrage.
@@ -410,7 +409,7 @@ stammt aus keinem bestimmten Lehrbuch.
   Ton, sonst die Töne in allen Lagen.
 - Notennamen sind international: B und B♭. Ein H wird nie geschrieben. Bei der Tonart auf B steht
   „(Grundton B, nicht B♭)" dabei, weil „B-Dur" im Deutschen sonst als B♭-Dur gelesen wird.
-- Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
+- Akkorde folgen der üblichen Ordnung: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
   (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
 - Enharmonische Verwechslung: Trägt die Lösung einer Karte ein Vorzeichen, nennt sie den gleich klingenden Ton
   und sagt, warum er hier nicht die Antwort ist (zu D♭: „C♯ klingt gleich, wäre aber eine übermäßige Prime").

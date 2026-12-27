@@ -9,7 +9,7 @@ const $app=document.getElementById('app');
 // Eigene Klassen bekommen den Vorsatz h-; card, btn und primary kommen aus ../css/app.css.
 const SHARED=new Set(['card','btn','primary']);
 const cls=v=>v.split(/\s+/).filter(Boolean).map(c=>SHARED.has(c)?c:'h-'+c).join(' ');
-// Akkordsymbole wie im Lehrbuch setzen: Grundton (oder Stufe) und „m" in der Zeile, die Zusätze hochgestellt
+// Akkordsymbole setzen: Grundton (oder Stufe) und „m" in der Zeile, die Zusätze hochgestellt
 // (Cm⁷ᐟ♭⁵, G⁷, B°⁷); der Moll-Major-7-Akkord steht dort ohne Klammern. Gilt für jeden Text, den h() einsetzt.
 const CHORD=/(?<![A-Za-zÄÖÜäöüß♯♭])([A-G][♯♭]?|VII|VI|IV|V|III|II|I)(m(?=\(maj7\)|maj7)|m(?![a-zäöüß(])|)((?:\(maj7\)|maj7|7|°7|°|\+|6|sus4|add9|5)(?:\/(?:[♭♯]?\d+|sus4|alt))*)(?![A-Za-zÄÖÜäöüß0-9])/gu;
 function rich(t){

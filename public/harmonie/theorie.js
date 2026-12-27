@@ -6,7 +6,7 @@
 // 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was noch nicht sitzt, wird dosiert
 // (höchstens sechs solche Aufgaben gleichzeitig in Arbeit, höchstens drei je Runde). Was beim allerersten
 // Versuch sitzt, beginnt in Fach 2. Alle Zahlen sind begründete Startwerte, keine Messwerte.
-// Der Inhalt ist allgemeine Harmonielehre und stammt aus keinem bestimmten Lehrbuch.
+// Der Inhalt ist allgemeine Harmonielehre.
 
 const NAT=[0,2,4,5,7,9,11], LET=['C','D','E','F','G','A','B'];
 const N=(l,a)=>({l,a});
@@ -312,7 +312,7 @@ for(const d of DEG){
     opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+' ('+x.sym+')'}))}));
 }
 
-/* ---------- Weitere Inhalte aus den Kapiteln 4 bis 8: Schlüsse, Funktionen, Akkordsynonyme, Umkehrungen, Optionen ---------- */
+/* ---------- Weitere Inhalte: Schlüsse, Funktionen, Akkordsynonyme, Umkehrungen, Optionen ---------- */
 const anyKey=()=>pick(KEYS), triOn=(k,i)=>nm(degRoot(k,DEG[i]))+TRI[i];
 
 // Schlüsse
@@ -422,7 +422,7 @@ for(const [a,b,ta,tb,oa,ob] of [['ion','lyd','4','#4','11','♯11'],['ion','mix'
   ['dor','mix','b3','3','♭3','3'],['aeo','phr','2','b2','9','♭9'],['phr','lok','5','b5','5','♭5']])
   add('sp:'+a+b,'sc','card','sp:'+a+b,()=>SCN[a]+' und '+SCN[b],()=>({q:'Welcher eine Ton unterscheidet '+SCN[a]+' von '+SCN[b]+' bei gleichem Grundton?',
     a:SCN[a]+' hat die '+degShow(ta)+', '+SCN[b]+' die '+degShow(tb),x:'Die übrigen sechs Töne sind gleich; die beiden Skalen heißen halbtonverwandt. '+(a==='dor'&&b==='mix'?'Im Akkordsymbol: m gegenüber Dur ohne Zeichen.':a==='phr'?'Im Akkordsymbol: reine Quinte ohne Angabe gegenüber ♭5.':'In Akkordsymbolschrift: '+oa+' und '+ob+'.')}));
-add('sp:zm','sc','card','sp:zm',()=>'Ungarisches Moll',()=>({q:'Wodurch unterscheidet sich das ungarische Moll (im Lehrbuch: Zigeuner-Moll) von Harmonisch Moll?',a:'durch die erhöhte 4. Stufe (♯4)',
+add('sp:zm','sc','card','sp:zm',()=>'Ungarisches Moll',()=>({q:'Wodurch unterscheidet sich das ungarische Moll (auch Zigeuner-Moll genannt) von Harmonisch Moll?',a:'durch die erhöhte 4. Stufe (♯4)',
   x:'Stufenformel 1 2 ♭3 ♯4 5 ♭6 maj7. Die ♯4 wirkt als Leitton zur Quinte; mit zwei übermäßigen Sekundschritten klingt die Tonleiter orientalisch.'}));
 
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;

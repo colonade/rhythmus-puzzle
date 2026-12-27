@@ -13,7 +13,7 @@ body.hl {
   --sans: "Harmonie Vorzeichen", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "Harmonie Vorzeichen", "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-/* Zusätze im Akkordsymbol hochgestellt wie im Lehrbuch, ohne die Zeile höher zu machen */
+/* Zusätze im Akkordsymbol hochgestellt, ohne die Zeile höher zu machen */
 .hl sup.h-ix { font-size: 0.68em; line-height: 0; vertical-align: baseline; position: relative; top: -0.48em; margin-left: 0.04em; font-weight: inherit; }
 
 .hl .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -77,7 +77,7 @@ test('Notennamen international: B und B♭; bei der Tonart auf B steht ein klär
   assert.equal(item('ky:F:sig').gen().a, '1 ♭: B♭');
 });
 
-test('Akkorde wie im Lehrbuch: vier Basis-Dreiklänge, sieben Haupt-Vierklänge', () => {
+test('Akkorde: vier Basis-Dreiklänge, sieben Haupt-Vierklänge', () => {
   const ids = ITEMS.filter((it) => it.id.endsWith(':form') && it.theme === 'ch').map((it) => it.id.split(':')[1]);
   assert.deepEqual(ids, ['maj', 'min', 'dim', 'aug', 'sus4', 'maj7s5', 'maj7', 'dom7', 'mmaj7', 'm7', 'm7b5', 'dim7', '6', 'm6']);
   assert.equal(item('ch:maj7s5:form').gen().a, '1 3 ♯5 maj7');
@@ -350,7 +350,7 @@ test('Moll: klassische Kadenz I–IV–V–I und die Stufenvierklänge von Harmo
   assert.match(item('mk:Gs:1451').gen().x, /große Terz F mit Doppelkreuz \(klingt wie G\) ist der Leitton/);
   assert.deepEqual(item('mk:A:1451f').gen().ordered, [9, 2, 4, 9]);
   assert.deepEqual(item('mk:C:1451f').gen().ordered, [0, 5, 7, 0]);
-  // Typen wie im Lehrbuch: Im(maj7) IIm7/♭5 IIImaj7/♯5 IVm7 V7 VImaj7 VII°7
+  // Typen: Im(maj7) IIm7/♭5 IIImaj7/♯5 IVm7 V7 VImaj7 VII°7
   const typ = [0, 1, 2, 3, 4, 5, 6].map((i) => item('hm:' + i + ':typ').gen());
   assert.deepEqual(typ.map((t) => t.a), ['m(maj7)', 'm7/♭5', 'maj7/♯5', 'm7', '7 (Dominantseptakkord)', 'maj7', '°7']);
   assert.match(typ[0].x, /^In A-Harmonisch-Moll: Am\(maj7\)\nAlle Stufen: Im\(maj7\) · IIm7\/♭5 · IIImaj7\/♯5 · IVm7 · V7 · VImaj7 · VII°7$/);
@@ -372,7 +372,7 @@ test('Moll: klassische Kadenz I–IV–V–I und die Stufenvierklänge von Harmo
   assert.ok(seen.size >= 10 && !seen.has('G♯'), [...seen].join(' '));
 });
 
-test('Inhalte aus den Buchseiten: Akkordfolgen, Schlüsse, Funktionen, Synonyme, Umkehrungen, Optionen, Skalenpaare', () => {
+test('Weitere Inhalte: Akkordfolgen, Schlüsse, Funktionen, Synonyme, Umkehrungen, Optionen, Skalenpaare', () => {
   const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const pcOf = (n) => (PC[n[0]] + (n.match(/♯/g) || []).length - (n.match(/♭/g) || []).length + 12) % 12;
   const QUAL = { '': [0, 4, 7], m: [0, 3, 7], '°': [0, 3, 6], '+': [0, 4, 8], maj7: [0, 4, 7, 11], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9],
