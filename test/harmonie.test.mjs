@@ -450,3 +450,25 @@ test('Lernstände der früheren Kadenz-Aufgaben je Tonart gehen auf die eine Auf
   assert.deepEqual(migrate(JSON.parse(JSON.stringify(out))), out, 'zweimal anwenden ändert nichts');
   for (const id of Object.keys(out)) assert.ok(ITEMS.some((it) => it.id === id), id);
 });
+
+test('Auffrischen: eine gekonnte Aufgabe kommt höchstens einmal am Tag, auch bei vielen Runden', () => {
+  const S = fresh(), day = 20000, ids = ITEMS.map((it) => it.id);
+  // 12 gekonnte Aufgaben, noch nicht fällig, zuletzt gestern gesehen; alles andere ist neu
+  for (const id of ids.slice(0, 12)) S.items[id] = { f: 3, due: day + 5, n: 3, ok: 3, t0: day - 9, last: day - 1 };
+  // dazu 20 Aufgaben, die noch nicht sitzen, aber erst morgen wieder dran sind: So viel Ungelerntes bremst Neues auf zwei je Runde,
+  // der Rest der Runde wird aufgefrischt. Genau in dieser Lage drehten sich die gekonnten Aufgaben im Kreis.
+  for (const id of ids.slice(12, 32)) S.items[id] = { f: 1, due: day + 1, n: 2, ok: 1, t0: day - 3, o: 1, last: day - 1 };
+  assert.equal(buildRound(S, false, day).filter((it) => S.items[it.id] && S.items[it.id].f === 3).length, 8, 'erste Runde: 2 neu, 8 aufgefrischt');
+  const count = {}; let rounds = 0;
+  for (; rounds < 25; rounds++) {
+    const r = buildRound(S, false, day); if (!r.length) break;
+    assert.equal(new Set(r.map((it) => it.id)).size, r.length);
+    for (const it of r) { count[it.id] = (count[it.id] || 0) + 1; S.items[it.id] = grade(S.items[it.id], true, false, day); }
+  }
+  assert.ok(rounds >= 20, 'es gibt weiter Runden: ' + rounds);
+  for (const [id, n] of Object.entries(count)) assert.equal(n, 1, id + ' kam ' + n + '-mal an einem Tag');
+  assert.equal(ids.slice(0, 12).filter((id) => count[id]).length, 12, 'jede gekonnte Aufgabe wurde einmal aufgefrischt');
+  // am nächsten Tag darf wieder aufgefrischt werden
+  const next = buildRound(S, false, day + 1).filter((it) => S.items[it.id]);
+  assert.ok(next.length >= 1);
+});

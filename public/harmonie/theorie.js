@@ -506,10 +506,12 @@ function buildRound(S,free,t=today()){
     }
   };
   addNew(parked>=BACKLOG?Math.min(ROUND,sel.length+NEW_SLOW):ROUND);
-  // 4. Noch Platz: mit Bekanntem auffrischen (am längsten nicht gesehen), damit die Runde gemischt bleibt
+  // 4. Noch Platz: mit Bekanntem auffrischen (am längsten nicht gesehen), damit die Runde gemischt bleibt.
+  //    Jede Aufgabe höchstens einmal am Tag: Was heute schon dran war, kommt nicht noch einmal zum Auffrischen.
+  //    Sonst drehen sich bei mehreren Runden am Tag immer dieselben paar gekonnten Aufgaben im Kreis.
   if(sel.length&&sel.length<ROUND){
     const have=new Set(sel);
-    sel=sel.concat(shuffle(p.filter(it=>S.items[it.id]&&!isOpen(S.items[it.id])&&!have.has(it))).sort((a,b)=>S.items[a.id].last-S.items[b.id].last).slice(0,ROUND-sel.length));
+    sel=sel.concat(shuffle(p.filter(it=>S.items[it.id]&&!isOpen(S.items[it.id])&&!have.has(it)&&!((S.items[it.id].last??-1)>=t))).sort((a,b)=>S.items[a.id].last-S.items[b.id].last).slice(0,ROUND-sel.length));
   }
   addNew(ROUND);   // gibt es zu wenig Bekanntes, doch mit Neuem auffüllen
   if(free&&!sel.length) sel=shuffle(p).slice(0,ROUND);
