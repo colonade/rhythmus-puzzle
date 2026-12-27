@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.63.1';
+import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -9,9 +9,9 @@ const $app=document.getElementById('app');
 // Eigene Klassen bekommen den Vorsatz h-; card, btn und primary kommen aus ../css/app.css.
 const SHARED=new Set(['card','btn','primary']);
 const cls=v=>v.split(/\s+/).filter(Boolean).map(c=>SHARED.has(c)?c:'h-'+c).join(' ');
-// Akkordsymbole wie im Lehrbuch setzen: Grundton (oder Stufe) und „m" in der Zeile, die Zusätze hochgestellt
+// Akkordsymbole setzen: Grundton (oder Stufe) und „m" in der Zeile, die Zusätze hochgestellt
 // (Cm⁷ᐟ♭⁵, G⁷, B°⁷); der Moll-Major-7-Akkord steht dort ohne Klammern. Gilt für jeden Text, den h() einsetzt.
-const CHORD=/(?<![A-Za-zÄÖÜäöüß♯♭])([A-G][♯♭]?|VII|VI|IV|V|III|II|I)(m(?=\(maj7\)|maj7)|m(?![a-zäöüß(])|)(\(maj7\)|maj7(?:\/♯5)?|7(?:\/♭5)?|°7|°|\+|6|sus4)(?![A-Za-zÄÖÜäöüß0-9])/gu;
+const CHORD=/(?<![A-Za-zÄÖÜäöüß♯♭])([A-G][♯♭]?|VII|VI|IV|V|III|II|I)(m(?=\(maj7\)|maj7)|m(?![a-zäöüß(])|)((?:\(maj7\)|maj7|7|°7|°|\+|6|sus4|add9|5)(?:\/(?:[♭♯]?\d+|sus4|alt))*)(?![A-Za-zÄÖÜäöüß0-9])/gu;
 function rich(t){
   const out=[]; let at=0;
   for(const m of t.matchAll(CHORD)){
@@ -30,7 +30,7 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(...(c.nodeType?[c]:rich(String(c))));
   return e;
 }
-function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 // Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
 const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
