@@ -267,9 +267,9 @@ for(const k of MKEYS){
 // durch den Leitton aus Harmonisch Moll die große Terz und wird zum Dominantseptakkord.
 for(const k of MKEYS){
   const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['1','4','5','1'].map(t=>tr(k.root,t));
-  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m – '+nm(b)+'m – '+nm(c)+'7 – '+nm(a)+'m';};
+  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m – '+nm(b)+'m – '+nm(c)+' (oder '+nm(c)+'7) – '+nm(a)+'m';};
   add(cid+':1451','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+'?',a:chords(),
-    x:'Tonika und Subdominante sind Moll-Dreiklänge. Die Dominante ist ein Dur-Akkord (V oder V7): Ihre große Terz '+(lt=>lt.a===2?LET[lt.l]+' mit Doppelkreuz (klingt wie '+nm(twin(lt))+')':nm(lt))(tr(k.root,'7'))+' ist der Leitton aus '+nm(k.root)+'-Harmonisch-Moll.'}));
+    x:'Tonika und Subdominante sind Moll-Dreiklänge. Die Dominante ist ein Dur-Akkord, als Dreiklang oder als Dominantseptakkord: Ihre große Terz '+(lt=>lt.a===2?LET[lt.l]+' mit Doppelkreuz (klingt wie '+nm(twin(lt))+')':nm(lt))(tr(k.root,'7'))+' ist der Leitton aus '+nm(k.root)+'-Harmonisch-Moll.'}));
   add(cid+':1451f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
     return {prompt:'Tippe nacheinander die vier Grundtöne der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+': erst I, dann IV, dann V, dann wieder I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
 }
