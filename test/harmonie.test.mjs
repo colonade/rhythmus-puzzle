@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 const item = (id) => ITEMS.find((it) => it.id === id);
 
@@ -27,7 +27,7 @@ test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
           assert.ok(q.names[q.exact % 12], it.id);
           assert.doesNotMatch(q.names[q.exact % 12], /^(?:[BHE]♯|[CF]♭)$/, it.id + ': sperriger Tonname');
         } else if (q.ordered) {
-          assert.ok(q.ordered.length === 3 && q.ordered.every((p) => q.names[p]), it.id);
+          assert.ok(q.ordered.length >= 3 && q.ordered.every((p) => q.names[p]), it.id);
         } else {
           const rootPc = midiAt(q.root.s, q.root.f) % 12;
           assert.ok(q.pcs.length >= 2 && !q.pcs.includes(rootPc) && q.pcs.every((p) => q.names[p]), it.id);
@@ -52,6 +52,8 @@ test('Töne werden richtig buchstabiert', () => {
   assert.equal(item('ky:A:rel').gen().a, 'F♯-Moll');
   assert.equal(item('ky:Bb:251').gen().a, 'Cm7 – F7 – B♭maj7');
   assert.equal(item('ky:Bb:251').gen().x, 'Passende Tonleitern: C-Dorisch – F-Mixolydisch – B♭-Ionisch');
+  assert.match(item('ky:Fs:q4').gen().x, /deshalb E♯ und nicht F\.$/);
+  assert.match(item('ky:Db:1451').gen().x, /deshalb G♭ und nicht F♯\.$/);
   assert.equal(item('st:6:typ').gen().a, 'm7/♭5 · Lokrisch');
 });
 
@@ -97,7 +99,7 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Oktave', ()
   // Der Tritonus wird in beiden Schreibweisen gefragt
   const tt = new Set(Array.from({ length: 60 }, () => item('iv:tt:name').gen().a));
   assert.deepEqual([...tt].sort(), ['Tritonus (hier als verminderte Quinte, ♭5)', 'Tritonus (hier als übermäßige Quarte, ♯4)']);
-  assert.equal(item('iv:k2:ton').gen().x, '1 Halbtonschritt · Kurzschreibweise ♭2');
+  assert.equal(item('iv:k2:ton').gen().x.split('\n')[0], '1 Halbtonschritt · Kurzschreibweise ♭2');
   // Septimen wie im Akkordsymbol: 7 = kleine, maj7 = große, °7 = verminderte
   assert.equal(item('sc:ion:form').gen().a, '1 2 3 4 5 6 maj7');
   assert.equal(item('sc:mix:form').gen().a, '1 2 3 4 5 6 7');
@@ -106,8 +108,8 @@ test('Die Aufgabe sagt, was verlangt ist: Akkordart, Zahl der Töne, Oktave', ()
   assert.equal(item('ch:maj7:form').gen().a, '1 3 5 maj7');
   assert.equal(item('ch:dom7:form').gen().a, '1 3 5 7');
   assert.equal(item('ch:dim7:form').gen().a, '1 ♭3 ♭5 °7');
-  assert.equal(item('iv:g7:ton').gen().x, '11 Halbtonschritte · Kurzschreibweise maj7 (anderswo 7)');
-  assert.equal(item('iv:k7:ton').gen().x, '10 Halbtonschritte · Kurzschreibweise 7 (wie im Akkordsymbol; anderswo ♭7)');
+  assert.equal(item('iv:g7:ton').gen().x.split('\n')[0], '11 Halbtonschritte · Kurzschreibweise maj7 (anderswo 7)');
+  assert.equal(item('iv:k7:ton').gen().x.split('\n')[0], '10 Halbtonschritte · Kurzschreibweise 7 (wie im Akkordsymbol; anderswo ♭7)');
   assert.match(item('iv:tt:ton').gen().x, /♯4 \(übermäßige Quarte\) oder ♭5 \(verminderte Quinte\)/);
   assert.equal(item('sc:pmoll:name').gen().a, 'Moll-Pentatonik (auch: pentatonisch Moll)');
   assert.equal(item('ky:G:cnt').gen().q, 'Welche Durtonart hat 1 ♯?');
@@ -172,7 +174,7 @@ test('Was noch nicht sitzt, wird dosiert: höchstens drei pro Runde, immer diese
     assert.equal(round.filter((it) => !S.items[it.id]).length, 10 - HARD_MAX, 'der Rest ist neu');
   }
   const c = counts(S, 100);
-  assert.deepEqual([c.open, c.parked, c.due], [30, 30 - ACTIVE, ACTIVE], 'Wartendes zählt nicht als fällig');
+  assert.deepEqual([c.open, c.parked, c.openDue, c.due], [30, 30 - ACTIVE, 30, 0], '„fällig" zählt nur Wiederholungen von Gekonntem');
 
   // Sitzt eine Aufgabe (Fach 2), rückt die nächste nach
   const first = [...act][0];
@@ -197,14 +199,18 @@ test('Ist nichts Neues mehr da, wird mit Bekanntem aufgefüllt statt nur Ungeler
   assert.equal(grade(S.items[known.id], true, false, 100).f, 3);
 });
 
-test('Wer heute alles aus der Arbeitsliste erledigt hat, bekommt keine Runde nur aus Wartendem', () => {
+test('Sind die sechs in Arbeit heute schon gelungen, rücken Wartende nach, höchstens drei pro Runde', () => {
   const S = fresh();
   ITEMS.forEach((it, i) => { S.items[it.id] = i < 20
-    ? { f: i < 6 ? 1 : 0, due: i < 6 ? 101 : 100, n: 2, ok: 0, t0: i < 6 ? 90 : 95, last: 100 }
+    ? { f: i < 6 ? 1 : 0, due: i < 6 ? 101 : 100, n: 2, ok: 0, t0: i < 6 ? 90 : 95, o: 1000 + i, last: 100 }
     : { f: 3, due: 150, n: 3, ok: 3, t0: 90, last: 80 }; });
-  assert.equal(buildRound(S, false, 100).length, 0, 'die sechs in Arbeit sind erst morgen fällig, der Rest wartet');
-  assert.equal(counts(S, 100).nextDue, 1);
-  assert.equal(buildRound(S, false, 101).filter((it) => isOpen(S.items[it.id])).length, HARD_MAX);
+  const round = buildRound(S, false, 100), hard = round.filter((it) => isOpen(S.items[it.id]));
+  assert.equal(round.length, 10);
+  assert.deepEqual(hard.map((it) => it.id).sort(), ITEMS.slice(6, 9).map((it) => it.id).sort(), 'die drei, die am längsten warten');
+  assert.equal(round.filter((it) => S.items[it.id].f >= 2).length, 7, 'der Rest ist Auffrischen');
+  // am nächsten Tag haben die sechs in Arbeit wieder Vorrang
+  const next = buildRound(S, false, 101).filter((it) => isOpen(S.items[it.id]));
+  assert.ok(next.length === HARD_MAX && next.every((it) => ITEMS.indexOf(it) < 6));
 });
 
 test('Wartet schon viel Ungelerntes, kommt nur wenig Neues dazu', () => {
@@ -239,4 +245,84 @@ test('Warteschlange: Wer zuerst offen war, bleibt dran, auch wenn am selben Tag 
   assert.equal(st.o, undefined);
   st = grade(st, false, false, 103, 9000);
   assert.equal(st.o, 9000);
+});
+
+test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und richtig benannt', () => {
+  const C = N(0, 0), n = (l, a) => N(l, a);
+  // gleich klingender Ton mit gewöhnlichem Namen; sperrige Namen (F♭, B♯) werden nicht angeboten
+  assert.equal(nm(twin(n(1, -1))), 'C♯'); // D♭
+  assert.equal(nm(twin(n(3, 1))), 'G♭'); // F♯
+  assert.equal(nm(twin(n(6, -1))), 'A♯'); // B♭
+  assert.equal(twin(n(2, 0)), null); // E: F♭ zählt nicht
+  for (const t of [n(1, -1), n(2, -1), n(3, 1), n(4, 1), n(5, -1), n(6, -1), n(0, 1)]) {
+    const u = twin(t);
+    assert.equal((([0, 2, 4, 5, 7, 9, 11][u.l] + u.a) % 12 + 12) % 12, (([0, 2, 4, 5, 7, 9, 11][t.l] + t.a) % 12 + 12) % 12, nm(t));
+    assert.notEqual(u.l, t.l);
+  }
+  // Name des Intervalls, das der andere Name ergäbe
+  assert.equal(ivName(C, n(0, 1)), 'übermäßige Prime'); // C → C♯
+  assert.equal(ivName(C, n(1, 1)), 'übermäßige Sekunde'); // C → D♯
+  assert.equal(ivName(n(6, 0), n(1, -1)), 'verminderte Terz'); // B → D♭
+  assert.equal(ivName(n(3, 1), n(6, -1)), 'verminderte Quarte'); // F♯ → B♭
+  assert.equal(ivName(C, n(4, 1)), 'übermäßige Quinte'); // C → G♯
+  assert.equal(ivName(n(6, 0), n(4, -1)), 'verminderte Sexte'); // B → G♭
+  assert.equal(ivName(n(0, 1), n(6, -1)), 'verminderte Septime'); // C♯ → B♭
+  assert.equal(ivName(n(1, 0), n(1, -1)), 'verminderte Oktave'); // D → D♭
+  assert.equal(ivName(C, n(2, -1)), 'kleine Terz');
+  assert.equal(ivName(C, n(4, 0)), 'reine Quinte');
+
+  // Auf den Karten: Hinweis genau dann, wenn die Antwort ein Vorzeichen trägt; der genannte Ton klingt gleich
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pcOf = (s) => (PC[s[0]] + (s.includes('♯') ? 1 : 0) - (s.includes('♭') ? 1 : 0) + 12) % 12;
+  for (const id of ['k2', 'g2', 'k3', 'g3', 'r4', 'r5', 'k6', 'g6', 'k7', 'g7']) for (let i = 0; i < 80; i++) {
+    const q = item('iv:' + id + ':ton').gen(), hint = q.x.split('\n')[1];
+    if (/[♯♭]/.test(q.a) && hint !== undefined) { // ohne gewöhnlichen Namen für das andere Intervall (D♭ → D♯) entfällt der Hinweis
+      assert.match(hint, /^\S+ klingt gleich, wäre aber eine (übermäßige|verminderte) (Prime|Sekunde|Terz|Quarte|Quinte|Sexte|Septime|Oktave)\.$/, id + ' ' + q.q);
+      assert.equal(pcOf(hint.split(' ')[0]), pcOf(q.a), id + ' ' + q.q);
+      assert.notEqual(hint.split(' ')[0][0], q.a[0]);
+    } else if (!/[♯♭]/.test(q.a)) assert.equal(hint, undefined, id + ' ' + q.q);
+  }
+  assert.equal(ivName(n(1, -1), n(1, 1)), null); // D♭ → D♯: kein gewöhnlicher Name
+  assert.equal(item('iv:tt:ton').gen().x.includes('\n'), false, 'der Tritonus nennt ohnehin beide Schreibweisen');
+  // Akkord- und Tonleitertöne, II–V–I
+  for (let i = 0; i < 80; i++) {
+    for (const id of ['ch:min:tone', 'ch:m7b5:tone', 'sc:dor:tone', 'sc:blues:tone']) {
+      const q = item(id).gen(), hint = q.x.split('\n')[1], altered = q.a.split(' ').slice(1).some((x) => /[♯♭]/.test(x));
+      if (hint) assert.match(hint, /; deshalb \S+ und nicht \S+\.$/, id);
+      if (!altered) assert.equal(hint, undefined, id + ' ' + q.a);
+    }
+  }
+  assert.match(item('sc:dor:tone').gen().x + item('sc:lyd:tone').gen().x, /Stufenformel/);
+  assert.equal(item('ky:C:251').gen().x.includes('\n'), false);
+  assert.match(item('ky:E:251').gen().x, /\nDie Stufen heißen nach den Tönen von E-Dur; deshalb F♯ und nicht G♭\.$/);
+});
+
+test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
+  assert.equal(ITEMS.length, 338);
+  for (const kind of ['251', '251f', '1451', '1451f', '1625', '1625f', 'q4', 'q4f']) assert.equal(ITEMS.filter((it) => it.id.startsWith('ky:') && it.id.endsWith(':' + kind)).length, 12, kind);
+  assert.equal(ITEMS.filter((it) => it.id.startsWith('mk:')).length, 24);
+  assert.equal(item('ky:C:1451').gen().q, 'Wie heißen die Dreiklänge der Kadenz I–IV–V–I in C-Dur?');
+  assert.equal(item('ky:C:1451').gen().a, 'C – F – G – C');
+  assert.equal(item('ky:A:1451').gen().a, 'A – D – E – A');
+  assert.equal(item('ky:C:1625').gen().a, 'Cmaj7 – Am7 – Dm7 – G7');
+  assert.equal(item('ky:Bb:1625').gen().a, 'B♭maj7 – Gm7 – Cm7 – F7');
+  assert.equal(item('ky:C:q4').gen().a, 'Cmaj7 – Fmaj7 – Bm7/♭5 – Em7 – Am7 – Dm7 – G7 – Cmaj7');
+  assert.equal(item('ky:E:q4').gen().a, 'Emaj7 – Amaj7 – D♯m7/♭5 – G♯m7 – C♯m7 – F♯m7 – B7 – Emaj7');
+  assert.equal(item('mk:A:251').gen().a, 'Bm7/♭5 – E7 – Am');
+  assert.equal(item('mk:C:251').gen().a, 'Dm7/♭5 – G7 – Cm');
+  assert.equal(item('mk:Eb:251').gen().a, 'Fm7/♭5 – B♭7 – E♭m');
+  assert.equal(item('mk:Fs:251').gen().a, 'G♯m7/♭5 – C♯7 – F♯m');
+  assert.equal(item('mk:B:251').gen().q, 'Wie heißen die Akkorde der Moll-Kadenz II–V–I in B-Moll (Grundton B, nicht B♭)?');
+  // Griffbrett: Grundtöne in der genannten Reihenfolge
+  const pcs = (id) => item(id).gen().ordered;
+  assert.deepEqual(pcs('ky:C:1451f'), [0, 5, 7, 0]);
+  assert.deepEqual(pcs('ky:C:1625f'), [0, 9, 2, 7]);
+  assert.deepEqual(pcs('ky:C:q4f'), [0, 5, 11, 4, 9, 2, 7, 0]);
+  assert.deepEqual(pcs('ky:G:q4f'), [7, 0, 6, 11, 4, 9, 2, 7]);
+  assert.deepEqual(pcs('mk:A:251f'), [11, 4, 9]);
+  assert.match(item('ky:C:q4f').gen().prompt, /^Tippe nacheinander die acht Grundtöne der Kadenz in Quarten I–IV–VII–III–VI–II–V–I in C-Dur: I – IV – VII – III – VI – II – V – I\. Die Oktave ist egal\.$/);
+  // in jeder Tonart: Akkorde leitereigen, ein Buchstabe je Stufe
+  for (const it of ITEMS.filter((x) => /:(1451|1625|q4)$/.test(x.id) || /^mk:.*:251$/.test(x.id))) {
+    const a = it.gen().a;
+    assert.doesNotMatch(a, /undefined|NaN|♯♯|♭♭|B♯|C♭|F♭/, it.id + ' ' + a);
+  }
 });

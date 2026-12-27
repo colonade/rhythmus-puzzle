@@ -82,7 +82,8 @@
 
 /* Fortschritt */
 .hl .card.h-tight { padding: 8px 12px; }
-.hl table.h-prog { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hl table.h-prog { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: fixed; }
+.hl table.h-prog td:first-child { overflow-wrap: anywhere; } /* lange Namen brechen um, statt die Tabelle zu verbreitern */
 .hl table.h-prog th { padding: 4px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; }
 .hl table.h-prog td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
 .hl table.h-prog td.h-m, .hl table.h-prog th.h-m { width: 72px; text-align: center; }

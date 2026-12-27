@@ -69,7 +69,7 @@ const CH=[
 
 // Kennung, Name, Stufenformel, Merkhilfe, Name mit Grundton, anderer gebräuchlicher Name
 const SC=[
- ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','Halbtonschritte zwischen 3 und 4 sowie zwischen maj7 und 8',r=>r+'-Ionisch (= '+r+'-Dur)',''],
+ ['ion','Ionisch (Dur)','1 2 3 4 5 6 7','Halbtonschritte zwischen 3 und 4 sowie zwischen maj7 und 8',r=>r+'-Ionisch (= '+r+'-Dur'+(r==='B'?', Grundton B, nicht B♭':'')+')',''],
  ['dor','Dorisch','1 2 b3 4 5 6 b7','natürlich Moll mit großer Sexte',null,''],
  ['phr','Phrygisch','1 b2 b3 4 5 b6 b7','natürlich Moll mit kleiner Sekunde',null,''],
  ['lyd','Lydisch','1 2 3 #4 5 6 7','Dur mit übermäßiger Quarte',null,''],
@@ -122,6 +122,35 @@ function earSeq(kind,key,root){
   return [];
 }
 
+// Enharmonische Verwechslung: gleicher Klang, anderer Name. Die Karten nennen den gleich klingenden Ton und
+// sagen, warum er hier nicht die Antwort ist. Gezeigt wird das nur, wenn der andere Name ein gewöhnlicher ist
+// (C♯ für D♭, aber nicht F♭ für E).
+function twin(n){
+  for(const dl of (n.a>0?[1,-1]:[-1,1])){
+    const l=(n.l+dl+7)%7, d=((pc(n)-NAT[l])%12+12)%12, t=N(l,d>6?d-12:d);
+    if(Math.abs(t.a)<=1&&!awkward(t)) return t;
+  }
+  return null;
+}
+const IVNUM=['Prime','Sekunde','Terz','Quarte','Quinte','Sexte','Septime'];
+function ivName(r,t){                         // Name des Intervalls r → t (aufwärts, innerhalb der Oktave) oder null
+  const steps=(t.l-r.l+7)%7, semis=((pc(t)-pc(r))%12+12)%12;
+  if(steps===0&&semis>6) return semis===11?'verminderte Oktave':null;
+  const d=semis-NAT[steps], perfect=steps===0||steps===3||steps===4;
+  const q=perfect?{'-1':'verminderte','0':'reine','1':'übermäßige'}[d]:{'-2':'verminderte','-1':'kleine','0':'große','1':'übermäßige'}[d];
+  return q?q+' '+IVNUM[steps]:null;
+}
+// „C♯ klingt gleich, wäre aber eine übermäßige Prime." – oder leer, wenn es nichts zu verwechseln gibt
+function enhInterval(r,n,pair){
+  const t=n.a!==0&&twin(n), name=t&&ivName(r,t);
+  return name?'\n'+(pair?nm(r)+' → ':'')+nm(t)+' klingt gleich, wäre aber eine '+name+'.':'';
+}
+// „…; deshalb E♭ und nicht D♯." für den ersten Ton der Liste, der ein Vorzeichen hat
+function enhExample(notes){
+  for(const n of notes){ const t=n.a!==0&&twin(n); if(t) return nm(n)+' und nicht '+nm(t); }
+  return '';
+}
+
 // „B-Dur" liest ein deutschsprachiger Musiker aus Gewohnheit als B♭-Dur. Ein H wird hier nie geschrieben,
 // deshalb steht bei der Tonart auf B ein kurzer Zusatz dabei.
 const keyQ=(root,minor)=>keyName(root,minor)+(root.l===6&&root.a===0?' (Grundton B, nicht B♭)':'');
@@ -135,12 +164,12 @@ for(const v of IV){
   if(v.id!=='r8'){
     add('iv:'+v.id+':ton','iv','card','iv:'+v.id,lab,()=>{
       const r=pickRoot(both), n=tr(r,v.tok);
-      return {q:'Welcher Ton liegt '+v.art+' '+v.name+' über '+nm(r)+'?',a:tt?nm(n)+' (als ♯4) oder '+nm(tr(r,'b5'))+' (als ♭5)':nm(n),x:info};
+      return {q:'Welcher Ton liegt '+v.art+' '+v.name+' über '+nm(r)+'?',a:tt?nm(n)+' (als ♯4) oder '+nm(tr(r,'b5'))+' (als ♭5)':nm(n),x:info+(tt?'':enhInterval(r,n,false))};
     });
     add('iv:'+v.id+':name','iv','card','iv:'+v.id,lab,()=>{
       const tok=tt?pick(both):v.tok, r=pickRoot([tok]), n=tr(r,tok);   // Tritonus: mal als ♯4, mal als ♭5 geschrieben
       return {q:'Welches Intervall ist '+nm(r)+' → '+nm(n)+' (aufwärts)?',
-              a:tt?'Tritonus (hier als '+(tok==='#4'?'übermäßige Quarte, ♯4':'verminderte Quinte, ♭5')+')':v.name,x:info};
+              a:tt?'Tritonus (hier als '+(tok==='#4'?'übermäßige Quarte, ♯4':'verminderte Quinte, ♭5')+')':v.name,x:info+(tt?'':enhInterval(r,n,true))};
     });
   }
   add('iv:'+v.id+':fret','iv','fret','iv:'+v.id,lab,()=>{
@@ -162,7 +191,9 @@ for(const c of CH){
     return {q:'Welche Stufenformel hat der Akkordtyp „'+lab()+'“?'+chordHint(c),a:degShow(c.f),
             x:c.toks.map(t=>TOKNAME[t]).join(' – ')+(dim7?' (°7 klingt wie die große Sexte; anderswo ♭♭7)':'')+'\nBeispiel: '+nm(r)+c.sym+' = '+tones(r)+also};});
   add('ch:'+c.id+':tone','ch','card','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks);
-    return {q:'Aus welchen Tönen besteht der Akkord '+cl(r)+'? (vom Grundton aufwärts)',a:tones(r),x:'Stufenformel '+degShow(c.f)+(dim7?' (°7 = verminderte Septime)':'')+also};});
+    const ex=enhExample(c.toks.slice(1).map(t=>tr(r,t)));
+    return {q:'Aus welchen Tönen besteht der Akkord '+cl(r)+'? (vom Grundton aufwärts)',a:tones(r),
+            x:'Stufenformel '+degShow(c.f)+(dim7?' (°7 = verminderte Septime)':'')+also+(ex?'\nJeder Ton steht auf seiner Stufe; deshalb '+ex+'.':'')};});
   add('ch:'+c.id+':fret','ch','fret','ch:'+c.id,lab,()=>{const r=pickRoot(c.toks), p=rootPos(pc(r),0), names={};
     c.toks.slice(1).forEach(t=>{const x=tr(r,t); names[pc(x)]=nm(x);});
     return {prompt:'Tippe die '+n+' übrigen Töne des Akkords '+cl(r)+'. Der Grundton '+nm(r)+' ist markiert und muss nicht getippt werden. Jeder Ton einmal; Oktave und Reihenfolge sind egal.',root:p,rootName:nm(r),
@@ -178,7 +209,9 @@ for(const s of SC){
   add('sc:'+s.id+':form','sc','card','sc:'+s.id,lab,()=>({q:'Welche Stufenformel hat die Tonleiter „'+s.name+'“?'+SEPT_HINT,a:degShow(s.f),x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':name','sc','card','sc:'+s.id,lab,()=>({q:'Welche Tonleiter hat die Stufenformel '+degShow(s.f)+'?'+SEPT_HINT,a:names,x:'Merkhilfe: '+s.hint}));
   add('sc:'+s.id+':tone','sc','card','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks);
-    return {q:'Welche Töne hat die Tonleiter '+s.full(nm(r))+'? (vom Grundton aufwärts)',a:tones(r),x:'Stufenformel '+degShow(s.f)};});
+    const ex=enhExample(s.toks.slice(1).map(t=>tr(r,t)));
+    return {q:'Welche Töne hat die Tonleiter '+s.full(nm(r))+'? (vom Grundton aufwärts)',a:tones(r),
+            x:'Stufenformel '+degShow(s.f)+(ex?'\n'+(s.toks.length===7?'Jeder Stammton kommt genau einmal vor':'Jeder Ton steht auf seiner Stufe')+'; deshalb '+ex+'.':'')};});
   add('sc:'+s.id+':fret','sc','fret','sc:'+s.id,lab,()=>{const r=pickRoot(s.toks), p=rootPos(pc(r),0), nn={};
     s.toks.slice(1).forEach(t=>{const x=tr(r,t); nn[pc(x)]=nm(x);});
     return {prompt:'Tippe die '+n+' übrigen Töne der Tonleiter '+s.full(nm(r))+'. Der Grundton '+nm(r)+' ist markiert und muss nicht getippt werden. Jeder Ton einmal; Oktave und Reihenfolge sind egal.',root:p,rootName:nm(r),
@@ -187,6 +220,8 @@ for(const s of SC){
     prompt:'Welche Tonleiter hörst du? Aufwärts vom Grundton bis zur Oktave.',kind:'sc',root:48+rnd(10),correct:s.id,opts:SC.map(x=>({key:x.id,label:x.name}))}));
 }
 
+// „Die Stufen heißen nach der Tonleiter von A-Dur; deshalb C♯ und nicht D♭."
+const keyEnh=(k,roots,minor=false)=>{const ex=enhExample(roots.filter(r=>pc(r)!==pc(k.root))); /* den Grundton der Tonart nennt schon die Frage */ return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,minor)+'; deshalb '+ex+'.':'';};
 for(const k of KEYS){
   const lab=()=>keyName(k.root,false), q=()=>keyQ(k.root,false), cid='ky:'+k.id, rel=()=>keyQ(tr(k.root,'6'),true), sym=k.k>0?'♯':'♭', fs=k.id==='Fs';
   const chords=()=>[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join(' – ');
@@ -195,9 +230,38 @@ for(const k of KEYS){
     x:k.k===0?'Paralleltonart: '+rel():sigText(k.k)+(fs?' · klingt wie G♭-Dur (6 ♭)':'')}));
   add(cid+':rel','ky','card',cid,lab,()=>({q:'Welche Molltonart ist die Paralleltonart von '+q()+' (gleiche Vorzeichen)?',a:rel(),x:'VI. Stufe, eine kleine Terz unter dem Dur-Grundton'}));
   add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Vierklänge der Kadenz II–V–I in '+q()+'?',a:chords(),
-    x:'Passende Tonleitern: '+[DEG[1],DEG[4],DEG[0]].map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')}));
+    x:'Passende Tonleitern: '+[DEG[1],DEG[4],DEG[0]].map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')+keyEnh(k,[DEG[1],DEG[4],DEG[0]].map(d=>degRoot(k,d)))}));
   add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
     return {prompt:'Tippe nacheinander die drei Grundtöne der Kadenz II–V–I in '+q()+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
+}
+// Weitere Kadenzen in Dur, je als Karte und als Folge von Grundtönen auf dem Griffbrett:
+// die klassische Kadenz mit den drei Hauptdreiklängen, der Turnaround und die Kadenz aller Stufen in Quarten.
+const TRI=['','m','m','','','m','°'];                       // Stufendreiklänge in Dur
+const CAD=[
+ {id:'1451',degs:[0,3,4,0],tri:true, name:'der Kadenz I–IV–V–I',what:'Dreiklänge',count:'vier',
+  order:'erst I, dann IV, dann V, dann wieder I',note:'Tonika – Subdominante – Dominante – Tonika: die drei Hauptdreiklänge'},
+ {id:'1625',degs:[0,5,1,4],tri:false,name:'des Turnarounds I–VI–II–V',what:'Vierklänge',count:'vier',
+  order:'erst I, dann VI, dann II, dann V',note:'Der Turnaround führt zurück zur I. Stufe.'},
+ {id:'q4',  degs:[0,3,6,2,5,1,4,0],tri:false,name:'der Kadenz in Quarten I–IV–VII–III–VI–II–V–I',what:'Vierklänge',count:'acht',
+  order:'I – IV – VII – III – VI – II – V – I',note:'Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'}
+];
+for(const k of KEYS) for(const c of CAD){
+  const lab=()=>keyName(k.root,false), cid='ky:'+k.id, roots=()=>c.degs.map(i=>degRoot(k,DEG[i]));
+  const chords=()=>c.degs.map(i=>nm(degRoot(k,DEG[i]))+(c.tri?TRI[i]:DEG[i].sym)).join(' – ');
+  add(cid+':'+c.id,'ky','card',cid,lab,()=>({q:'Wie heißen die '+c.what+' '+c.name+' in '+keyQ(k.root,false)+'?',a:chords(),x:c.note+keyEnh(k,roots())}));
+  add(cid+':'+c.id+'f','ky','fret',cid,lab,()=>{const ns=roots(), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die '+c.count+' Grundtöne '+c.name+' in '+keyQ(k.root,false)+': '+c.order+'. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
+}
+// Moll-Kadenz II–V–I: II und V aus Harmonisch Moll (halbvermindert, Dominantseptakkord), Ziel ist der Moll-Dreiklang.
+const MKEYS=[N(5,0),N(2,0),N(6,0),N(3,1),N(0,1),N(4,1),N(2,-1),N(1,0),N(4,0),N(0,0),N(3,0),N(6,-1)]
+  .map(root=>({root,id:LET[root.l]+(root.a>0?'s':root.a<0?'b':'')}));
+for(const k of MKEYS){
+  const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['2','5','1'].map(t=>tr(k.root,t));
+  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m7/♭5 – '+nm(b)+'7 – '+nm(c)+'m';};
+  add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+'?',a:chords(),
+    x:'II und V kommen aus '+nm(k.root)+'-Harmonisch-Moll. Als Vierklang wäre die I. Stufe dort '+nm(k.root)+'m(maj7); gespielt wird oft auch '+nm(k.root)+'m7 oder '+nm(k.root)+'m6.'+keyEnh(k,ns(),true)}));
+  add(cid+':251f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die drei Grundtöne der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
 }
 for(const d of DEG){
   const lab=()=>'Stufe '+d.rn, cid='st:'+d.i;
@@ -205,7 +269,7 @@ for(const d of DEG){
     a:d.sym+(d.sym==='7'?' (Dominantseptakkord)':'')+' · '+d.mode,x:'In C-Dur: '+degChord(KEYS[0],d)+', '+nm(degRoot(KEYS[0],d))+'-'+d.mode}));
   add(cid+':app','ky','card',cid,lab,()=>{const k=pick(KEYS), r=degRoot(k,d), es=r.l===2&&r.a===1;
     return {q:'Wie heißt der Vierklang auf der '+d.rn+'. Stufe von '+keyQ(k.root,false)+'?',a:degChord(k,d),
-            x:'Dazu passt '+nm(r)+'-'+d.mode+(es?' (E♯ klingt wie F, heißt in F♯-Dur aber E♯)':'')};});
+            x:'Dazu passt '+nm(r)+'-'+d.mode+(es?' (E♯ klingt wie F, heißt in F♯-Dur aber E♯)':keyEnh(k,[r]))};});
   if(d.i>0) add(cid+':ear','ky','ear',cid,lab,()=>({
     prompt:'Du hörst zuerst den Vierklang der I. Stufe, danach einen zweiten aus derselben Tonart (beide in Grundstellung, der zweite liegt höher). Auf welcher Stufe steht der zweite?',kind:'st',root:48+rnd(8),correct:String(d.i),
     opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+' ('+x.sym+')'}))}));
@@ -241,19 +305,25 @@ function activeSet(S,p=pool(S)){
 }
 function counts(S,t=today()){
   const p=pool(S), act=activeSet(S,p);
-  let due=0,neu=0,safe=0,open=0,parked=0,nextDue=null;
+  let due=0,neu=0,safe=0,open=0,openDue=0,parked=0,nextDue=null;
   for(const it of p){const st=S.items[it.id];
     if(!st){neu++; continue;}
     if(st.f>=4) safe++;
-    if(isOpen(st)){open++; if(!act.has(it.id)){parked++; continue;}}
+    if(isOpen(st)){open++; if(!act.has(it.id)) parked++; if(st.due<=t) openDue++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; continue;}
     if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due;
   }
-  return {due,neu,safe,open,parked,nextDue:nextDue===null?null:nextDue-t};
+  return {due,neu,safe,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
 }
 function buildRound(S,free,t=today()){
   const p=pool(S), act=activeSet(S,p), isDue=it=>S.items[it.id]&&S.items[it.id].due<=t;
   // 1. höchstens HARD_MAX fällige Aufgaben aus dem, was gerade in Arbeit ist (feste Reihenfolge)
-  const hard=p.filter(it=>act.has(it.id)&&isDue(it)).sort((a,b)=>S.items[b.id].f-S.items[a.id].f||(a.id<b.id?-1:1)).slice(0,HARD_MAX);
+  let hard=p.filter(it=>act.has(it.id)&&isDue(it)).sort((a,b)=>S.items[b.id].f-S.items[a.id].f||(a.id<b.id?-1:1)).slice(0,HARD_MAX);
+  //    Sind von den sechs heute weniger als drei fällig (weil sie heute schon gelangen), rücken Wartende nach,
+  //    die am längsten warten zuerst. Sonst hieße es „nichts fällig", obwohl vieles noch nicht sitzt.
+  if(hard.length<HARD_MAX){
+    const okey=it=>{const st=S.items[it.id]; return st.o??(st.t0??st.last??0)*864e5;};
+    hard=hard.concat(p.filter(it=>isOpen(S.items[it.id])&&!act.has(it.id)&&isDue(it)).sort((a,b)=>okey(a)-okey(b)||(a.id<b.id?-1:1)).slice(0,HARD_MAX-hard.length));
+  }
   // 2. fällige Wiederholungen von dem, was schon einmal saß
   let sel=hard.concat(shuffle(p.filter(it=>isDue(it)&&!isOpen(S.items[it.id]))).sort((a,b)=>S.items[a.id].due-S.items[b.id].due).slice(0,ROUND-hard.length));
   // 3. Neues, reihum aus allen gewählten Themen und Abfragearten. Wartet schon viel Ungelerntes, kommt nur
@@ -284,4 +354,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {ITEMS,IV,CH,SC,KEYS,DEG,keyName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};

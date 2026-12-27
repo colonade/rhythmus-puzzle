@@ -378,7 +378,8 @@ anders sein.
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
 den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
-Paralleltonart, Stufenvierklänge, II–V–I in zwölf Tonarten). Der Inhalt ist allgemeine Harmonielehre und
+Paralleltonart, Stufenvierklänge und fünf Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
+der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten und die Moll-Kadenz II–V–I). Der Inhalt ist allgemeine Harmonielehre und
 stammt aus keinem bestimmten Lehrbuch.
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
@@ -393,7 +394,8 @@ stammt aus keinem bestimmten Lehrbuch.
   hat zehn Aufgaben: zuerst Fälliges, dann Neues, gemischt aus allen gewählten Themen.
 - **Was noch nicht sitzt, wird dosiert:** Aufgaben in Fach 0 oder 1 kommen höchstens zu dritt in eine Runde,
   und höchstens sechs sind gleichzeitig in Arbeit, immer dieselben, bis sie Fach 2 erreichen; die übrigen
-  warten in der Reihenfolge, in der sie offen wurden. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
+  warten in der Reihenfolge, in der sie offen wurden. Sind von den sechs heute weniger als drei fällig,
+  rücken Wartende für diese Runde nach. Der Rest der Runde ist Wiederholung und Neues; gibt es nichts Neues mehr, wird mit Bekanntem
   aufgefüllt. Warten schon zwölf oder mehr Aufgaben, kommen nur noch zwei neue je Runde dazu. Eine
   misslungene Aufgabe kommt in derselben Runde genau einmal wieder.
 - Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge
@@ -406,6 +408,9 @@ stammt aus keinem bestimmten Lehrbuch.
   „(Grundton B, nicht B♭)" dabei, weil „B-Dur" im Deutschen sonst als B♭-Dur gelesen wird.
 - Akkorde folgen der Ordnung des Lehrbuchs: vier Basis-Dreiklänge (dazu sus4) und sieben Haupt-Vierklänge
   (maj7/♯5, maj7, 7, m(maj7), m7, m7/♭5, °7), dazu 6 und m6.
+- Enharmonische Verwechslung: Trägt die Lösung einer Karte ein Vorzeichen, nennt sie den gleich klingenden Ton
+  und sagt, warum er hier nicht die Antwort ist (zu D♭: „C♯ klingt gleich, wäre aber eine übermäßige Prime").
+  Bei Akkord- und Tonleitertönen, II–V–I und Stufenakkorden steht die Regel mit einem Beispiel dabei.
 - Stufenformeln schreiben die Septimen wie im Akkordsymbol: 7 ist die kleine, maj7 die große, °7 die
   verminderte Septime (Ionisch: 1 2 3 4 5 6 maj7, Mixolydisch: 1 2 3 4 5 6 7).
 - Themen, Abfragearten und Notennamen stehen auf dem Startbildschirm. Der Stand liegt in
