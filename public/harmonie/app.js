@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.62.0';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.62.1';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -65,7 +65,7 @@ function home(){
     h('h2',{},'Was sitzt wirklich?'),
     h('p',{class:'mute'},'Erst selbst antworten, dann aufdecken. Was du kannst, kommt in wachsenden Abständen wieder. Was noch nicht sitzt, kommt in kleinen Portionen, bis es sitzt.'),
     h('div',{class:'stats'},
-      h('div',{class:'stat due'},h('b',{},String(c.due)),h('span',{},'fällig')),
+      h('div',{class:'stat due'},h('b',{},String(c.due+c.openDue)),h('span',{},'fällig')),
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
       h('div',{class:'stat'},h('b',{},String(c.safe)),h('span',{},'sicher'))),
     n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
@@ -229,7 +229,7 @@ function meter(items){
 }
 function progress(){
   setNav('prog');
-  const out=[h('p',{class:'mute'},'Fünf Felder je Abfrageart: je voller, desto länger der Abstand bis zur nächsten Wiederholung (1, 2, 4, 8, 16 Tage). Orange heißt fällig, leer heißt neu.')];
+  const out=[h('p',{class:'mute'},'Fünf Felder je Abfrageart: je voller, desto länger der Abstand bis zur nächsten Wiederholung (1, 2, 4, 8, 16 Tage). Orange heißt heute fällig, leer heißt neu.')];
   for(const th in THEMES){
     const groups=new Map();
     for(const it of ITEMS) if(it.theme===th){ if(!groups.has(it.cid)) groups.set(it.cid,[]); groups.get(it.cid).push(it); }
