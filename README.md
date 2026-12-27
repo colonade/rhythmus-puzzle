@@ -378,8 +378,10 @@ anders sein.
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
 den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
-Paralleltonart, Stufenvierklänge und fünf Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
-der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten und die Moll-Kadenz II–V–I). Der Inhalt ist allgemeine Harmonielehre und
+Paralleltonart, Stufenvierklänge und sechs Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
+der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
+I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen wie im Lehrbuch mit
+hochgestellten Zusätzen. Der Inhalt ist allgemeine Harmonielehre und
 stammt aus keinem bestimmten Lehrbuch.
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
@@ -517,6 +519,8 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation als App
       favicon.ico, favicon.svg  Symbol im Browser-Tab
       fonts/                    Schrift Atkinson Hyperlegible (Next und Mono) und Notenschrift Bravura
+                                harmonie-vorzeichen.woff2: fünf Vorzeichen (♭ ♮ ♯, doppelt) aus Bravura Text,
+                                umbenannt gemäß SIL OFL (siehe BRAVURA-OFL.txt); nur die Harmonielehre lädt sie
                                 (Teilmenge, BRAVURA-OFL.txt), beide SIL Open Font License
       js/notation.js            Takt in Noten als SVG
       harmonie/                 Harmonielehre als eigene Seite: index.html, harmonie.css,

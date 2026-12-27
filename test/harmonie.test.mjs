@@ -297,9 +297,9 @@ test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und rich
 });
 
 test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
-  assert.equal(ITEMS.length, 338);
+  assert.equal(ITEMS.length, 376);
   for (const kind of ['251', '251f', '1451', '1451f', '1625', '1625f', 'q4', 'q4f']) assert.equal(ITEMS.filter((it) => it.id.startsWith('ky:') && it.id.endsWith(':' + kind)).length, 12, kind);
-  assert.equal(ITEMS.filter((it) => it.id.startsWith('mk:')).length, 24);
+  assert.equal(ITEMS.filter((it) => it.id.startsWith('mk:')).length, 48);
   assert.equal(item('ky:C:1451').gen().q, 'Wie heißen die Dreiklänge der Kadenz I–IV–V–I in C-Dur?');
   assert.equal(item('ky:C:1451').gen().a, 'C – F – G – C');
   assert.equal(item('ky:A:1451').gen().a, 'A – D – E – A');
@@ -325,4 +325,36 @@ test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in all
     const a = it.gen().a;
     assert.doesNotMatch(a, /undefined|NaN|♯♯|♭♭|B♯|C♭|F♭/, it.id + ' ' + a);
   }
+});
+
+test('Moll: klassische Kadenz I–IV–V–I und die Stufenvierklänge von Harmonisch Moll', () => {
+  assert.equal(item('mk:A:1451').gen().a, 'Am – Dm – E7 – Am');
+  assert.equal(item('mk:C:1451').gen().a, 'Cm – Fm – G7 – Cm');
+  assert.equal(item('mk:Eb:1451').gen().a, 'E♭m – A♭m – B♭7 – E♭m');
+  assert.equal(item('mk:Fs:1451').gen().a, 'F♯m – Bm – C♯7 – F♯m');
+  assert.match(item('mk:A:1451').gen().x, /große Terz G♯ ist der Leitton aus A-Harmonisch-Moll/);
+  assert.match(item('mk:C:1451').gen().x, /große Terz B ist der Leitton aus C-Harmonisch-Moll/);
+  assert.match(item('mk:Gs:1451').gen().x, /große Terz F mit Doppelkreuz \(klingt wie G\) ist der Leitton/);
+  assert.deepEqual(item('mk:A:1451f').gen().ordered, [9, 2, 4, 9]);
+  assert.deepEqual(item('mk:C:1451f').gen().ordered, [0, 5, 7, 0]);
+  // Typen wie im Lehrbuch: Im(maj7) IIm7/♭5 IIImaj7/♯5 IVm7 V7 VImaj7 VII°7
+  const typ = [0, 1, 2, 3, 4, 5, 6].map((i) => item('hm:' + i + ':typ').gen());
+  assert.deepEqual(typ.map((t) => t.a), ['m(maj7)', 'm7/♭5', 'maj7/♯5', 'm7', '7 (Dominantseptakkord)', 'maj7', '°7']);
+  assert.match(typ[0].x, /^In A-Harmonisch-Moll: Am\(maj7\)\nAlle Stufen: Im\(maj7\) · IIm7\/♭5 · IIImaj7\/♯5 · IVm7 · V7 · VImaj7 · VII°7$/);
+  assert.equal(typ[6].x.split('\n')[0], 'In A-Harmonisch-Moll: G♯°7');
+  // Anwendung: in jeder gezogenen Tonart stimmt der Akkord Ton für Ton mit Harmonisch Moll überein
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pcOf = (n) => (PC[n[0]] + (n.match(/♯/g) || []).length - (n.match(/♭/g) || []).length + 12) % 12;
+  const STEPS = [0, 2, 3, 5, 7, 8, 11], seen = new Set();
+  for (let i = 0; i < 7; i++) for (let n = 0; n < 60; n++) {
+    const g = item('hm:' + i + ':app').gen(), key = g.q.match(/von (\S+?)-Harmonisch-Moll/)[1], root = g.a.match(/^[A-G][♯♭]?/)[0];
+    seen.add(key);
+    assert.equal(pcOf(root), (pcOf(key) + STEPS[i]) % 12, g.q + ' ' + g.a);
+    assert.equal(g.a.slice(root.length), ['m(maj7)', 'm7/♭5', 'maj7/♯5', 'm7', '7', 'maj7', '°7'][i]);
+    const scale = g.x.split('\n')[0].split(': ')[1].split(' ');
+    assert.equal(scale.length, 7); assert.equal(scale[i], root);
+    assert.deepEqual(scale.map(pcOf), STEPS.map((s) => (pcOf(key) + s) % 12));
+    assert.equal(new Set(scale.map((x) => x[0])).size, 7, 'jeder Stammton einmal: ' + scale);
+    assert.doesNotMatch(g.a + g.x, /undefined|NaN|♯♯|♭♭|𝄪|𝄫/);
+  }
+  assert.ok(seen.size >= 10 && !seen.has('G♯'), [...seen].join(' '));
 });

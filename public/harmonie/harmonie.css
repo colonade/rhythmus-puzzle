@@ -3,6 +3,19 @@
    Eigene Klassen beginnen mit h-, damit sie sich mit denen der App nie in die Quere kommen.
    Das Griffbrett ist wie der Takt eine dunkle Gerätefläche. Richtig ist grün, daneben orange. */
 
+/* Vorzeichen: Atkinson Hyperlegible enthält ♭ ♯ ♮ nicht; ohne eigene Schrift nimmt jedes Gerät irgendeinen Ersatz.
+   Deshalb die fünf Vorzeichen (♭ ♮ ♯ und die doppelten) aus der Notenschrift Bravura Text, nur für diese Zeichen. */
+@font-face {
+  font-family: "Harmonie Vorzeichen"; src: url("../fonts/harmonie-vorzeichen.woff2") format("woff2");
+  unicode-range: U+266D-266F, U+1D12A-1D12B; font-display: swap;
+}
+body.hl {
+  --sans: "Harmonie Vorzeichen", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "Harmonie Vorzeichen", "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+/* Zusätze im Akkordsymbol hochgestellt wie im Lehrbuch, ohne die Zeile höher zu machen */
+.hl sup.h-ix { font-size: 0.68em; line-height: 0; vertical-align: baseline; position: relative; top: -0.48em; margin-left: 0.04em; font-weight: inherit; }
+
 .hl .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hl .view > * { margin: 0; }
 .hl .card p { margin: 0; }

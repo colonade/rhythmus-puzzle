@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.62.1';
+import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.63.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -9,12 +9,25 @@ const $app=document.getElementById('app');
 // Eigene Klassen bekommen den Vorsatz h-; card, btn und primary kommen aus ../css/app.css.
 const SHARED=new Set(['card','btn','primary']);
 const cls=v=>v.split(/\s+/).filter(Boolean).map(c=>SHARED.has(c)?c:'h-'+c).join(' ');
+// Akkordsymbole wie im Lehrbuch setzen: Grundton (oder Stufe) und „m" in der Zeile, die Zusätze hochgestellt
+// (Cm⁷ᐟ♭⁵, G⁷, B°⁷); der Moll-Major-7-Akkord steht dort ohne Klammern. Gilt für jeden Text, den h() einsetzt.
+const CHORD=/(?<![A-Za-zÄÖÜäöüß♯♭])([A-G][♯♭]?|VII|VI|IV|V|III|II|I)(m(?=\(maj7\)|maj7)|m(?![a-zäöüß(])|)(\(maj7\)|maj7(?:\/♯5)?|7(?:\/♭5)?|°7|°|\+|6|sus4)(?![A-Za-zÄÖÜäöüß0-9])/gu;
+function rich(t){
+  const out=[]; let at=0;
+  for(const m of t.matchAll(CHORD)){
+    if(m.index>at) out.push(document.createTextNode(t.slice(at,m.index)));
+    const sup=document.createElement('sup'); sup.className='h-ix'; sup.textContent=m[3].replace(/[()]/g,'');
+    out.push(document.createTextNode(m[1]+m[2]),sup); at=m.index+m[0].length;
+  }
+  if(at<t.length||!out.length) out.push(document.createTextNode(t.slice(at)));
+  return out;
+}
 function h(tag,attrs,...kids){
   const e=document.createElement(tag);
   for(const k in (attrs||{})){const v=attrs[k];
     if(k==='class') e.className=cls(v); else if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
     else if(k==='style') e.style.cssText=v; else if(v===true) e.setAttribute(k,''); else if(v!==false&&v!=null) e.setAttribute(k,v);}
-  for(const c of kids.flat()) if(c!=null&&c!==false) e.append(c.nodeType?c:document.createTextNode(c));
+  for(const c of kids.flat()) if(c!=null&&c!==false) e.append(...(c.nodeType?[c]:rich(String(c))));
   return e;
 }
 function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
