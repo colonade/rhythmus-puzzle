@@ -381,7 +381,9 @@ den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten un
 Paralleltonart, Stufenvierklänge und sechs Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
 der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
 I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen wie im Lehrbuch mit
-hochgestellten Zusätzen. Der Inhalt ist allgemeine Harmonielehre und
+hochgestellten Zusätzen. Dazu aus den Kapiteln 4 bis 8: die Akkordfolgen VI–II–V–I, III–VI–II–V–I und II–V–I–IV,
+Schlüsse (authentisch, plagal, Halb-, Ganz- und Trugschluss), Funktionsbereiche und Parallelen, Akkordsynonyme,
+verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 13) und halbtonverwandte Skalenpaare. Der Inhalt ist allgemeine Harmonielehre und
 stammt aus keinem bestimmten Lehrbuch.
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die

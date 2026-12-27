@@ -243,7 +243,13 @@ const CAD=[
  {id:'1625',degs:[0,5,1,4],tri:false,name:'des Turnarounds I–VI–II–V',what:'Vierklänge',count:'vier',
   order:'erst I, dann VI, dann II, dann V',note:'Der Turnaround führt zurück zur I. Stufe.'},
  {id:'q4',  degs:[0,3,6,2,5,1,4,0],tri:false,name:'der Kadenz in Quarten I–IV–VII–III–VI–II–V–I',what:'Vierklänge',count:'acht',
-  order:'I – IV – VII – III – VI – II – V – I',note:'Auch Quartkadenz der Stufenvierklänge oder diatonische Kadenz genannt. Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'}
+  order:'I – IV – VII – III – VI – II – V – I',note:'Auch Quartkadenz der Stufenvierklänge oder diatonische Kadenz genannt. Jeder Grundton liegt eine Quarte über dem vorigen; nur von IV nach VII ist es ein Tritonus.'},
+ {id:'6251',degs:[5,1,4,0],tri:false,name:'der Akkordfolge VI–II–V–I',what:'Vierklänge',count:'vier',
+  order:'erst VI, dann II, dann V, dann I',note:'Ein Ausschnitt aus der Quartkadenz: II–V–I mit vorangestellter VI. Stufe.'},
+ {id:'36251',degs:[2,5,1,4,0],tri:false,name:'der Akkordfolge III–VI–II–V–I',what:'Vierklänge',count:'fünf',
+  order:'III – VI – II – V – I',note:'Die letzten fünf Akkorde der Quartkadenz.'},
+ {id:'2514',degs:[1,4,0,3],tri:false,name:'der Akkordfolge II–V–I–IV',what:'Vierklänge',count:'vier',
+  order:'erst II, dann V, dann I, dann IV',note:'II–V–I, weitergeführt zur IV. Stufe: wieder eine Quarte aufwärts.'}
 ];
 for(const k of KEYS) for(const c of CAD){
   const lab=()=>keyName(k.root,false), cid='ky:'+k.id, roots=()=>c.degs.map(i=>degRoot(k,DEG[i]));
@@ -299,6 +305,120 @@ for(const d of DEG){
     prompt:'Du hörst zuerst den Vierklang der I. Stufe, danach einen zweiten aus derselben Tonart (beide in Grundstellung, der zweite liegt höher). Auf welcher Stufe steht der zweite?',kind:'st',root:48+rnd(8),correct:String(d.i),
     opts:DEG.slice(1).map(x=>({key:String(x.i),label:x.rn+' ('+x.sym+')'}))}));
 }
+
+/* ---------- Weitere Inhalte aus den Kapiteln 4 bis 8: Schlüsse, Funktionen, Akkordsynonyme, Umkehrungen, Optionen ---------- */
+const anyKey=()=>pick(KEYS), triOn=(k,i)=>nm(degRoot(k,DEG[i]))+TRI[i];
+
+// Schlüsse
+const SCHL=[
+ {id:'auth',name:'authentischer Schluss',gen:'authentischen Schlusses',degs:[4,0],a:'V – I',ord:'erst V, dann I',def:'Die Dominante löst sich in die Tonika auf.'},
+ {id:'plag',name:'plagaler Schluss',gen:'plagalen Schlusses',degs:[3,0],a:'IV – I',ord:'erst IV, dann I',def:'Die Subdominante löst sich direkt in die Tonika auf; auch Gospel- oder Amen-Kadenz genannt.'},
+ {id:'trug',name:'Trugschluss',gen:'Trugschlusses',degs:[4,5],a:'V – VIm',ord:'erst V, dann VI',def:'Statt der erwarteten Tonika folgt meist die Tonikaparallele auf der VI. Stufe.'}
+];
+for(const s of SCHL){
+  const lab=()=>s.name[0].toUpperCase()+s.name.slice(1), cid='sl:'+s.id;
+  add(cid+':def','ky','card',cid,lab,()=>({q:'Mit welchen zwei Stufen endet ein '+s.name+' in Dur?',a:s.a,x:s.def}));
+  add(cid+':app','ky','card',cid,lab,()=>{const k=anyKey(); return {q:'Wie heißen die zwei Dreiklänge des '+s.gen+' in '+keyQ(k.root,false)+'?',a:s.degs.map(i=>triOn(k,i)).join(' – '),x:s.a+' · '+s.def};});
+  add(cid+':fret','ky','fret',cid,lab,()=>{const k=anyKey(), ns=s.degs.map(i=>degRoot(k,DEG[i])), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
+    return {prompt:'Tippe nacheinander die zwei Grundtöne des '+s.gen+' in '+keyQ(k.root,false)+': '+s.ord+'. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:s.degs.map(i=>triOn(k,i)).join(' – ')+' · '+s.a};});
+}
+add('sl:halb:def','ky','card','sl:halb',()=>'Halbschluss',()=>({q:'Auf welcher Stufe endet ein Halbschluss?',a:'auf der V. Stufe, der Dominante',x:'Die Akkordfolge bleibt auf der Dominante stehen und klingt deshalb offen.'}));
+add('sl:ganz:def','ky','card','sl:ganz',()=>'Ganzschluss',()=>({q:'Was ist ein Ganzschluss?',a:'eine Schlusswendung, die auf der Tonika (I. Stufe) endet',x:'Authentischer und plagaler Schluss sind beide Ganzschlüsse.'}));
+add('sl:plagv:app','ky','card','sl:plagv',()=>'Plagaler Schluss mit Moll-Subdominante',()=>{const k=anyKey(), iv=nm(degRoot(k,DEG[3])), i=nm(k.root);
+  return {q:'Wie heißen die Dreiklänge der Folge I–IV–IVm–I in '+keyQ(k.root,false)+'?',a:i+' – '+iv+' – '+iv+'m – '+i,x:'Eine Variante des plagalen Schlusses: erst die Dur-Subdominante, dann dieselbe Stufe als Moll-Dreiklang.'};});
+
+// Funktionen
+const FB=['Tonikabereich','Subdominantbereich','Tonikabereich','Subdominantbereich','Dominantbereich','Tonikabereich','Dominantbereich'];
+const FB_ALL='Tonikabereich: I, IIIm, VIm · Subdominantbereich: IV, IIm · Dominantbereich: V, VII°';
+for(const d of DEG) add('fn:'+d.i+':ber','ky','card','fn:'+d.i,()=>'Funktion der Stufe '+d.rn,()=>({q:'Zu welchem Funktionsbereich gehört der Dreiklang der '+d.rn+'. Stufe in Dur?',a:FB[d.i],x:FB_ALL}));
+for(const [id,name,a,x] of [['T','Tonikabereich','I, IIIm, VIm','Stabil. Keiner dieser Dreiklänge enthält die Quarte der Tonleiter.'],
+  ['S','Subdominantbereich','IV, IIm','Weniger stabil. Beide Dreiklänge enthalten die Quarte der Tonleiter.'],
+  ['D','Dominantbereich','V, VII°','Labil, drängt zur Tonika. VII° gilt als verkürzter Dominantseptakkord (ohne Grundton).']])
+  add('fn:'+id+':alle','ky','card','fn:'+id,()=>name,()=>({q:'Welche Stufendreiklänge gehören in Dur zum '+name+'?',a,x}));
+add('fn:TSD:def','ky','card','fn:TSD',()=>'Tonika, Subdominante, Dominante',()=>({q:'Auf welchen Stufen stehen Tonika, Subdominante und Dominante?',a:'Tonika = I, Subdominante = IV, Dominante = V',
+  x:'Die drei Hauptdreiklänge sind quintverwandt: Subdominante und Dominante liegen je eine Quinte unter und über der Tonika.'}));
+for(const [id,name,i,haupt] of [['Tp','Tonikaparallele',5,0],['Sp','Subdominantparallele',1,3],['Dp','Dominantparallele',2,4]]){
+  const cid='fn:'+id, lab=()=>name+' ('+id+')';
+  add(cid+':def','ky','card',cid,lab,()=>({q:'Auf welcher Stufe steht in Dur die '+name+' ('+id+')?',a:'auf der '+DEG[i].rn+'. Stufe ('+DEG[i].rn+'m)',
+    x:'Jeder Hauptdreiklang hat einen Moll-Dreiklang als Parallele, eine kleine Terz tiefer: Tp = VIm, Sp = IIm, Dp = IIIm.'}));
+  add(cid+':app','ky','card',cid,lab,()=>{const k=anyKey(); return {q:'Wie heißt die '+name+' ('+id+') in '+keyQ(k.root,false)+'?',a:triOn(k,i),x:DEG[i].rn+'. Stufe, die Parallele von '+triOn(k,haupt)+'.'};});
+}
+add('qz:nb','ky','card','qz:nb',()=>'Nachbarn im Quintenzirkel',()=>{const k=anyKey();
+  return {q:'Welche zwei Durtonarten sind mit '+keyQ(k.root,false)+' am engsten verwandt (Nachbarn im Quintenzirkel)?',a:nm(tr(k.root,'4'))+'-Dur und '+nm(tr(k.root,'5'))+'-Dur',
+          x:'Eine Quinte tiefer und eine Quinte höher, je ein Vorzeichen Unterschied. Noch enger verwandt ist nur die Paralleltonart.'};});
+add('nm:V','ky','card','nm:V',()=>'Natürlich Moll, Stufe V',()=>({q:'Welcher Vierklang steht auf der V. Stufe von Natürlich Moll, und warum taugt er nicht als Dominante?',a:'ein Moll-Septakkord (m7); ihm fehlt der Tritonus',
+  x:'Erst der Leitton von Harmonisch Moll macht daraus einen Dominantseptakkord. In A-Moll: aus Em7 wird E7.'}));
+
+// Akkordsynonyme und verkürzte Vierklänge
+const chBy=id=>CH.find(c=>c.id===id), spell=(r,toks)=>toks.map(t=>nm(tr(r,t))).join(' ');
+const SYNW={'m7':'Moll-Septakkord (m7)','6':'Dur-Akkord mit Sexte (6)','m7/♭5':'halbverminderte Septakkord (m7/♭5)','m6':'Moll-Akkord mit Sexte (m6)'};
+for(const [from,to,tok] of [['6','m7','6'],['m7','6','b3'],['m6','m7b5','6'],['m7b5','m6','b3']]){
+  const f=chBy(from), t=chBy(to), cid='syn:'+from;
+  add(cid+':card','ch','card',cid,()=>'Akkordsynonym zu '+f.sym,()=>{const r=pickRoot(f.toks);
+    return {q:'Welcher '+SYNW[t.sym]+' besteht aus denselben Tönen wie '+nm(r)+f.sym+'?',a:nm(tr(r,tok))+t.sym,
+            x:'Beide bestehen aus '+spell(r,f.toks)+'. Nur der Grundton ist ein anderer; deshalb sind die beiden nicht beliebig austauschbar.'};});
+}
+add('syn:dim7:card','ch','card','syn:dim7',()=>'Akkordsynonyme zu °7',()=>{const r=pickRoot(['b3','b5','6']);
+  return {q:'Welche drei anderen verminderten Septakkorde bestehen aus denselben Tönen wie '+nm(r)+'°7?',a:['b3','b5','6'].map(t=>nm(tr(r,t))+'°7').join(', '),
+          x:'Der Akkord besteht nur aus kleinen Terzen; jeder seiner Töne kann Grundton sein. Deshalb gibt es nur drei verschiedene °7-Akkorde.'};});
+add('syn:aug:card','ch','card','syn:aug',()=>'Akkordsynonyme zu +',()=>{const r=pickRoot(['3','#5']);
+  return {q:'Welche zwei anderen übermäßigen Dreiklänge bestehen aus denselben Tönen wie '+nm(r)+'+?',a:['3','#5'].map(t=>nm(tr(r,t))+'+').join(', '),
+          x:'Lauter große Terzen: Der übermäßige Dreiklang kehrt sich selbst um.'};});
+for(const [id,tok,tri] of [['maj7s5','3',''],['maj7','3','m'],['dom7','3','°'],['mmaj7','b3','+'],['m7','b3',''],['m7b5','b3','m'],['dim7','b3','°']]){
+  const c=chBy(id), cid='vk:'+id;
+  add(cid+':card','ch','card',cid,()=>'Verkürzter Vierklang: '+c.sym,()=>{const r=pickRoot(c.toks);
+    return {q:'Welcher Dreiklang bleibt übrig, wenn man bei '+nm(r)+c.sym+' den Grundton weglässt?',a:nm(tr(r,tok))+tri,
+            x:'Übrig bleiben '+spell(r,c.toks.slice(1))+'. Einen Vierklang ohne Grundton nennt man verkürzt.'};});
+}
+// Terzverwandte Dreiklänge: Grundton eine Terz höher, zwei gemeinsame Töne
+for(const [id,tok,tri] of [['maj','3','m'],['min','b3',''],['aug','3',''],['dim','b3','m']]){
+  const c=chBy(id), cid='tv:'+id;
+  add(cid+':card','ch','card',cid,()=>'Terzverwandt: '+c.name,()=>{const r=pickRoot(c.toks);
+    return {q:'Welcher Dur- oder Moll-Dreiklang, dessen Grundton eine Terz über '+nm(r)+' liegt, hat mit dem Dreiklang '+nm(r)+c.sym+' zwei Töne gemeinsam?',a:nm(tr(r,tok))+tri,
+            x:'Gemeinsam sind '+spell(r,c.toks.slice(1)).replace(' ',' und ')+'. Solche Dreiklänge heißen terzverwandt.'};});
+}
+
+// Umkehrungen und Dreiklänge mit zusätzlichem Basston
+add('um:1:def','ch','card','um:1',()=>'1. Umkehrung',()=>({q:'Welcher Akkordton liegt bei der 1. Umkehrung eines Dreiklangs unten?',a:'die Terz',x:'Die 1. Umkehrung heißt auch Sextakkord. Man kehrt um, indem man den untersten Ton eine Oktave höher setzt.'}));
+add('um:2:def','ch','card','um:2',()=>'2. Umkehrung',()=>({q:'Welcher Akkordton liegt bei der 2. Umkehrung eines Dreiklangs unten?',a:'die Quinte',x:'Die 2. Umkehrung heißt auch Quartsextakkord.'}));
+const umPick=()=>{const c=chBy(pick(['maj','min'])), r=pickRoot(c.toks); return {c,r};};
+for(const n of [1,2]) add('um:'+n+':app','ch','card','um:'+n,()=>n+'. Umkehrung',()=>{const {c,r}=umPick(), b=nm(tr(r,c.toks[n]));
+  return {q:'Wie schreibt man die '+n+'. Umkehrung von '+nm(r)+c.sym+' als Akkordsymbol mit Basston?',a:nm(r)+c.sym+'/'+b,x:'Der tiefste Ton steht nach dem Schrägstrich: hier die '+(n===1?'Terz':'Quinte')+' '+b+'.'};});
+add('um:x:name','ch','card','um:x',()=>'Umkehrung erkennen',()=>{const {c,r}=umPick(), n=1+rnd(2), b=nm(tr(r,c.toks[n]));
+  return {q:'Welche Umkehrung von '+nm(r)+c.sym+' ist '+nm(r)+c.sym+'/'+b+'?',a:n+'. Umkehrung ('+(n===1?'Terz':'Quinte')+' im Bass)',x:nm(r)+c.sym+' besteht aus '+spell(r,c.toks)+'.'};});
+for(const [id,tri,up] of [['maj7','m','3'],['m7','','b3'],['maj7s5','','3'],['m7b5','m','b3']]){
+  const c=chBy(id), cid='slc:'+id;
+  add(cid+':card','ch','card',cid,()=>'Dreiklang mit Basston: '+c.sym,()=>{const r=pickRoot(c.toks);
+    return {q:'Welcher Vierklang ist '+nm(tr(r,up))+tri+'/'+nm(r)+', ein Dreiklang mit zusätzlichem Basston?',a:nm(r)+c.sym,
+            x:'Der Basston '+nm(r)+' ist der Grundton, darüber liegen '+spell(r,c.toks.slice(1))+'.'};});
+}
+
+// Optionen und Regeln der Akkordsymbolschrift
+const OPTS=[['b9','b2','kleine Sekunde','♭9','Eine Oktave höher gedacht: kleine None.'],['9','2','große Sekunde','9','Ohne Septime im Akkord schreibt man add9.'],
+ ['s9','#2','übermäßige Sekunde','♯9','Klingt wie die kleine Terz.'],['11','4','reine Quarte','11','Ersetzt die Quarte die Terz, schreibt man sus4.'],
+ ['s11','#4','übermäßige Quarte','♯11','Klingt wie ♭5.'],['b13','b6','kleine Sexte','♭13','Klingt wie ♯5.'],['13','6','große Sexte','13','Ohne Septime im Akkord schreibt man 6.']];
+for(const [id,tok,iv,sym,note] of OPTS){
+  const cid='op:'+id, lab=()=>'Option '+sym;
+  add(cid+':name','ch','card',cid,lab,()=>({q:'Wie heißt die '+iv+' als Option im Akkordsymbol?',a:sym,x:note}));
+  add(cid+':tone','ch','card',cid,lab,()=>{const r=pickRoot([tok]); return {q:'Welcher Ton ist die Option '+sym+' über dem Grundton '+nm(r)+'?',a:nm(tr(r,tok)),x:'Die '+sym+' ist die '+iv+', eine Oktave höher gedacht.'};});
+}
+for(const [id,name,q,a,x] of [
+ ['13','Sexte neben Septime','Ein Akkord enthält eine Septime und eine große Sexte. Wie wird die Sexte im Akkordsymbol geschrieben?','als 13','Die Septime steht immer an erster Stelle; die Sexte wird dafür eine Oktave höher gedacht, zum Beispiel C7/13.'],
+ ['add9','add9','Was bedeutet der Zusatz add9?','eine große None ohne Septime','Die None wird dem Dreiklang einfach hinzugefügt: Cadd9 besteht aus C E G D.'],
+ ['5','Power Chord','Aus welchen Tönen besteht ein Power Chord wie C5?','Grundton und Quinte, ohne Terz','Ob Dur oder Moll gemeint ist, bleibt bewusst offen.'],
+ ['alt','7/alt','Wofür steht der Zusatz 7/alt meistens?','für 7/♯9/♭13','Ein Dominantseptakkord mit alterierten Optionen.'],
+ ['q5','♭5 und ♯5','Was geschieht mit der reinen Quinte, wenn im Akkordsymbol ♭5 oder ♯5 steht?','Sie entfällt: ♭5 oder ♯5 ersetzt die reine Quinte.','Reine und veränderte Quinte kommen nie gleichzeitig vor. Die Zusätze ♭5, ♯5 und sus4 stehen am Ende des Symbols.']])
+  add('rg:'+id,'ch','card','rg:'+id,()=>'Akkordsymbol: '+name,()=>({q,a,x}));
+
+// Halbtonverwandte Skalenpaare: gleicher Grundton, ein Ton verschieden
+const SCN={ion:'Ionisch',dor:'Dorisch',phr:'Phrygisch',lyd:'Lydisch',mix:'Mixolydisch',aeo:'Äolisch',lok:'Lokrisch'};
+for(const [a,b,ta,tb,oa,ob] of [['ion','lyd','4','#4','11','♯11'],['ion','mix','7','b7','maj7','7'],['dor','aeo','6','b6','13','♭13'],
+  ['dor','mix','b3','3','♭3','3'],['aeo','phr','2','b2','9','♭9'],['phr','lok','5','b5','5','♭5']])
+  add('sp:'+a+b,'sc','card','sp:'+a+b,()=>SCN[a]+' und '+SCN[b],()=>({q:'Welcher eine Ton unterscheidet '+SCN[a]+' von '+SCN[b]+' bei gleichem Grundton?',
+    a:SCN[a]+' hat die '+degShow(ta)+', '+SCN[b]+' die '+degShow(tb),x:'Die übrigen sechs Töne sind gleich; die beiden Skalen heißen halbtonverwandt. In Akkordsymbolschrift: '+oa+' und '+ob+'.'}));
+add('sp:zm','sc','card','sp:zm',()=>'Ungarisches Moll',()=>({q:'Wodurch unterscheidet sich das ungarische Moll (im Lehrbuch: Zigeuner-Moll) von Harmonisch Moll?',a:'durch die erhöhte 4. Stufe (♯4)',
+  x:'Stufenformel 1 2 ♭3 ♯4 5 ♭6 maj7. Die ♯4 wirkt als Leitton zur Quinte; mit zwei übermäßigen Sekundschritten klingt die Tonleiter orientalisch.'}));
+
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
 
 /* ================= Wiederholungsplan ================= */
