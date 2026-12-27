@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
-const item = (id) => ITEMS.find((it) => it.id === id);
+// Kadenzen sind je EINE Aufgabe mit zufälliger Tonart. Für Prüfungen in einer bestimmten Tonart nimmt item() auch die
+// Schreibweise 'ky:C:251' oder 'mk:A:1451f' und zieht so lange, bis diese Tonart kommt.
+const item = (id) => {
+  const m = /^(ky|mk):([A-G])([sb]?):(251|1451|1625|q4|6251|36251|2514)(f?)$/.exec(id);
+  if (!m) return ITEMS.find((it) => it.id === id);
+  const it = ITEMS.find((x) => x.id === 'kd:' + (m[1] === 'mk' ? 'm' : '') + m[4] + m[5]);
+  const key = ' in ' + m[2] + (m[3] === 's' ? '♯' : m[3] === 'b' ? '♭' : '') + (m[1] === 'mk' ? '-Moll' : '-Dur');
+  return { ...it, gen: () => { for (let i = 0; i < 5000; i++) { const g = it.gen(); if ((g.q || g.prompt).includes(key)) return g; } throw new Error('Tonart kommt nicht vor: ' + id); } };
+};
 
 test('Jede Aufgabe hat eine eigene Kennung, alle Themen und Abfragearten sind besetzt', () => {
   assert.equal(new Set(ITEMS.map((it) => it.id)).size, ITEMS.length);
@@ -297,9 +305,14 @@ test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und rich
 });
 
 test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
-  assert.equal(ITEMS.length, 531);
-  for (const kind of ['251', '251f', '1451', '1451f', '1625', '1625f', 'q4', 'q4f', '6251', '6251f', '36251', '36251f', '2514', '2514f']) assert.equal(ITEMS.filter((it) => it.id.startsWith('ky:') && it.id.endsWith(':' + kind)).length, 12, kind);
-  assert.equal(ITEMS.filter((it) => it.id.startsWith('mk:')).length, 48);
+  assert.equal(ITEMS.length, 333);
+  // je Kadenz genau eine Karte und eine Griffbrett-Aufgabe, keine Kadenz mehr je Tonart
+  assert.deepEqual(ITEMS.filter((it) => it.id.startsWith('kd:')).map((it) => it.id).sort(),
+    ['251', '1451', '1625', 'q4', '6251', '36251', '2514', 'm251', 'm1451'].flatMap((k) => ['kd:' + k, 'kd:' + k + 'f']).sort());
+  assert.equal(ITEMS.filter((it) => /^(ky|mk):.*:(251|1451|1625|q4|6251|36251|2514)f?$/.test(it.id)).length, 0);
+  // jede der zwölf Tonarten kommt vor
+  for (const id of ['kd:251', 'kd:q4f', 'kd:m251', 'kd:m1451f']) { const seen = new Set(); const it = item(id);
+    for (let i = 0; i < 600; i++) { const g = it.gen(); seen.add((g.q || g.prompt).match(/ in (\S+?)-(?:Dur|Moll)/)[1]); } assert.equal(seen.size, 12, id + ': ' + [...seen].join(' ')); }
   assert.equal(item('ky:C:1451').gen().q, 'Wie heißen die Dreiklänge der Kadenz I–IV–V–I in C-Dur?');
   assert.equal(item('ky:C:1451').gen().a, 'C – F – G – C');
   assert.equal(item('ky:A:1451').gen().a, 'A – D – E – A');
@@ -321,7 +334,7 @@ test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in all
   assert.deepEqual(pcs('mk:A:251f'), [11, 4, 9]);
   assert.match(item('ky:C:q4f').gen().prompt, /^Tippe nacheinander die acht Grundtöne der Kadenz in Quarten I–IV–VII–III–VI–II–V–I in C-Dur: I – IV – VII – III – VI – II – V – I\. Die Oktave ist egal\.$/);
   // in jeder Tonart: Akkorde leitereigen, ein Buchstabe je Stufe
-  for (const it of ITEMS.filter((x) => /:(1451|1625|q4)$/.test(x.id) || /^mk:.*:251$/.test(x.id))) {
+  for (const it of ITEMS.filter((x) => /^kd:(1451|1625|q4|m251)$/.test(x.id))) {
     const a = it.gen().a;
     assert.doesNotMatch(a, /undefined|NaN|♯♯|♭♭|B♯|C♭|F♭/, it.id + ' ' + a);
   }
@@ -420,4 +433,20 @@ test('Inhalte aus den Buchseiten: Akkordfolgen, Schlüsse, Funktionen, Synonyme,
     const show = (t) => ({ 7: 'maj7', b7: '7' }[t] || t.replace('b', '♭').replace('#', '♯')), g = item('sp:' + a + b).gen();
     assert.ok(g.a.endsWith(' hat die ' + show(diff[0][0]) + ', ' + g.a.split(', ')[1].split(' ')[0] + ' die ' + show(diff[0][1])), g.a);
   }
+});
+
+test('Lernstände der früheren Kadenz-Aufgaben je Tonart gehen auf die eine Aufgabe je Kadenz über', () => {
+  const st = (f, due, n, ok) => ({ f, due, n, ok, t0: 1, last: 2 });
+  const items = { 'ky:C:251': st(4, 50, 5, 5), 'ky:G:251': st(1, 20, 3, 1), 'ky:D:251': st(1, 30, 2, 1), 'ky:C:251f': st(3, 40, 2, 2),
+    'mk:A:251': st(2, 60, 1, 1), 'mk:E:1451f': st(0, 10, 1, 0), 'ky:F:q4': st(5, 90, 6, 6), 'ky:C:1625f': st(2, 33, 1, 1),
+    'ky:C:sig': st(3, 70, 2, 2), 'iv:g3:name': st(2, 15, 1, 1), 'kd:1451': st(5, 99, 9, 9), 'ky:A:1451': st(0, 5, 1, 0) };
+  const out = migrate(JSON.parse(JSON.stringify(items)));
+  assert.deepEqual(Object.keys(out).sort(), ['iv:g3:name', 'kd:1451', 'kd:1625f', 'kd:251', 'kd:251f', 'kd:m1451f', 'kd:m251', 'kd:q4', 'ky:C:sig'].sort());
+  assert.deepEqual([out['kd:251'].f, out['kd:251'].due, out['kd:251'].n, out['kd:251'].ok], [1, 20, 10, 7], 'schwächster Stand, Zähler addiert');
+  assert.deepEqual(out['kd:251f'], items['ky:C:251f']);
+  assert.equal(out['kd:m1451f'].f, 0); assert.equal(out['kd:q4'].f, 5);
+  assert.deepEqual(out['kd:1451'], items['kd:1451'], 'ein vorhandener neuer Stand wird nicht überschrieben');
+  assert.deepEqual(out['ky:C:sig'], items['ky:C:sig']); assert.deepEqual(out['iv:g3:name'], items['iv:g3:name']);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(out))), out, 'zweimal anwenden ändert nichts');
+  for (const id of Object.keys(out)) assert.ok(ITEMS.some((it) => it.id === id), id);
 });

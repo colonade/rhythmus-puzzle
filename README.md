@@ -378,7 +378,7 @@ anders sein.
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
 den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
-Paralleltonart, Stufenvierklänge und sechs Kadenzen in je zwölf Tonarten: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
+Paralleltonart, Stufenvierklänge und Kadenzen, jede als eine Aufgabe mit wechselnder Tonart: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
 der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
 I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen wie im Lehrbuch mit
 hochgestellten Zusätzen. Dazu aus den Kapiteln 4 bis 8: die Akkordfolgen VI–II–V–I, III–VI–II–V–I und II–V–I–IV,

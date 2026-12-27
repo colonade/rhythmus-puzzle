@@ -224,15 +224,10 @@ for(const s of SC){
 const keyEnh=(k,roots,minor=false)=>{const ex=enhExample(roots.filter(r=>pc(r)!==pc(k.root))); /* den Grundton der Tonart nennt schon die Frage */ return ex?'\nDie Stufen heißen nach den Tönen von '+keyName(k.root,minor)+'; deshalb '+ex+'.':'';};
 for(const k of KEYS){
   const lab=()=>keyName(k.root,false), q=()=>keyQ(k.root,false), cid='ky:'+k.id, rel=()=>keyQ(tr(k.root,'6'),true), sym=k.k>0?'♯':'♭', fs=k.id==='Fs';
-  const chords=()=>[DEG[1],DEG[4],DEG[0]].map(d=>degChord(k,d)).join(' – ');
   add(cid+':sig','ky','card',cid,lab,()=>({q:'Wie viele und welche Vorzeichen hat '+q()+'?',a:sigText(k.k),x:'Paralleltonart: '+rel()+(fs?' · das sechste ♯ ist E♯ (klingt wie F)':'')}));
   add(cid+':cnt','ky','card',cid,lab,()=>({q:'Welche Durtonart hat '+(k.k===0?'keine Vorzeichen':Math.abs(k.k)+' '+sym)+'?',a:q(),
     x:k.k===0?'Paralleltonart: '+rel():sigText(k.k)+(fs?' · klingt wie G♭-Dur (6 ♭)':'')}));
   add(cid+':rel','ky','card',cid,lab,()=>({q:'Welche Molltonart ist die Paralleltonart von '+q()+' (gleiche Vorzeichen)?',a:rel(),x:'VI. Stufe, eine kleine Terz unter dem Dur-Grundton'}));
-  add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Vierklänge der Kadenz II–V–I in '+q()+'?',a:chords(),
-    x:'Passende Tonleitern: '+[DEG[1],DEG[4],DEG[0]].map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')+keyEnh(k,[DEG[1],DEG[4],DEG[0]].map(d=>degRoot(k,d)))}));
-  add(cid+':251f','ky','fret',cid,lab,()=>{const ns=['2','5','1'].map(t=>tr(k.root,t)), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
-    return {prompt:'Tippe nacheinander die drei Grundtöne der Kadenz II–V–I in '+q()+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
 }
 // Weitere Kadenzen in Dur, je als Karte und als Folge von Grundtönen auf dem Griffbrett:
 // die klassische Kadenz mit den drei Hauptdreiklängen, der Turnaround und die Kadenz aller Stufen in Quarten.
@@ -251,33 +246,44 @@ const CAD=[
  {id:'2514',degs:[1,4,0,3],tri:false,name:'der Akkordfolge II–V–I–IV',what:'Vierklänge',count:'vier',
   order:'erst II, dann V, dann I, dann IV',note:'II–V–I, weitergeführt zur IV. Stufe: wieder eine Quarte aufwärts.'}
 ];
-for(const k of KEYS) for(const c of CAD){
-  const lab=()=>keyName(k.root,false), cid='ky:'+k.id, roots=()=>c.degs.map(i=>degRoot(k,DEG[i]));
-  const chords=()=>c.degs.map(i=>nm(degRoot(k,DEG[i]))+(c.tri?TRI[i]:DEG[i].sym)).join(' – ');
-  add(cid+':'+c.id,'ky','card',cid,lab,()=>({q:'Wie heißen die '+c.what+' '+c.name+' in '+keyQ(k.root,false)+'?',a:chords(),x:c.note+keyEnh(k,roots())}));
-  add(cid+':'+c.id+'f','ky','fret',cid,lab,()=>{const ns=roots(), names={}; ns.forEach(x=>names[pc(x)]=nm(x));
-    return {prompt:'Tippe nacheinander die '+c.count+' Grundtöne '+c.name+' in '+keyQ(k.root,false)+': '+c.order+'. Die Oktave ist egal.',root:null,ordered:ns.map(pc),names,sol:chords()};});
+// Jede Kadenz ist EINE Aufgabe (Karte und Griffbrett); die Tonart wird bei jeder Abfrage neu gezogen.
+// Früher gab es jede Kadenz je Tonart einzeln: zwölfmal so viele Aufgaben, ohne dass man mehr lernt.
+const CAD_TITLE={'1451':'Kadenz I–IV–V–I','1625':'Turnaround I–VI–II–V','q4':'Quartkadenz aller Stufen','6251':'Akkordfolge VI–II–V–I','36251':'Akkordfolge III–VI–II–V–I','2514':'Akkordfolge II–V–I–IV'};
+const fretSeq=(ns,prompt,sol)=>{const names={}; ns.forEach(x=>names[pc(x)]=nm(x)); return {prompt,root:null,ordered:ns.map(pc),names,sol};};
+{
+  const cid='kd:251', lab=()=>'Kadenz II–V–I', ds=[DEG[1],DEG[4],DEG[0]], chords=k=>ds.map(d=>degChord(k,d)).join(' – ');
+  add(cid,'ky','card',cid,lab,()=>{const k=pick(KEYS); return {q:'Wie heißen die Vierklänge der Kadenz II–V–I in '+keyQ(k.root,false)+'?',a:chords(k),
+    x:'Passende Tonleitern: '+ds.map(d=>nm(degRoot(k,d))+'-'+d.mode).join(' – ')+keyEnh(k,ds.map(d=>degRoot(k,d)))};});
+  add(cid+'f','ky','fret',cid,lab,()=>{const k=pick(KEYS);
+    return fretSeq(ds.map(d=>degRoot(k,d)),'Tippe nacheinander die drei Grundtöne der Kadenz II–V–I in '+keyQ(k.root,false)+': erst II, dann V, dann I. Die Oktave ist egal.',chords(k));});
+}
+for(const c of CAD){
+  const cid='kd:'+c.id, lab=()=>CAD_TITLE[c.id], roots=k=>c.degs.map(i=>degRoot(k,DEG[i]));
+  const chords=k=>c.degs.map(i=>nm(degRoot(k,DEG[i]))+(c.tri?TRI[i]:DEG[i].sym)).join(' – ');
+  add(cid,'ky','card',cid,lab,()=>{const k=pick(KEYS); return {q:'Wie heißen die '+c.what+' '+c.name+' in '+keyQ(k.root,false)+'?',a:chords(k),x:c.note+keyEnh(k,roots(k))};});
+  add(cid+'f','ky','fret',cid,lab,()=>{const k=pick(KEYS);
+    return fretSeq(roots(k),'Tippe nacheinander die '+c.count+' Grundtöne '+c.name+' in '+keyQ(k.root,false)+': '+c.order+'. Die Oktave ist egal.',chords(k));});
 }
 // Moll-Kadenz II–V–I: II und V aus Harmonisch Moll (halbvermindert, Dominantseptakkord), Ziel ist der Moll-Dreiklang.
 const MKEYS=[N(5,0),N(2,0),N(6,0),N(3,1),N(0,1),N(4,1),N(2,-1),N(1,0),N(4,0),N(0,0),N(3,0),N(6,-1)]
   .map(root=>({root,id:LET[root.l]+(root.a>0?'s':root.a<0?'b':'')}));
-for(const k of MKEYS){
-  const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['2','5','1'].map(t=>tr(k.root,t));
-  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m7/♭5 – '+nm(b)+'7 – '+nm(c)+'m';};
-  add(cid+':251','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+'?',a:chords(),
-    x:'II und V kommen aus '+nm(k.root)+'-Harmonisch-Moll. Als Vierklang wäre die I. Stufe dort '+nm(k.root)+'m(maj7); gespielt wird oft auch '+nm(k.root)+'m7 oder '+nm(k.root)+'m6.'+keyEnh(k,ns(),true)}));
-  add(cid+':251f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
-    return {prompt:'Tippe nacheinander die drei Grundtöne der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+': erst II, dann V, dann I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
+{
+  const cid='kd:m251', lab=()=>'Moll-Kadenz II–V–I', ns=k=>['2','5','1'].map(t=>tr(k.root,t));
+  const chords=k=>{const [a,b,c]=ns(k); return nm(a)+'m7/♭5 – '+nm(b)+'7 – '+nm(c)+'m';};
+  add(cid,'ky','card',cid,lab,()=>{const k=pick(MKEYS); return {q:'Wie heißen die Akkorde der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+'?',a:chords(k),
+    x:'II und V kommen aus '+nm(k.root)+'-Harmonisch-Moll. Als Vierklang wäre die I. Stufe dort '+nm(k.root)+'m(maj7); gespielt wird oft auch '+nm(k.root)+'m7 oder '+nm(k.root)+'m6.'+keyEnh(k,ns(k),true)};});
+  add(cid+'f','ky','fret',cid,lab,()=>{const k=pick(MKEYS);
+    return fretSeq(ns(k),'Tippe nacheinander die drei Grundtöne der Moll-Kadenz II–V–I in '+keyQ(k.root,true)+': erst II, dann V, dann I. Die Oktave ist egal.',chords(k));});
 }
 // Klassische Kadenz in Moll (t – s – D – t): Tonika und Subdominante sind Moll-Dreiklänge, die Dominante bekommt
 // durch den Leitton aus Harmonisch Moll die große Terz und wird zum Dominantseptakkord.
-for(const k of MKEYS){
-  const lab=()=>keyName(k.root,true), cid='mk:'+k.id, ns=()=>['1','4','5','1'].map(t=>tr(k.root,t));
-  const chords=()=>{const [a,b,c]=ns(); return nm(a)+'m – '+nm(b)+'m – '+nm(c)+' (oder '+nm(c)+'7) – '+nm(a)+'m';};
-  add(cid+':1451','ky','card',cid,lab,()=>({q:'Wie heißen die Akkorde der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+'?',a:chords(),
-    x:'Tonika und Subdominante sind Moll-Dreiklänge. Die Dominante ist ein Dur-Akkord, als Dreiklang oder als Dominantseptakkord: Ihre große Terz '+(lt=>lt.a===2?LET[lt.l]+' mit Doppelkreuz (klingt wie '+nm(twin(lt))+')':nm(lt))(tr(k.root,'7'))+' ist der Leitton aus '+nm(k.root)+'-Harmonisch-Moll.'}));
-  add(cid+':1451f','ky','fret',cid,lab,()=>{const r=ns(), names={}; r.forEach(x=>names[pc(x)]=nm(x));
-    return {prompt:'Tippe nacheinander die vier Grundtöne der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+': erst I, dann IV, dann V, dann wieder I. Die Oktave ist egal.',root:null,ordered:r.map(pc),names,sol:chords()};});
+{
+  const cid='kd:m1451', lab=()=>'Klassische Kadenz in Moll', ns=k=>['1','4','5','1'].map(t=>tr(k.root,t));
+  const chords=k=>{const [a,b,c]=ns(k); return nm(a)+'m – '+nm(b)+'m – '+nm(c)+' (oder '+nm(c)+'7) – '+nm(a)+'m';};
+  add(cid,'ky','card',cid,lab,()=>{const k=pick(MKEYS); return {q:'Wie heißen die Akkorde der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+'?',a:chords(k),
+    x:'Tonika und Subdominante sind Moll-Dreiklänge. Die Dominante ist ein Dur-Akkord, als Dreiklang oder als Dominantseptakkord: Ihre große Terz '+(lt=>lt.a===2?LET[lt.l]+' mit Doppelkreuz (klingt wie '+nm(twin(lt))+')':nm(lt))(tr(k.root,'7'))+' ist der Leitton aus '+nm(k.root)+'-Harmonisch-Moll.'};});
+  add(cid+'f','ky','fret',cid,lab,()=>{const k=pick(MKEYS);
+    return fretSeq(ns(k),'Tippe nacheinander die vier Grundtöne der klassischen Kadenz I–IV–V–I in '+keyQ(k.root,true)+': erst I, dann IV, dann V, dann wieder I. Die Oktave ist egal.',chords(k));});
 }
 // Stufenvierklänge von Harmonisch Moll: Typ je Stufe und Anwendung in einer Tonart.
 const HM_TOK=['1','2','b3','4','5','b6','7'];
@@ -421,6 +427,22 @@ add('sp:zm','sc','card','sp:zm',()=>'Ungarisches Moll',()=>({q:'Wodurch untersch
 
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
 
+// Bis 0.63 gab es jede Kadenz je Tonart als eigene Aufgabe (ky:C:251, mk:A:1451f …). Ihr Lernstand geht auf die eine
+// Aufgabe je Kadenz über: maßgeblich ist der schwächste geübte Stand, damit nichts als gekonnt gilt, was noch wackelt.
+function migrate(items){
+  const groups={};
+  for(const id of Object.keys(items)){
+    const m=/^(ky|mk):[A-G][sb]?:(251|1451|1625|q4)(f?)$/.exec(id); if(!m) continue;
+    (groups['kd:'+(m[1]==='mk'?'m':'')+m[2]+m[3]]||=[]).push(items[id]); delete items[id];
+  }
+  for(const [nid,list] of Object.entries(groups)){
+    if(items[nid]) continue;
+    const worst=list.slice().sort((a,b)=>(a.f-b.f)||(a.due-b.due))[0];
+    items[nid]={...worst,n:list.reduce((t,x)=>t+(x.n||0),0),ok:list.reduce((t,x)=>t+(x.ok||0),0)};
+  }
+  return items;
+}
+
 /* ================= Wiederholungsplan ================= */
 const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
 const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1}}});
@@ -499,4 +521,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};

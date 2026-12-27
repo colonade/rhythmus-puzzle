@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import { ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.0';
+import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -30,7 +30,7 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(...(c.nodeType?[c]:rich(String(c))));
   return e;
 }
-function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=r.items;S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 // Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
 const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
