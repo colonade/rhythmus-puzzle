@@ -472,3 +472,17 @@ test('Auffrischen: eine gekonnte Aufgabe kommt höchstens einmal am Tag, auch be
   const next = buildRound(S, false, day + 1).filter((it) => S.items[it.id]);
   assert.ok(next.length >= 1);
 });
+
+test('Kachel „gekonnt": alles ab Fach 2; „sicher" ist die Teilmenge ab Fach 4', () => {
+  const S = fresh(), day = 20000, ids = ITEMS.filter((it) => S.opt.themes[it.theme] && S.opt.modes[it.mode]).map((it) => it.id);
+  const fs = [0, 1, 2, 2, 3, 4, 5];
+  fs.forEach((f, i) => { S.items[ids[i]] = { f, due: day + 3, n: 2, ok: 1, t0: day - 5, last: day - 1 }; });
+  const c = counts(S, day);
+  assert.deepEqual([c.known, c.safe, c.open, c.neu], [5, 2, 2, ids.length - 7]);
+  // einmal richtig beim ersten Versuch zählt sofort als gekonnt, aber noch nicht als sicher
+  const T = fresh(); T.items[ids[0]] = grade(undefined, true, false, day);
+  assert.deepEqual([counts(T, day).known, counts(T, day).safe], [1, 0]);
+  // falsch beantwortet fällt aus „gekonnt" wieder heraus
+  T.items[ids[0]] = grade(T.items[ids[0]], false, false, day + 2);
+  assert.equal(counts(T, day + 2).known, 0);
+});

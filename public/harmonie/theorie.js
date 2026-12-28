@@ -472,14 +472,15 @@ function activeSet(S,p=pool(S)){
 }
 function counts(S,t=today()){
   const p=pool(S), act=activeSet(S,p);
-  let due=0,neu=0,safe=0,open=0,openDue=0,parked=0,nextDue=null;
+  let due=0,neu=0,safe=0,known=0,open=0,openDue=0,parked=0,nextDue=null;
   for(const it of p){const st=S.items[it.id];
     if(!st){neu++; continue;}
     if(st.f>=4) safe++;
+    if(st.f>=2) known++;   // gekonnt: mindestens einmal gesessen und nicht wieder verlernt; sicher ist die strengere Teilmenge
     if(isOpen(st)){open++; if(!act.has(it.id)) parked++; if(st.due<=t) openDue++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; continue;}
     if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due;
   }
-  return {due,neu,safe,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
+  return {due,neu,safe,known,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
 }
 function buildRound(S,free,t=today()){
   const p=pool(S), act=activeSet(S,p), isDue=it=>S.items[it.id]&&S.items[it.id].due<=t;

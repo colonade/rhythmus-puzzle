@@ -41,6 +41,7 @@ body.hl {
 .hl .h-stat b { display: block; font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.1; }
 .hl .h-stat.h-due b { color: var(--orange); }
 .hl .h-stat span { font-size: 13px; color: var(--muted); }
+.hl .h-stat .h-sub { display: block; font-size: 12px; margin-top: 2px; }
 
 .hl .btn { border-color: var(--line); }
 .hl .view > .btn:not(.primary) { border-color: var(--card); }
