@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.1';
+import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.2';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -80,7 +80,7 @@ function home(){
     h('div',{class:'stats'},
       h('div',{class:'stat due'},h('b',{},String(c.due+c.openDue)),h('span',{},'fällig')),
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
-      h('div',{class:'stat'},h('b',{},String(c.safe)),h('span',{},'sicher'))),
+      h('div',{class:'stat'},h('b',{},String(c.known)),h('span',{},'gekonnt'),h('span',{class:'sub'},'sicher: '+c.safe))),
     n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
        :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)'),
     status, openLine,
