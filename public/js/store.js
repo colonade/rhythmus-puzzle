@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Alles bleibt lokal auf dem Gerät (localStorage). Keine Konten, kein Server.
-import { isSlot, isPiece, BEATS } from './pieces.js?v=0.64.2';
+import { isSlot, isPiece, BEATS } from './pieces.js?v=0.64.3';
 
 const KEY = 'rhythmus-puzzle.v1';
 const FORMAT = 3;
@@ -198,10 +198,34 @@ export function load() {
   }
 }
 
+// Schlägt das Speichern fehl (Speicher voll, gesperrt, vom Browser verworfen), läuft die App weiter,
+// merkt sich aber nichts. Das soll man sehen: Die App meldet sich über onSaveFail.
+let failHook = null;
+export function onSaveFail(cb) {
+  failHook = cb;
+}
+
 export function save(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const json = JSON.stringify(state);
+    localStorage.setItem(KEY, json);
+    if (localStorage.getItem(KEY) !== json) throw new Error('nicht übernommen');
+    return true;
   } catch (err) {
-    // Speicher voll oder gesperrt: Die App läuft weiter, merkt sich nur nichts.
+    if (failHook) failHook(err);
+    return false;
+  }
+}
+
+// Kann der Browser hier überhaupt speichern? 'ok' oder ein kurzer Grund (für Hinweis und Diagnose).
+export function storageState() {
+  try {
+    const k = KEY + '.probe';
+    localStorage.setItem(k, '1');
+    const ok = localStorage.getItem(k) === '1';
+    localStorage.removeItem(k);
+    return ok ? 'ok' : 'nimmt nichts an';
+  } catch (err) {
+    return (err && err.name) || 'gesperrt';
   }
 }

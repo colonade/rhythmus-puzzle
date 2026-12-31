@@ -337,3 +337,28 @@ test('Tempo-Grenze: frisch 60, alter Stand aufgerundet, ungültige Werte', () =>
   assert.equal(sanitize({ bpmLimit: 200 }).bpmLimit, 60);
   assert.equal(sanitize({ unlock: 7 }).unlock, 2);
 });
+
+test('Speichern meldet Erfolg und Fehlschlag', async () => {
+  const { save, onSaveFail, storageState } = await import('../public/js/store.js');
+  const data = {};
+  globalThis.localStorage = { setItem: (k, v) => { data[k] = v; }, getItem: (k) => (k in data ? data[k] : null), removeItem: (k) => { delete data[k]; } };
+  let failed = null;
+  onSaveFail((err) => { failed = err; });
+  assert.equal(storageState(), 'ok');
+  assert.equal(save({ bpm: 52 }), true);
+  assert.equal(JSON.parse(data['rhythmus-puzzle.v1']).bpm, 52);
+  assert.equal(failed, null);
+  // Der Browser wirft beim Schreiben
+  globalThis.localStorage.setItem = () => { const e = new Error('voll'); e.name = 'QuotaExceededError'; throw e; };
+  assert.equal(save({ bpm: 48 }), false);
+  assert.equal(failed.name, 'QuotaExceededError');
+  assert.equal(storageState(), 'QuotaExceededError');
+  // Der Browser nimmt den Wert stillschweigend nicht an
+  failed = null;
+  globalThis.localStorage.setItem = () => {};
+  assert.equal(save({ bpm: 44 }), false);
+  assert.ok(failed);
+  assert.equal(storageState(), 'nimmt nichts an');
+  delete globalThis.localStorage;
+  onSaveFail(null);
+});
