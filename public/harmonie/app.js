@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.2';
+import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.3';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();

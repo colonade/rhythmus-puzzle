@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Rhythmus-Puzzle: Oberfläche und Ablauf.
-import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.64.2';
-import { barSvg } from './notation.js?v=0.64.2';
-import * as audio from './audio.js?v=0.64.2';
-import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.64.2';
-import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.64.2';
-import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.64.2';
-import { startMic, SENSITIVITY } from './mic.js?v=0.64.2';
-import { load, save, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.64.2';
-import * as game from './game.js?v=0.64.2';
-import * as learn from './learn.js?v=0.64.2';
+import { P4, P3, ALL, BEATS, REST, onsets, isPiece, singleBar, gridOf } from './pieces.js?v=0.64.3';
+import { barSvg } from './notation.js?v=0.64.3';
+import * as audio from './audio.js?v=0.64.3';
+import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from './judge.js?v=0.64.3';
+import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.64.3';
+import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.64.3';
+import { startMic, SENSITIVITY } from './mic.js?v=0.64.3';
+import { load, save, onSaveFail, storageState, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_START, BPM_STEP, UNLOCK } from './store.js?v=0.64.3';
+import * as game from './game.js?v=0.64.3';
+import * as learn from './learn.js?v=0.64.3';
 
-const VERSION = '0.64.2';
+const VERSION = '0.64.3';
 const NUDGE = 5; // Schritt in ms beim Nachstellen von Hand
 const SETTLE = 0.15; // so lange nach dem erwarteten Eintreffen wird ein Schlag noch angenommen
 const SETTLE_BASS = 0.28; // Hörweise Bass meldet einen Anschlag erst nach gut 0,15 s: dann steht die genaue Zeit fest und dass danach ein Ton klingt
@@ -1043,6 +1043,17 @@ function micSettingsLine(m) {
   return 'Mikrofon laut Browser: Echo-Unterdrückung ' + onOff(m.echoCancellation) + ' · Rauschminderung ' + onOff(m.noiseSuppression) + ' · Pegelautomatik ' + onOff(m.autoGainControl) + (m.sampleRate ? ' · ' + m.sampleRate + ' Hz' : '') + (m.channelCount ? ' · ' + m.channelCount + (m.channelCount === 1 ? ' Kanal' : ' Kanäle') : '');
 }
 
+// Kann der Browser nichts speichern, steht nach jedem Neuladen wieder der alte Stand da. Das sagt
+// die App einmal deutlich, statt es zu verschweigen.
+const storeState = storageState();
+let saveFailed = '';
+function storeWarn(why) {
+  saveFailed = why || 'unbekannt';
+  $('#store-warn').hidden = false;
+}
+onSaveFail((err) => storeWarn((err && (err.name || err.message)) || 'unbekannt'));
+if (storeState !== 'ok') storeWarn(storeState);
+
 function diagText() {
   const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) + ' ms' : 'unbekannt');
   const calText = (mode) => MODE_NAME[mode] + ' ' + calLabel(mode);
@@ -1053,6 +1064,7 @@ function diagText() {
     : 'Audio: noch nicht gestartet');
   if (a && a.stats) lines.push('Aussetzer laut Browser: ' + a.stats.events + '× (' + ms(a.stats.underrun) + ') in ' + Math.round(a.stats.total || 0) + ' s · Latenz Ø ' + ms(a.stats.avg) + ', min ' + ms(a.stats.min) + ', max ' + ms(a.stats.max));
   else if (a) lines.push('Aussetzer laut Browser: nicht verfügbar');
+  lines.push('Speicher: ' + storeState + (saveFailed ? ' · Speichern fehlgeschlagen (' + saveFailed + ')' : '') + ' · Tempo ' + S.bpm + ', frei bis ' + S.bpmLimit);
   lines.push('Versatz: ' + calText('tap') + ' · ' + calText('mic') + ' · Toleranz ±' + S.tol + ' ms');
   const d = ui.diag;
   if (!d) {
@@ -2681,6 +2693,7 @@ const SLIDE_START = 10; // so viele Pixel zur Seite, bevor der Regler mitgeht
   let drag = null;
   const fromX = (x) => {
     const box = r.getBoundingClientRect();
+    if (!box.width) return S.bpm; // Regler ohne Breite (noch nicht aufgebaut): nichts verstellen
     return BPM_MIN + ((x - box.left) / box.width) * (BPM_MAX - BPM_MIN);
   };
   r.addEventListener('pointerdown', (e) => {
@@ -3193,7 +3206,7 @@ $('#view-fortschritt').addEventListener('click', (e) => {
 });
 
 $('#reset-stats').addEventListener('click', () => {
-  if (!window.confirm('Fortschritt löschen: alle Teile, die Fälligkeiten, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen?')) return;
+  if (!window.confirm('Fortschritt löschen: alle Teile, die Fälligkeiten, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen? Das Tempo ist danach wieder nur bis ' + BPM_START + ' BPM frei.')) return;
   L = learn.fresh();
   learn.save(L);
   G = game.fresh();
@@ -3205,7 +3218,14 @@ $('#reset-stats').addEventListener('click', () => {
   S.run = null;
   S.runs = [];
   quiz.runDone = null;
+  // Ohne Fortschritt gilt wieder der Anfang (so liest es auch sanitize beim nächsten Laden)
+  if (S.bpmLimit > BPM_START) {
+    S.bpmLimit = BPM_START;
+    S.unlock = 0;
+    S.bpm = 50;
+  }
   save(S);
+  renderControls();
   renderStats();
 });
 

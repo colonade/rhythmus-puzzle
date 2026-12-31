@@ -832,3 +832,7 @@ body.done .slot { min-height: 110px; }
 .news-row.soft .badge-disc { background: #FFFFFF; }
 .due-lines { display: flex; flex-direction: column; gap: 2px; }
 .done-acts #done-next { border-color: var(--gold-ink); background: var(--gold-soft); }
+
+/* Hinweis, wenn der Browser nichts speichert (seit 0.64.3) */
+#store-warn { margin: 0 20px 12px; }
+body.judging #store-warn { display: none; }
