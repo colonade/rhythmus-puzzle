@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import {INSTR_NAMES, setInstr, instr, OPEN, migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.65.0';
+import {forInstr, INSTR_NAMES, setInstr, instr, OPEN, migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.66.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -89,7 +89,7 @@ function home(){
     h('h3',{},'Instrument'),
     h('div',{class:'chips',role:'group','aria-label':'Instrument für das Griffbrett'},Object.keys(INSTR_NAMES).map(k=>h('button',{class:'chip',type:'button','aria-pressed':S.opt.instr===k?'true':'false',
       onclick:()=>{S.opt.instr=setInstr(k); save(); home();}},INSTR_NAMES[k]))),
-    h('p',{class:'small mute'},'Gilt für die Griffbrett-Aufgaben. Der Lernstand ist für beide Instrumente derselbe.')
+    h('p',{class:'small mute'},'Gilt für die Griffbrett-Aufgaben und für den Schlüssel beim Notenlesen (Bass: Bassschlüssel, Gitarre: Violinschlüssel). Sonst ist der Lernstand für beide derselbe.')
   );
 }
 
@@ -132,13 +132,35 @@ function end(){
   );
 }
 
+// Notenzeile: fünf Linien, Schlüssel, wahlweise Vorzeichen am Zeilenanfang, dann die Note(n) als ganze Noten.
+// Schlüssel, Notenkopf und Vorzeichen kommen aus der Notenschrift; dort ist ein Linienabstand ein Viertel der Schriftgröße.
+const SIG_SHARP=[8,5,9,6,3,7,4], SIG_FLAT=[4,7,3,6,2,5,1];   // Stufen im Violinschlüssel; im Bassschlüssel je zwei tiefer
+function staffSvg(st){
+  const SP=10, YT=36, YB=YT+4*SP, y=step=>YB-step*SP/2, W=210, H=YB+48;
+  const names={F:'Bassschlüssel',G:'Violinschlüssel'};
+  const svg=s('svg',{class:'staff',viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Notenzeile im '+names[st.clef]});
+  for(let i=0;i<5;i++) svg.append(s('line',{class:'sl',x1:6,x2:W-6,y1:YT+i*SP,y2:YT+i*SP}));
+  const glyph=(ch,x,yy)=>svg.append(s('text',{class:'mus',x,y:yy},ch));
+  glyph(st.clef==='G'?'\uE050':'\uE062',12,y(st.clef==='G'?2:6));
+  let x=48;
+  if(st.sig){const n=Math.abs(st.sig), pos=(st.sig>0?SIG_SHARP:SIG_FLAT).slice(0,n);
+    for(const p of pos){ glyph(st.sig>0?'\uE262':'\uE260',x,y(p-(st.clef==='F'?2:0))); x+=st.sig>0?11:10; } }
+  x=Math.max(x+22,118);
+  for(const nt of st.notes){
+    for(let l=-2;l>=nt.step;l-=2) svg.append(s('line',{class:'sl',x1:x-6,x2:x+23,y1:y(l),y2:y(l)}));
+    for(let l=10;l<=nt.step;l+=2) svg.append(s('line',{class:'sl',x1:x-6,x2:x+23,y1:y(l),y2:y(l)}));
+    if(nt.acc) glyph(nt.acc>0?'\uE262':'\uE260',x-(nt.acc>0?15:14),y(nt.step));
+    glyph('\uE0A2',x,y(nt.step)); x+=40;
+  }
+  return h('div',{class:'staffwrap'},svg);
+}
 function renderCard(e,q){
   const ans=h('div',{class:'ans',hidden:true},h('p',{class:'a'},q.a),h('p',{class:'mute small'},q.x||''),
     h('div',{class:'row',style:'margin-top:14px'},
       h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a,q.q)},'Nicht gewusst'),
       h('button',{class:'btn ok',type:'button',onclick:()=>finish(e,true)},'Gewusst')));
   const rev=h('button',{class:'btn primary wide',type:'button',onclick:()=>{ans.hidden=false;rev.hidden=true;}},'Aufdecken');
-  show(...frame(e,h('p',{class:'q'},q.q),rev,ans));
+  show(...frame(e,h('p',{class:'q'},q.q),q.staff?staffSvg(q.staff):null,rev,ans));
 }
 
 function renderEar(e,q){
@@ -233,7 +255,7 @@ function renderFret(e,q){
   }
   const give=h('button',{class:'btn',type:'button',onclick:()=>complete(true)},'Lösung zeigen');
   const wrap=h('div',{class:'fretwrap'},fbd.svg);
-  show(...frame(e,h('p',{class:'q'},q.prompt),wrap,give,fb));
+  show(...frame(e,h('p',{class:'q'},q.prompt),q.staff?staffSvg(q.staff):null,wrap,give,fb));
   if(wrap.scrollWidth>wrap.clientWidth+4) wrap.after(h('p',{class:'mute small'},'Das Griffbrett lässt sich seitlich verschieben.'));
   if(q.root) wrap.scrollLeft=Math.max(0,(q.root.f-2)*wrap.scrollWidth/13);
 }
@@ -251,7 +273,7 @@ function progress(){
   const out=[h('p',{class:'mute'},'Fünf Felder je Abfrageart: je voller, desto länger der Abstand bis zur nächsten Wiederholung (1, 2, 4, 8, 16 Tage). Orange heißt heute fällig, leer heißt neu.')];
   for(const th in THEMES){
     const groups=new Map();
-    for(const it of ITEMS) if(it.theme===th){ if(!groups.has(it.cid)) groups.set(it.cid,[]); groups.get(it.cid).push(it); }
+    for(const it of ITEMS) if(it.theme===th&&forInstr(it)){ if(!groups.has(it.cid)) groups.set(it.cid,[]); groups.get(it.cid).push(it); }
     const rows=[...groups.entries()].map(([cid,its])=>{
       const [kind,key]=cid.split(':'), cf=S.conf[(kind==='st'?'st':kind)+':'+key]; let conf=null;
       if(cf){const top=Object.entries(cf).sort((a,b)=>b[1]-a[1])[0]; if(top&&top[1]>=2) conf=h('span',{class:'conf'},'im Gehör oft verwechselt mit '+optLabel(kind,top[0]));}

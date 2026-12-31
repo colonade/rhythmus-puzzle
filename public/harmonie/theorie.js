@@ -118,7 +118,7 @@ const rootForPc=(p,tok)=>{const c=SPELL.filter(r=>pc(r)===p); return c.find(r=>!
 
 /* ================= Aufgaben ================= */
 // Jede Aufgabe sagt, was genau verlangt ist: welche Akkordart, wie viele Töne, ob Lage und Reihenfolge zählen.
-const THEMES={iv:'Intervalle',ch:'Drei- und Vierklänge',sc:'Tonleitern und Modi',ky:'Tonarten und Stufenakkorde'};
+const THEMES={iv:'Intervalle',ch:'Drei- und Vierklänge',sc:'Tonleitern und Modi',ky:'Tonarten und Stufenakkorde',no:'Notenlesen'};
 const MODES={card:'Karteikarten',fret:'Griffbrett',ear:'Gehör'};
 const ITEMS=[];
 function add(id,theme,mode,cid,label,gen){ITEMS.push({id,theme,mode,cid,label,gen});}
@@ -434,6 +434,47 @@ for(const [a,b,ta,tb,oa,ob] of [['ion','lyd','4','#4','11','♯11'],['ion','mix'
 add('sp:zm','sc','card','sp:zm',()=>'Ungarisches Moll',()=>({q:'Wodurch unterscheidet sich das ungarische Moll (auch Zigeuner-Moll genannt) von Harmonisch Moll?',a:'durch die erhöhte 4. Stufe (♯4)',
   x:'Stufenformel 1 2 ♭3 ♯4 5 ♭6 maj7. Die ♯4 wirkt als Leitton zur Quinte; mit zwei übermäßigen Sekundschritten klingt die Tonleiter orientalisch.'}));
 
+/* ---------- Notenlesen: Noten im Schlüssel des gewählten Instruments ---------- */
+// Bass liest im Bassschlüssel, Gitarre im Violinschlüssel; beide klingen eine Oktave tiefer als notiert.
+// Eine Note ist hier ihre diatonische Nummer d = Oktave·7 + Stammton (C=0); step zählt ab der untersten Linie
+// (0 = unterste Linie, 1 = erster Zwischenraum … 8 = oberste Linie, darunter und darüber Hilfslinien).
+const NL={
+  bass:{clef:'F',key:'b',name:'Bassschlüssel',  d0:18,lo:16,hi:30,lines:'G B D F A',spaces:'A C E G'},   // E unter dem System bis E über dem System
+  git: {clef:'G',key:'v',name:'Violinschlüssel',d0:30,lo:23,hi:40,lines:'E G B D F',spaces:'F A C E'}    // tiefe E-Saite bis A über dem System
+};
+const dMidi=(d,a=0)=>12*(Math.floor(d/7)+1)+[0,2,4,5,7,9,11][d%7]+a;
+function posText(step){
+  if(step>=0&&step<=8) return step%2===0?(step/2+1)+'. Linie':((step+1)/2)+'. Zwischenraum';
+  if(step===9) return 'über dem System';
+  if(step===-1) return 'unter dem System';
+  if(step>8) return step%2===0?((step-8)/2)+'. Hilfslinie oben':'über der '+((step-9)/2)+'. Hilfslinie oben';
+  return step%2===0?(-step/2)+'. Hilfslinie unten':'unter der '+((-step-1)/2)+'. Hilfslinie unten';
+}
+for(const id of Object.keys(NL)){
+  const c=NL[id], I=INSTR[id], addI=(...a)=>{add(...a); ITEMS[ITEMS.length-1].instr=id;};
+  const octave=I.name+' klingt eine Oktave tiefer als notiert.';
+  const hint=step=>step>=0&&step<=8?(step%2===0?'Linien von unten: '+c.lines:'Zwischenräume von unten: '+c.spaces)
+                                   :'Von der '+(step<0?'untersten Linie ('+c.lines[0]+') abwärts':'obersten Linie ('+c.lines[c.lines.length-1]+') aufwärts')+' Schritt für Schritt weiterzählen.';
+  const fretQ=(d,a)=>{const n=N(d%7,a); return {prompt:'Tippe diese Note auf dem Griffbrett. Es muss genau diese Tonhöhe sein; die Saite ist egal.',
+    staff:{clef:c.clef,notes:[{step:d-c.d0,acc:a}]},root:null,exact:dMidi(d,a)-12,names:{[(dMidi(d,a)%12+12)%12]:nm(n)},sol:nm(n)+' · '+posText(d-c.d0)+' · '+octave};};
+  for(let d=c.lo;d<=c.hi;d++){
+    const step=d-c.d0, n=N(d%7,0), cid='no:'+c.key+':'+d, lab=()=>nm(n)+' · '+posText(step);
+    addI(cid+':name','no','card',cid,lab,()=>({q:'Wie heißt diese Note im '+c.name+'?',staff:{clef:c.clef,notes:[{step,acc:0}]},a:nm(n),x:(t=>t[0].toUpperCase()+t.slice(1))(posText(step))+'. '+hint(step)}));
+    addI(cid+':fret','no','fret',cid,lab,()=>fretQ(d,0));
+  }
+  for(const [kind,a,sign,verb] of [['kreuz',1,'♯','erhöht'],['be',-1,'♭','erniedrigt']]){
+    const cid='no:'+c.key+':'+kind, lab=()=>'Noten mit '+sign, top=I.open[I.open.length-1]+MAXF;
+    const ds=[]; for(let d=c.lo;d<=c.hi;d++) if(!awkward(N(d%7,a))&&dMidi(d,a)-12>=I.open[0]&&dMidi(d,a)-12<=top) ds.push(d);
+    addI(cid+':name','no','card',cid,lab,()=>{const d=pick(ds), n=N(d%7,a);
+      return {q:'Wie heißt diese Note im '+c.name+'?',staff:{clef:c.clef,notes:[{step:d-c.d0,acc:a}]},a:nm(n),
+              x:'Das '+sign+' vor der Note '+verb+' sie um einen Halbton: Aus '+nm(N(d%7,0))+' wird '+nm(n)+'.'};});
+    addI(cid+':fret','no','fret',cid,lab,()=>fretQ(pick(ds),a));
+  }
+  addI('no:'+c.key+':sig','no','card','no:'+c.key+':sig',()=>'Vorzeichen am Zeilenanfang',()=>{const k=pick(KEYS.filter(x=>x.k!==0));
+    return {q:'Welche Dur-Tonart hat diese Vorzeichen?',staff:{clef:c.clef,sig:k.k,notes:[]},a:keyQ(k.root,false),
+            x:sigText(k.k)+'. Dieselben Vorzeichen hat die Paralleltonart '+keyName(tr(k.root,'6'),true)+'.'};});
+}
+
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
 
 // Bis 0.63 gab es jede Kadenz je Tonart als eigene Aufgabe (ky:C:251, mk:A:1451f …). Ihr Lernstand geht auf die eine
@@ -454,7 +495,7 @@ function migrate(items){
 
 /* ================= Wiederholungsplan ================= */
 const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
-const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1},instr:'bass'}});
+const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1,no:1},modes:{card:1,fret:1,ear:1},instr:'bass'}});
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);};
 function grade(st,ok,retry,day,now=Date.now()){   // st darf undefined sein; gibt neuen Zustand zurück
   const wasOpen=isOpen(st);
@@ -468,7 +509,9 @@ function grade(st,ok,retry,day,now=Date.now()){   // st darf undefined sein; gib
   if(isOpen(st)){ if(!wasOpen) st.o=now; } else delete st.o;   // o: seit wann die Aufgabe offen ist (Platz in der Warteschlange)
   st.last=day; return st;
 }
-const pool=S=>ITEMS.filter(it=>S.opt.themes[it.theme]&&S.opt.modes[it.mode]);
+// Aufgaben, die nur zu einem Instrument gehören (Notenlesen im jeweiligen Schlüssel), zählen nur für dieses.
+const forInstr=it=>!it.instr||it.instr===instrId;
+const pool=S=>ITEMS.filter(it=>S.opt.themes[it.theme]&&S.opt.modes[it.mode]&&forInstr(it));
 // Was noch nicht sitzt (Fach 0 oder 1), wird dosiert: Höchstens ACTIVE solche Aufgaben sind gleichzeitig
 // „in Arbeit", und zwar immer dieselben, bis sie Fach 2 erreichen; die übrigen warten. Pro Runde kommen
 // höchstens HARD_MAX davon vor, der Rest der Runde ist Wiederholung und Neues. Ohne diese Grenze füllt sich
@@ -533,4 +576,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {INSTR,INSTR_NAMES,setInstr,instr,migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {NL,posText,forInstr,INSTR,INSTR_NAMES,setInstr,instr,migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};

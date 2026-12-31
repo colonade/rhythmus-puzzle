@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, INSTR, setInstr, instr, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, NL, posText, pool, INSTR, setInstr, instr, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 // Kadenzen sind je EINE Aufgabe mit zufälliger Tonart. Für Prüfungen in einer bestimmten Tonart nimmt item() auch die
 // Schreibweise 'ky:C:251' oder 'mk:A:1451f' und zieht so lange, bis diese Tonart kommt.
@@ -22,6 +22,7 @@ test('Jede Aufgabe hat eine eigene Kennung, alle Themen und Abfragearten sind be
 test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
   {
     for (const it of ITEMS) for (let i = 0; i < 60; i++) {
+      setInstr(it.instr || 'bass'); // Notenlesen gehört zu einem Instrument
       const q = it.gen();
       const text = JSON.stringify(q) + it.label();
       assert.doesNotMatch(text, /undefined|NaN|♭♭♭|♯♯|  /, it.id);
@@ -31,7 +32,7 @@ test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
       if (it.mode === 'fret') {
         if (q.root) assert.ok(q.root.s >= 0 && q.root.s < 2 && q.root.f >= 0 && q.root.f < 12, it.id);
         if (q.exact != null) {
-          assert.ok(q.exact <= OPEN[3] + MAXF, it.id + ': liegt auf dem Griffbrett');
+          assert.ok(q.exact >= INSTR[it.instr || 'bass'].open[0] && q.exact <= INSTR[it.instr || 'bass'].open.at(-1) + MAXF, it.id + ': liegt auf dem Griffbrett');
           assert.ok(q.names[q.exact % 12], it.id);
           assert.doesNotMatch(q.names[q.exact % 12], /^(?:[BHE]♯|[CF]♭)$/, it.id + ': sperriger Tonname');
         } else if (q.ordered) {
@@ -49,6 +50,7 @@ test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
         }
       }
     }
+     setInstr('bass');
   }
 });
 
@@ -152,7 +154,7 @@ test('Eine Runde nimmt zuerst Fälliges und füllt mit Neuem auf', () => {
   for (const it of due) assert.ok(round.includes(it), it.id);
   assert.ok(!round.includes(ITEMS[4]));
   const c = counts(S, 100);
-  assert.deepEqual([c.due, c.neu, c.nextDue], [4, ITEMS.length - 5, 4]);
+  assert.deepEqual([c.due, c.neu, c.nextDue], [4, pool(S).length - 5, 4]); // ohne die Notenlese-Aufgaben des anderen Instruments
 });
 
 test('Nur gewählte Themen und Abfragearten kommen vor; ohne Fälliges und Neues bleibt die Runde leer', () => {
@@ -305,7 +307,7 @@ test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und rich
 });
 
 test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
-  assert.equal(ITEMS.length, 333);
+  assert.equal(ITEMS.length, 409);
   // je Kadenz genau eine Karte und eine Griffbrett-Aufgabe, keine Kadenz mehr je Tonart
   assert.deepEqual(ITEMS.filter((it) => it.id.startsWith('kd:')).map((it) => it.id).sort(),
     ['251', '1451', '1625', 'q4', '6251', '36251', '2514', 'm251', 'm1451'].flatMap((k) => ['kd:' + k, 'kd:' + k + 'f']).sort());
@@ -474,7 +476,7 @@ test('Auffrischen: eine gekonnte Aufgabe kommt höchstens einmal am Tag, auch be
 });
 
 test('Kachel „gekonnt": alles ab Fach 2; „sicher" ist die Teilmenge ab Fach 4', () => {
-  const S = fresh(), day = 20000, ids = ITEMS.filter((it) => S.opt.themes[it.theme] && S.opt.modes[it.mode]).map((it) => it.id);
+  const S = fresh(), day = 20000, ids = pool(S).map((it) => it.id);
   const fs = [0, 1, 2, 2, 3, 4, 5];
   fs.forEach((f, i) => { S.items[ids[i]] = { f, due: day + 3, n: 2, ok: 1, t0: day - 5, last: day - 1 }; });
   const c = counts(S, day);
@@ -496,13 +498,52 @@ test('Gitarre: Griffbrett-Aufgaben rechnen mit sechs Saiten E A D G B E und blei
     assert.equal(setInstr('git'), 'git'); assert.equal(instr().name, 'Gitarre');
     assert.equal(midiAt(5, 0), 64); assert.equal(midiAt(4, 1), 60); assert.equal(midiAt(0, 12), 52);
     const all = []; for (let st = 0; st < 6; st++) for (let f = 0; f <= MAXF; f++) all.push(midiAt(st, f));
-    for (const it of ITEMS.filter((x) => x.mode === 'fret')) for (let n = 0; n < 40; n++) {
+    for (const it of ITEMS.filter((x) => x.mode === 'fret' && x.instr !== 'bass')) for (let n = 0; n < 40; n++) {
       const q = it.gen();
       if (q.root) { assert.ok(q.root.s <= 1 && q.root.f >= 0 && q.root.f <= 11, it.id); assert.equal(([0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.indexOf(q.rootName[0])] + (q.rootName.match(/♯/g) || []).length - (q.rootName.match(/♭/g) || []).length + 12) % 12, midiAt(q.root.s, q.root.f) % 12, it.id + ' ' + q.rootName); }
-      if (q.exact != null) { assert.ok(all.includes(q.exact), it.id + ': Zielton liegt auf dem Griffbrett'); assert.ok(q.exact > midiAt(q.root.s, q.root.f) && q.exact - midiAt(q.root.s, q.root.f) <= 12); }
+      if (q.exact != null) { assert.ok(all.includes(q.exact), it.id + ': Zielton liegt auf dem Griffbrett'); if (q.root) assert.ok(q.exact > midiAt(q.root.s, q.root.f) && q.exact - midiAt(q.root.s, q.root.f) <= 12); }
       for (const p of q.pcs || q.ordered || []) assert.ok(all.some((m) => m % 12 === p));
     }
     assert.equal(setInstr('unbekannt'), 'bass', 'unbekanntes Instrument fällt auf Bass zurück');
   } finally { setInstr('bass'); }
   assert.equal(midiAt(3, 0), 43); assert.equal(fresh().opt.instr, 'bass');
+});
+
+test('Notenlesen: Bassschlüssel für Bass, Violinschlüssel für Gitarre; Name, Lage und Griffbrett-Ton stimmen', () => {
+  const LET = 'CDEFGAB', SEMI = [0, 2, 4, 5, 7, 9, 11];
+  // Unabhängig nachgerechnet: unterste Linie im Bassschlüssel ist G2, im Violinschlüssel E4 (als MIDI 43 und 64)
+  const BOTTOM = { F: { l: 4, o: 2 }, G: { l: 2, o: 4 } };
+  const written = (clef, step, acc) => { const b = BOTTOM[clef], d = b.o * 7 + b.l + step; return { name: LET[d % 7] + (acc > 0 ? '♯' : acc < 0 ? '♭' : ''), midi: 12 * (Math.floor(d / 7) + 1) + SEMI[d % 7] + acc }; };
+  assert.equal(written('F', 0, 0).midi, 43); assert.equal(written('G', 0, 0).midi, 64); assert.equal(written('G', -2, 0).midi, 60, 'C auf der 1. Hilfslinie unten');
+  assert.equal(written('F', 10, 0).midi, 60, 'dasselbe C auf der 1. Hilfslinie über dem Bassschlüssel');
+  assert.deepEqual([0, 1, 8, 9, 10, 11, 12, -1, -2, -3, -6, -7].map(posText), ['1. Linie', '1. Zwischenraum', '5. Linie', 'über dem System', '1. Hilfslinie oben', 'über der 1. Hilfslinie oben',
+    '2. Hilfslinie oben', 'unter dem System', '1. Hilfslinie unten', 'unter der 1. Hilfslinie unten', '3. Hilfslinie unten', 'unter der 3. Hilfslinie unten']);
+  const no = ITEMS.filter((it) => it.theme === 'no');
+  assert.deepEqual([no.filter((it) => it.instr === 'bass').length, no.filter((it) => it.instr === 'git').length, no.filter((it) => !it.instr).length], [35, 41, 0]);
+  try {
+    for (const id of ['bass', 'git']) {
+      setInstr(id); const c = NL[id], I = INSTR[id], names = new Set();
+      for (const it of no.filter((x) => x.instr === id)) for (let n = 0; n < (/kreuz|be|sig/.test(it.id) ? 80 : 3); n++) {
+        const q = it.gen(); assert.equal(q.staff.clef, c.clef, it.id);
+        if (/:sig$/.test(it.id)) { assert.equal(q.staff.notes.length, 0); assert.ok(q.staff.sig !== 0 && Math.abs(q.staff.sig) <= 6);
+          const fifths = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯'], fourths = ['C', 'F', 'B♭', 'E♭', 'A♭', 'D♭'];
+          assert.ok(q.a.startsWith((q.staff.sig > 0 ? fifths : fourths)[Math.abs(q.staff.sig)] + '-Dur'), q.staff.sig + ' → ' + q.a); continue; }
+        const nt = q.staff.notes[0], w = written(c.clef, nt.step, nt.acc);
+        if (it.mode === 'card') { assert.equal(q.a, w.name, it.id); if (!nt.acc) names.add(nt.step + w.name); assert.ok(q.x.length > 10); }
+        else { assert.equal(q.exact, w.midi - 12, it.id + ': klingt eine Oktave tiefer als notiert'); assert.equal(q.names[q.exact % 12], w.name);
+          assert.ok(q.exact >= I.open[0] && q.exact <= I.open.at(-1) + MAXF, it.id + ' liegt auf dem Griffbrett'); assert.equal(q.root, null); }
+        if (/kreuz/.test(it.id)) assert.equal(nt.acc, 1); if (/:be:/.test(it.id)) assert.equal(nt.acc, -1);
+        assert.doesNotMatch(w.name, /^(?:[BE]♯|[CF]♭)$/, it.id);
+      }
+      // Stichproben mit festem Ergebnis
+      const at = (step) => [...names].find((x) => x.startsWith(step + '')).slice(String(step).length);
+      if (id === 'bass') assert.deepEqual([-2, 0, 2, 4, 6, 8, 10].map(at), ['E', 'G', 'B', 'D', 'F', 'A', 'C']);
+      else assert.deepEqual([-7, -2, 0, 2, 4, 6, 8, 10].map(at), ['E', 'C', 'E', 'G', 'B', 'D', 'F', 'A']);
+      // tiefste Note = tiefste leere Saite
+      const low = no.find((x) => x.instr === id && x.mode === 'fret').gen(); assert.equal(low.exact, I.open[0]);
+      // nur die Aufgaben des gewählten Instruments zählen
+      const S = fresh(); assert.ok(pool(S).filter((it) => it.theme === 'no').every((it) => it.instr === id)); assert.equal(pool(S).filter((it) => it.theme === 'no').length, id === 'bass' ? 35 : 41);
+    }
+  } finally { setInstr('bass'); }
+  assert.equal(fresh().opt.themes.no, 1);
 });
