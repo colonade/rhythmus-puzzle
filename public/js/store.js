@@ -187,6 +187,15 @@ export function sanitize(raw) {
       });
     }
   }
+  // Eine freie Grenze über dem Anfang ist nur mit eigenem Spielen zu haben: erspielt, oder aus der
+  // Zeit vor der Grenze übernommen. Wer keine einzige bewertete Runde im Fortschritt hat, fängt wie
+  // ein neuer Nutzer an (sonst stünde ein früher Besucher ohne Fortschritt bei Tempo 160).
+  const hasPlayed = Object.keys(s.stats).some((c) => s.stats[c].total > 0);
+  if (!hasPlayed && s.bpmLimit > BPM_START) {
+    s.bpmLimit = BPM_START;
+    s.unlock = 0;
+    s.bpm = d.bpm;
+  }
   return s;
 }
 

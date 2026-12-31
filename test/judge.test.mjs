@@ -241,7 +241,8 @@ test('sanitize: Versatz aus älteren Fassungen verfällt, weil er gegen eine and
 
 test('sanitize: Standardtempo 50, gespeichertes Tempo bleibt', () => {
   assert.equal(sanitize({}).bpm, 50);
-  assert.equal(sanitize({ bpm: 96 }).bpm, 96);
+  assert.equal(sanitize({ bpm: 96, stats: { 1010: { total: 12, ok: 9 } } }).bpm, 96);
+  assert.equal(sanitize({ bpm: 96 }).bpm, 50); // ohne bewertete Runde wie neu
 });
 
 test('sanitize: Einstellungen und Zählung für „Erkennen"', () => {
@@ -330,8 +331,14 @@ test('alle Programmteile sind gültiges JavaScript', async () => {
 test('Tempo-Grenze: frisch 60, alter Stand aufgerundet, ungültige Werte', () => {
   assert.equal(sanitize({}).bpmLimit, 60);
   assert.equal(sanitize({}).bpm, 50);
-  assert.deepEqual([sanitize({ bpm: 72 }).bpmLimit, sanitize({ bpm: 72 }).bpm], [80, 72]); // Stand von vor 0.46
-  assert.deepEqual([sanitize({ bpm: 130 }).bpmLimit, sanitize({ bpm: 61 }).bpmLimit], [140, 80]);
+  const played = { stats: { 1010: { total: 12, ok: 9 } } }; // hat schon bewertet gespielt
+  assert.deepEqual([sanitize({ ...played, bpm: 72 }).bpmLimit, sanitize({ ...played, bpm: 72 }).bpm], [80, 72]); // Stand von vor 0.46
+  assert.deepEqual([sanitize({ ...played, bpm: 130 }).bpmLimit, sanitize({ ...played, bpm: 61 }).bpmLimit], [140, 80]);
+  // Ohne eine bewertete Runde: wie neu, Grenze 60 und Tempo 50 (auch wenn schon eine Grenze gespeichert ist)
+  assert.deepEqual([sanitize({ bpm: 180 }).bpmLimit, sanitize({ bpm: 180 }).bpm], [60, 50]);
+  assert.deepEqual([sanitize({ bpm: 160, bpmLimit: 160, unlock: 2 }).bpmLimit, sanitize({ bpm: 160, bpmLimit: 160, unlock: 2 }).bpm, sanitize({ bpm: 160, bpmLimit: 160, unlock: 2 }).unlock], [60, 50, 0]);
+  assert.deepEqual([sanitize({ bpm: 56 }).bpmLimit, sanitize({ bpm: 56 }).bpm], [60, 56]); // wer unter der Grenze blieb, behält sein Tempo
+  assert.deepEqual([sanitize({ ...played, bpm: 160, bpmLimit: 160 }).bpmLimit, sanitize({ ...played, bpm: 160, bpmLimit: 160 }).bpm], [160, 160]);
   assert.deepEqual([sanitize({ bpm: 90, bpmLimit: 60 }).bpm, sanitize({ bpm: 90, bpmLimit: 60 }).bpmLimit], [60, 60]); // über der Grenze
   assert.equal(sanitize({ bpmLimit: 70, bpm: 40 }).bpmLimit, 60); // keine Stufe: neu bestimmt
   assert.equal(sanitize({ bpmLimit: 200 }).bpmLimit, 60);

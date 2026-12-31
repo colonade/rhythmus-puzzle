@@ -7,7 +7,7 @@ import { median, robustSd, score, targetWindows, LiveJudge, MAX_WINDOW } from '.
 import { KNOCK_N, KNOCK_REJECT, lockedCluster, uncertainty, evaluateKnock, learnedLoudness, routeChanged, hintName } from './calib.js?v=0.64.3';
 import { LOOP_N, LOOP_MAX, CHIRP_DUR, LOOP_DB, LOOP_REJECT, loopPings, makeChirp, measureLoop, evaluateLoop, joinCapture } from './loopback.js?v=0.64.3';
 import { startMic, SENSITIVITY } from './mic.js?v=0.64.3';
-import { load, save, onSaveFail, storageState, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_STEP, UNLOCK } from './store.js?v=0.64.3';
+import { load, save, onSaveFail, storageState, MIX_MAX, RUNS_MAX, BPM_MIN, BPM_MAX, BPM_START, BPM_STEP, UNLOCK } from './store.js?v=0.64.3';
 import * as game from './game.js?v=0.64.3';
 import * as learn from './learn.js?v=0.64.3';
 
@@ -3206,7 +3206,7 @@ $('#view-fortschritt').addEventListener('click', (e) => {
 });
 
 $('#reset-stats').addEventListener('click', () => {
-  if (!window.confirm('Fortschritt löschen: alle Teile, die Fälligkeiten, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen?')) return;
+  if (!window.confirm('Fortschritt löschen: alle Teile, die Fälligkeiten, die Durchgänge, die Liste der falsch erkannten und auch Punkte, Sterne und Abzeichen? Das Tempo ist danach wieder nur bis ' + BPM_START + ' BPM frei.')) return;
   L = learn.fresh();
   learn.save(L);
   G = game.fresh();
@@ -3218,7 +3218,14 @@ $('#reset-stats').addEventListener('click', () => {
   S.run = null;
   S.runs = [];
   quiz.runDone = null;
+  // Ohne Fortschritt gilt wieder der Anfang (so liest es auch sanitize beim nächsten Laden)
+  if (S.bpmLimit > BPM_START) {
+    S.bpmLimit = BPM_START;
+    S.unlock = 0;
+    S.bpm = 50;
+  }
   save(S);
+  renderControls();
   renderStats();
 });
 
