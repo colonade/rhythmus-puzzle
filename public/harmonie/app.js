@@ -30,7 +30,10 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(...(c.nodeType?[c]:rich(String(c))));
   return e;
 }
-function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);S.opt.instr=r.opt&&r.opt.instr;}}catch(e){} S.opt.instr=setInstr(S.opt.instr);}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);
+    // Stände von vor dem Notenlesen: Wer nur einzelne Themen gewählt hatte, bekommt das neue Thema nicht ungefragt dazu.
+    const th=r.opt&&r.opt.themes; if(th&&typeof th==='object'&&!('no' in th)&&!['iv','ch','sc','ky'].every(k=>th[k])) S.opt.themes.no=0;
+    if(r.opt&&r.opt.instr!=null) S.opt.instr=r.opt.instr;}}catch(e){} S.opt.instr=setInstr(S.opt.instr);}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 // Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
 const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
@@ -72,6 +75,7 @@ function home(){
   const parts=[nDue?nDue+' fällig zum Wiederholen':null, nOpen?nOpen+(nOpen===1?' Aufgabe, die noch nicht sitzt':' Aufgaben, die noch nicht sitzen'):null,
                nNew?nNew+' neu':null, nFresh?nFresh+' zum Auffrischen (noch nicht fällig)':null].filter(Boolean);
   const status=n>0?h('p',{class:'mute small'},'Die nächste Runde: '+parts.join(', ')+'.')
+    :!c.size?h('p',{},'Für diese Auswahl gibt es keine Aufgaben. Notenlesen hat keine Gehör-Aufgaben; wähle dazu Karteikarten oder Griffbrett.')
     :h('p',{},'Heute ist nichts fällig. '+(c.nextDue!=null?'Die nächste Wiederholung kommt in '+c.nextDue+(c.nextDue===1?' Tag.':' Tagen.'):''));
   const openLine=c.open?h('p',{class:'mute small'},c.open+(c.open===1?' Aufgabe sitzt':' Aufgaben sitzen')+' noch nicht. Davon kommen höchstens '+HARD_MAX+' pro Runde, die ältesten zuerst.'):null;
   show(
@@ -82,14 +86,15 @@ function home(){
       h('div',{class:'stat'},h('b',{},String(c.neu)),h('span',{},'neu')),
       h('div',{class:'stat'},h('b',{},String(c.known)),h('span',{},'gekonnt'),h('span',{class:'sub'},'sicher: '+c.safe))),
     n>0?h('button',{class:'btn primary wide',type:'button',onclick:()=>start(false)},'Runde starten')
-       :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)'),
+       :c.size?h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)'):null,
     status, openLine,
     h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
     h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
     h('h3',{},'Instrument'),
-    h('div',{class:'chips',role:'group','aria-label':'Instrument für das Griffbrett'},Object.keys(INSTR_NAMES).map(k=>h('button',{class:'chip',type:'button','aria-pressed':S.opt.instr===k?'true':'false',
-      onclick:()=>{S.opt.instr=setInstr(k); save(); home();}},INSTR_NAMES[k]))),
-    h('p',{class:'small mute'},'Gilt für die Griffbrett-Aufgaben und für den Schlüssel beim Notenlesen (Bass: Bassschlüssel, Gitarre: Violinschlüssel). Sonst ist der Lernstand für beide derselbe.')
+    h('div',{class:'chips',role:'group','aria-label':'Instrument'},Object.keys(INSTR_NAMES).map(k=>h('button',{class:'chip',type:'button','data-instr':k,'aria-pressed':S.opt.instr===k?'true':'false',
+      // Die Seite wird neu aufgebaut; Blickstelle und Tastaturfokus bleiben bei der Auswahl.
+      onclick:()=>{const y=window.scrollY; S.opt.instr=setInstr(k); save(); home(); window.scrollTo(0,y); const b=document.querySelector('[data-instr="'+k+'"]'); if(b) b.focus({preventScroll:true});}},INSTR_NAMES[k]))),
+    h('p',{class:'small mute'},'Bestimmt das Griffbrett, den Schlüssel beim Notenlesen (Bass: Bassschlüssel, Gitarre: Violinschlüssel) und die Tonlage der Gehör-Aufgaben. Sonst ist der Lernstand für beide derselbe.')
   );
 }
 
@@ -132,8 +137,14 @@ function end(){
   );
 }
 
-// Notenzeile: fünf Linien, Schlüssel, wahlweise Vorzeichen am Zeilenanfang, dann die Note(n) als ganze Noten.
+// Notenzeile: fünf Linien; entweder Schlüssel, wahlweise Vorzeichen am Zeilenanfang und die Note(n) als ganze Noten,
+// oder (st.sym) ein einzelner Notenwert bzw. eine Pause ohne Schlüssel.
 // Schlüssel, Notenkopf und Vorzeichen kommen aus der Notenschrift; dort ist ein Linienabstand ein Viertel der Schriftgröße.
+// Die Zeichen liegen im privaten Unicode-Bereich: Ohne die Notenschrift zeigte der Browser irgendein Ersatzzeichen.
+// Deshalb wird sie gleich beim Start geladen, und wenn das misslingt, steht es unter der Notenzeile.
+let fontOk=null;
+if(document.fonts&&document.fonts.load) document.fonts.load('40px "Harmonie Noten"','\\uE050').then(l=>{fontOk=l.length>0;},()=>{fontOk=false;});
+const fontNote=()=>fontOk===false?h('p',{class:'small bad',role:'status'},'Die Notenschrift konnte nicht geladen werden; die Zeichen stimmen so nicht. Bitte mit Netz neu laden.'):null;
 const SIG_SHARP=[8,5,9,6,3,7,4], SIG_FLAT=[4,7,3,6,2,5,1];   // Stufen im Violinschlüssel; im Bassschlüssel je zwei tiefer
 function staffSvg(st){
   const SP=10, YT=36, YB=YT+4*SP, y=step=>YB-step*SP/2, W=210, H=YB+48;
@@ -145,7 +156,7 @@ function staffSvg(st){
     const adv={0xE1D2:18,0xE1D3:14,0xE1D5:13,0xE1D7:23,0xE1D9:23}[st.sym.ch]||12, x0=W/2-adv/2;
     glyph(String.fromCodePoint(st.sym.ch),x0,y(st.sym.step));
     if(st.sym.dot) glyph('\uE1E7',x0+adv+4,y(st.sym.step));
-    return h('div',{class:'staffwrap'},svg);
+    return h('div',{class:'staffwrap'},svg,fontNote());
   }
   glyph(st.clef==='G'?'\uE050':'\uE062',12,y(st.clef==='G'?2:6));
   let x=48;
@@ -158,12 +169,12 @@ function staffSvg(st){
     if(nt.acc) glyph(nt.acc>0?'\uE262':'\uE260',x-(nt.acc>0?15:14),y(nt.step));
     glyph('\uE0A2',x,y(nt.step)); x+=40;
   }
-  return h('div',{class:'staffwrap'},svg);
+  return h('div',{class:'staffwrap'},svg,fontNote());
 }
 function renderCard(e,q){
   const ans=h('div',{class:'ans',hidden:true},h('p',{class:'a'},q.a),h('p',{class:'mute small'},q.x||''),
     h('div',{class:'row',style:'margin-top:14px'},
-      h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a,q.q)},'Nicht gewusst'),
+      h('button',{class:'btn bad',type:'button',onclick:()=>finish(e,false,q.a,q.staff?e.it.label():q.q)},'Nicht gewusst'),
       h('button',{class:'btn ok',type:'button',onclick:()=>finish(e,true)},'Gewusst')));
   const rev=h('button',{class:'btn primary wide',type:'button',onclick:()=>{ans.hidden=false;rev.hidden=true;}},'Aufdecken');
   show(...frame(e,h('p',{class:'q'},q.q),q.staff?staffSvg(q.staff):null,rev,ans));
@@ -199,8 +210,8 @@ const SVG='http://www.w3.org/2000/svg';
 function s(tag,attrs,text){const e=document.createElementNS(SVG,tag); for(const k in attrs) e.setAttribute(k,k==='class'?cls(attrs[k]):attrs[k]); if(text!=null) e.textContent=text; return e;}
 function fretboard(onTap){
   // Zeichnet das Griffbrett des gewählten Instruments: tiefste Saite unten. Bei sechs Saiten rücken sie enger zusammen.
-  const I=instr(), NS=I.open.length, W=50, X0=64, Y0=34, DY=NS>4?38:46, H=Y0+(NS-1)*DY+42;
-  const svg=s('svg',{class:'fret',viewBox:'0 0 '+(X0+12*W+8)+' '+H,role:'group','aria-label':I.name+'-Griffbrett, '+NS+' Saiten, 12 Bünde'});
+  const I=instr(), NS=I.open.length, W=50, X0=64, Y0=34, DY=NS>4?44:46, H=Y0+(NS-1)*DY+42;
+  const svg=s('svg',{class:'fret',viewBox:'0 0 '+(X0+12*W+8)+' '+H,role:'group','aria-label':(I.id==='git'?'Gitarren':'Bass')+'-Griffbrett, '+NS+' Saiten, 12 Bünde'});
   const cx=f=>f===0?X0-26:X0+W*(f-.5), cy=st=>Y0+(NS-1-st)*DY, mid=Y0+(NS-1)*DY/2;
   svg.append(s('rect',{class:'board',x:X0,y:Y0-20,width:12*W,height:(NS-1)*DY+40,rx:4}));
   for(const f of [3,5,7,9]) svg.append(s('circle',{class:'inlay',cx:cx(f),cy:mid,r:7}));
@@ -228,7 +239,7 @@ function renderFret(e,q){
   const rootPc=q.root?midiAt(q.root.s,q.root.f)%12:-1;
   const fb=h('div',{class:'fbbox'});
   const fbd=fretboard((st,f)=>{
-    const m=midiAt(st,f), p=m%12; playSeq([{m:[m],t:0,d:1.1}],true);
+    const m=midiAt(st,f), p=m%12; playSeq([{m:[m],t:0,d:1.1}],instr().id==='bass');
     if(done) return;
     if(q.root&&st===q.root.s&&f===q.root.f) return;   // der markierte Ton selbst: weder Treffer noch Fehlgriff
     let hit=false;
@@ -257,7 +268,7 @@ function renderFret(e,q){
       h('p',{class:'fb '+(ok?'ok':'bad')},ok?'Richtig, ohne Fehlgriff.':gaveUp?'Lösung:':wrong+(wrong===1?' Fehlgriff.':' Fehlgriffe.')),
       h('p',{class:'mute small'},q.exact!=null?'Die Kreise zeigen jede Stelle, an der genau dieser Ton liegt.':'Die Kreise zeigen diese Töne in allen Lagen. Jede davon zählt.'),
       h('p',{class:'small'},q.sol),
-      h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol,q.prompt.split('. ')[0].replace(/\.$/,''))},'Weiter'));
+      h('button',{class:'btn primary wide',type:'button',onclick:()=>finish(e,ok,q.sol,q.staff?e.it.label():q.prompt.split('. ')[0].replace(/\.$/,''))},'Weiter'));
     reveal(fb);
   }
   const give=h('button',{class:'btn',type:'button',onclick:()=>complete(true)},'Lösung zeigen');
@@ -291,13 +302,13 @@ function progress(){
   }
   const file=h('input',{type:'file',accept:'application/json,.json',onchange:ev=>{
     const f=ev.target.files[0]; if(!f) return;
-    f.text().then(t=>{const r=JSON.parse(t); if(!r||typeof r.items!=='object') throw 0; localStorage.setItem(STORE,JSON.stringify(r)); S.items={};S.conf={}; load(); progress();})
+    f.text().then(t=>{const r=JSON.parse(t); if(!r||!r.items||typeof r.items!=='object'||Array.isArray(r.items)) throw 0; localStorage.setItem(STORE,JSON.stringify(r)); S.items={};S.conf={}; R=null; load(); progress();})
      .catch(()=>{note.textContent='Die Datei konnte nicht gelesen werden.';});}});
   const note=h('p',{class:'mute small',role:'status'},'Der Stand liegt nur in diesem Browser. Mit der Sicherung nimmst du ihn auf ein anderes Gerät mit.');
   let armed=false;
   const reset=h('button',{class:'btn bad',type:'button',onclick:()=>{
     if(!armed){armed=true;reset.textContent='Wirklich alles löschen?';return;}
-    S.items={};S.conf={};save();progress();}},'Stand zurücksetzen');
+    S.items={};S.conf={};R=null;save();progress();}},'Stand zurücksetzen');
   out.push(h('h3',{},'Sicherung'),note,h('div',{class:'row'},
     h('button',{class:'btn',type:'button',onclick:()=>{
       const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'harmonielehre-stand.json'}); document.body.append(a); a.click(); a.remove();}},'Stand sichern'),

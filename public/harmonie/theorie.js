@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Aufgaben und Wiederholungsplan, ohne Oberfläche (getestet).
-// Themen: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde.
+// Themen: Notenlesen (eigener Schlüssel je Instrument, Notenwerte und Pausen), Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde.
 // Abfragearten: Karteikarte, Griffbrett (Bass E A D G oder Gitarre E A D G B E, 12 Bünde), Gehör.
 // Jede Aufgabe liegt in einem Fach 0 bis 5. Gelingt sie an einem fälligen Tag, kommt sie nach
 // 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was noch nicht sitzt, wird dosiert
@@ -104,7 +104,8 @@ const INSTR={
 };
 const INSTR_NAMES={bass:'Bass',git:'Gitarre'};
 let instrId='bass', OPEN=INSTR.bass.open; const MAXF=12;
-const setInstr=id=>{instrId=INSTR[id]?id:'bass'; OPEN=INSTR[instrId].open; return instrId;};
+// Nur die eigenen Einträge zählen: Ein kaputter Lernstand könnte sonst mit „constructor" oder einer Liste ein Instrument vortäuschen.
+const setInstr=id=>{instrId=(typeof id==='string'&&Object.hasOwn(INSTR,id))?id:'bass'; OPEN=INSTR[instrId].open; return instrId;};
 const instr=()=>({id:instrId,...INSTR[instrId]});
 const midiAt=(s,f)=>OPEN[s]+f;
 function rootPos(pcWanted,reach){
@@ -562,7 +563,7 @@ function counts(S,t=today()){
     if(isOpen(st)){open++; if(!act.has(it.id)) parked++; if(st.due<=t) openDue++; else if(nextDue===null||st.due<nextDue) nextDue=st.due; continue;}
     if(st.due<=t) due++; else if(nextDue===null||st.due<nextDue) nextDue=st.due;
   }
-  return {due,neu,safe,known,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
+  return {size:p.length,due,neu,safe,known,open,openDue,parked,nextDue:nextDue===null?null:nextDue-t};   // due: fällige Wiederholungen (ohne Offenes)
 }
 function buildRound(S,free,t=today()){
   const p=pool(S), act=activeSet(S,p), isDue=it=>S.items[it.id]&&S.items[it.id].due<=t;

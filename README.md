@@ -377,7 +377,7 @@ anders sein.
 ## Harmonielehre
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
-den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
+Bass und Gitarre ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
 Paralleltonart, Stufenvierklänge und Kadenzen, jede als eine Aufgabe mit wechselnder Tonart: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
 der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
 I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen mit
@@ -527,6 +527,8 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation als App
       favicon.ico, favicon.svg  Symbol im Browser-Tab
       fonts/                    Schrift Atkinson Hyperlegible (Next und Mono) und Notenschrift Bravura
+                                harmonie-noten.woff2: 17 Zeichen aus Bravura für die Notenzeile (Schlüssel,
+                                Noten, Pausen, Vorzeichen), ebenfalls umbenannt gemäß SIL OFL
                                 harmonie-vorzeichen.woff2: fünf Vorzeichen (♭ ♮ ♯, doppelt) aus Bravura Text,
                                 umbenannt gemäß SIL OFL (siehe BRAVURA-OFL.txt); nur die Harmonielehre lädt sie
                                 (Teilmenge, BRAVURA-OFL.txt), beide SIL Open Font License

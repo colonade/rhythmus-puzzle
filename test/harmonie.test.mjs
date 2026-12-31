@@ -20,7 +20,7 @@ test('Jede Aufgabe hat eine eigene Kennung, alle Themen und Abfragearten sind be
 });
 
 test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
-  {
+  try {
     for (const it of ITEMS) for (let i = 0; i < 60; i++) {
       setInstr(it.instr || 'bass'); // Notenlesen gehört zu einem Instrument
       const q = it.gen();
@@ -50,8 +50,7 @@ test('Jede Aufgabe lässt sich oft erzeugen und ist spielbar', () => {
         }
       }
     }
-     setInstr('bass');
-  }
+  } finally { setInstr('bass'); } // auch nach einem Fehlschlag: spätere Tests rechnen mit Bass
 });
 
 test('Töne werden richtig buchstabiert', () => {
@@ -505,6 +504,7 @@ test('Gitarre: Griffbrett-Aufgaben rechnen mit sechs Saiten E A D G B E und blei
       for (const p of q.pcs || q.ordered || []) assert.ok(all.some((m) => m % 12 === p));
     }
     assert.equal(setInstr('unbekannt'), 'bass', 'unbekanntes Instrument fällt auf Bass zurück');
+    for (const bad of ['constructor', 'toString', '__proto__', ['git'], 5, null, undefined, 'GIT']) { assert.equal(setInstr(bad), 'bass', String(bad)); assert.equal(midiAt(3, 0), 43); }
   } finally { setInstr('bass'); }
   assert.equal(midiAt(3, 0), 43); assert.equal(fresh().opt.instr, 'bass');
 });
@@ -568,4 +568,20 @@ test('Notenwerte und Pausen: Namen, Dauer im 4/4-Takt und Zeichen passen zusamme
   // jede Pause dauert so lang wie die gleichnamige Note
   for (const [r, n] of [['gr', 'g'], ['hr', 'h'], ['vr', 'v'], ['ar', 'a'], ['sr', 's']]) assert.equal(NW.find((v) => v.id === r).beats, NW.find((v) => v.id === n).beats);
   assert.match(item('nw:punkt').gen().a, /Hälfte/); assert.match(item('nw:pausen').gen().a, /ganze Pause hängt unter der vierten Linie, die halbe liegt auf der dritten/);
+});
+
+test('Auswahl ohne Aufgaben ist erkennbar: Notenlesen hat keine Gehör-Aufgaben, alle anderen Kombinationen haben welche', () => {
+  for (const th of ['iv', 'ch', 'sc', 'ky', 'no']) for (const mode of ['card', 'fret', 'ear']) {
+    const S = fresh(); for (const k in S.opt.themes) S.opt.themes[k] = k === th ? 1 : 0; for (const k in S.opt.modes) S.opt.modes[k] = k === mode ? 1 : 0;
+    const c = counts(S, 100), leer = th === 'no' && mode === 'ear';
+    assert.equal(c.size === 0, leer, th + '/' + mode + ': ' + c.size); assert.equal(c.size, pool(S).length); assert.equal(buildRound(S, true, 100).length > 0, !leer);
+  }
+});
+test('Lernstand mit Notenlese-Aufgaben des anderen Instruments: zählt nur beim passenden Instrument, bleibt aber erhalten', () => {
+  const S = fresh(), day = 100; let n = 0;
+  for (const it of ITEMS) if (it.instr === 'bass' && n < 20) { S.items[it.id] = { f: 1, due: day, n: 2, ok: 0, t0: day - 2, o: n++, last: day - 1 }; }
+  try {
+    setInstr('git'); let c = counts(S, day); assert.deepEqual([c.openDue, c.open, c.due], [0, 0, 0]); assert.ok(buildRound(S, false, day).every((it) => it.instr !== 'bass'));
+    setInstr('bass'); c = counts(S, day); assert.equal(c.open, 20); assert.equal(Object.keys(S.items).length, 20);
+  } finally { setInstr('bass'); }
 });
