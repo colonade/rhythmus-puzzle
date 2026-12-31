@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Aufgaben und Wiederholungsplan, ohne Oberfläche (getestet).
 // Themen: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde.
-// Abfragearten: Karteikarte, Bass-Griffbrett (E A D G, 12 Bünde), Gehör.
+// Abfragearten: Karteikarte, Griffbrett (Bass E A D G oder Gitarre E A D G B E, 12 Bünde), Gehör.
 // Jede Aufgabe liegt in einem Fach 0 bis 5. Gelingt sie an einem fälligen Tag, kommt sie nach
 // 1, 2, 4, 8, 16 Tagen wieder; misslingt sie, geht es zwei Fächer zurück. Was noch nicht sitzt, wird dosiert
 // (höchstens sechs solche Aufgaben gleichzeitig in Arbeit, höchstens drei je Runde). Was beim allerersten
@@ -96,11 +96,20 @@ const degRoot=(key,d)=>tr(key.root,String(d.i+1));
 const degChord=(key,d)=>nm(degRoot(key,d))+d.sym;
 
 /* ================= Griffbrett ================= */
-const OPEN=[28,33,38,43], MAXF=12;           // E1 A1 D2 G2
+// Instrumente: leere Saiten von tief nach hoch als MIDI-Nummern, dazu die Saitennamen. Die Griffbrett-Aufgaben rechnen
+// mit dem gerade gewählten Instrument; der Lernstand ist für beide derselbe, weil die Theorie dieselbe ist.
+const INSTR={
+  bass:{name:'Bass',   open:[28,33,38,43],      strings:['E','A','D','G']},            // E1 A1 D2 G2
+  git: {name:'Gitarre',open:[40,45,50,55,59,64],strings:['E','A','D','G','B','E']}     // E2 A2 D3 G3 B3 E4
+};
+const INSTR_NAMES={bass:'Bass',git:'Gitarre'};
+let instrId='bass', OPEN=INSTR.bass.open; const MAXF=12;
+const setInstr=id=>{instrId=INSTR[id]?id:'bass'; OPEN=INSTR[instrId].open; return instrId;};
+const instr=()=>({id:instrId,...INSTR[instrId]});
 const midiAt=(s,f)=>OPEN[s]+f;
 function rootPos(pcWanted,reach){
-  const c=[];
-  for(const s of [0,1]){const f=((pcWanted-OPEN[s])%12+12)%12; if(OPEN[s]+f+reach<=OPEN[3]+MAXF) c.push({s,f});}
+  const c=[];   // Grundton auf einer der beiden tiefsten Saiten, damit darüber Platz bleibt
+  for(const s of [0,1]){const f=((pcWanted-OPEN[s])%12+12)%12; if(OPEN[s]+f+reach<=OPEN[OPEN.length-1]+MAXF) c.push({s,f});}
   return pick(c);
 }
 // Schreibweise des markierten Tons so wählen, dass der gesuchte Ton keinen sperrigen Namen bekommt (C statt H♯)
@@ -445,7 +454,7 @@ function migrate(items){
 
 /* ================= Wiederholungsplan ================= */
 const INT=[0,1,2,4,8,16], ROUND=10;   // Tage je Fach; Aufgaben je Runde
-const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1}}});
+const fresh=()=>({items:{},conf:{},opt:{themes:{iv:1,ch:1,sc:1,ky:1},modes:{card:1,fret:1,ear:1},instr:'bass'}});
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);};
 function grade(st,ok,retry,day,now=Date.now()){   // st darf undefined sein; gibt neuen Zustand zurück
   const wasOpen=isOpen(st);
@@ -524,4 +533,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {INSTR,INSTR_NAMES,setInstr,instr,migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};

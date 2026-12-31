@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, INSTR, setInstr, instr, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 // Kadenzen sind je EINE Aufgabe mit zufälliger Tonart. Für Prüfungen in einer bestimmten Tonart nimmt item() auch die
 // Schreibweise 'ky:C:251' oder 'mk:A:1451f' und zieht so lange, bis diese Tonart kommt.
@@ -485,4 +485,24 @@ test('Kachel „gekonnt": alles ab Fach 2; „sicher" ist die Teilmenge ab Fach 
   // falsch beantwortet fällt aus „gekonnt" wieder heraus
   T.items[ids[0]] = grade(T.items[ids[0]], false, false, day + 2);
   assert.equal(counts(T, day + 2).known, 0);
+});
+
+test('Gitarre: Griffbrett-Aufgaben rechnen mit sechs Saiten E A D G B E und bleiben spielbar', () => {
+  assert.deepEqual(INSTR.git.open, [40, 45, 50, 55, 59, 64]);
+  assert.deepEqual(INSTR.git.open.map((m) => 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[m % 12]), INSTR.git.strings);
+  assert.deepEqual(INSTR.bass.open.map((m) => 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[m % 12]), INSTR.bass.strings);
+  assert.deepEqual(INSTR.git.open.slice(0, 4), INSTR.bass.open.map((m) => m + 12), 'die tiefen vier Gitarrensaiten liegen eine Oktave über dem Bass');
+  try {
+    assert.equal(setInstr('git'), 'git'); assert.equal(instr().name, 'Gitarre');
+    assert.equal(midiAt(5, 0), 64); assert.equal(midiAt(4, 1), 60); assert.equal(midiAt(0, 12), 52);
+    const all = []; for (let st = 0; st < 6; st++) for (let f = 0; f <= MAXF; f++) all.push(midiAt(st, f));
+    for (const it of ITEMS.filter((x) => x.mode === 'fret')) for (let n = 0; n < 40; n++) {
+      const q = it.gen();
+      if (q.root) { assert.ok(q.root.s <= 1 && q.root.f >= 0 && q.root.f <= 11, it.id); assert.equal(([0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.indexOf(q.rootName[0])] + (q.rootName.match(/♯/g) || []).length - (q.rootName.match(/♭/g) || []).length + 12) % 12, midiAt(q.root.s, q.root.f) % 12, it.id + ' ' + q.rootName); }
+      if (q.exact != null) { assert.ok(all.includes(q.exact), it.id + ': Zielton liegt auf dem Griffbrett'); assert.ok(q.exact > midiAt(q.root.s, q.root.f) && q.exact - midiAt(q.root.s, q.root.f) <= 12); }
+      for (const p of q.pcs || q.ordered || []) assert.ok(all.some((m) => m % 12 === p));
+    }
+    assert.equal(setInstr('unbekannt'), 'bass', 'unbekanntes Instrument fällt auf Bass zurück');
+  } finally { setInstr('bass'); }
+  assert.equal(midiAt(3, 0), 43); assert.equal(fresh().opt.instr, 'bass');
 });

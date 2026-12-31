@@ -387,7 +387,8 @@ verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 1
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
   Grundtöne wechseln bei jeder Abfrage.
-- **Griffbrett:** viersaitiger Bass (E A D G), 12 Bünde. Getippt werden Intervalle, Akkordtöne, Skalen oder
+- **Griffbrett:** wahlweise viersaitiger Bass (E A D G) oder Gitarre (E A D G B E), 12 Bünde; die Auswahl steht
+  auf dem Startbildschirm, der Lernstand ist für beide derselbe. Getippt werden Intervalle, Akkordtöne, Skalen oder
   die Grundtöne von II–V–I. Jeder Tipp klingt; als gekonnt zählt nur ein Durchgang ohne Fehlgriff.
 - **Gehör:** Intervalle, Akkorde, Tonleitern und Stufen erkennen. Nach einem Fehler lassen sich die eigene
   Antwort und die richtige direkt nacheinander anhören; was oft verwechselt wird, steht im Fortschritt.
