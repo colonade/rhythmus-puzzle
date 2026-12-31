@@ -377,7 +377,7 @@ anders sein.
 ## Harmonielehre
 
 Der fünfte Reiter „Harmonie" führt auf eine eigene Seite unter `harmonie/`. Sie fragt Harmonielehre für
-den Bass ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
+Bass und Gitarre ab: Intervalle, Drei- und Vierklänge, Tonleitern und Modi, Tonarten und Stufenakkorde (Vorzeichen,
 Paralleltonart, Stufenvierklänge und Kadenzen, jede als eine Aufgabe mit wechselnder Tonart: II–V–I, I–IV–V–I mit den Hauptdreiklängen,
 der Turnaround I–VI–II–V, die Kadenz aller Stufen in Quarten, die Moll-Kadenz II–V–I und die klassische Kadenz
 I–IV–V–I in Moll; dazu die Stufenvierklänge von Harmonisch Moll). Akkordsymbole stehen mit
@@ -387,6 +387,12 @@ verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 1
 
 - **Karteikarten:** erst selbst antworten, dann aufdecken und „Gewusst" oder „Nicht gewusst" wählen. Die
   Grundtöne wechseln bei jeder Abfrage.
+- **Notenlesen** (eigene Rubrik): einzelne Noten im Schlüssel des gewählten Instruments benennen und auf dem
+  Griffbrett greifen (Bass: Bassschlüssel, Gitarre: Violinschlüssel, beide klingen eine Oktave tiefer als notiert),
+  dazu Noten mit ♯ und ♭, Vorzeichen am Zeilenanfang sowie Notenwerte und Pausen (ganze bis Sechzehntel, punktierte
+  Werte) mit Namen und Dauer. Schlüssel, Noten, Pausen und Vorzeichen stammen aus Bravura
+  (fonts/harmonie-noten.woff2, 17 Zeichen, umbenannt gemäß SIL OFL). Mit Gitarre klingen die Gehör-Aufgaben eine
+  Oktave höher.
 - **Griffbrett:** wahlweise viersaitiger Bass (E A D G) oder Gitarre (E A D G B E), 12 Bünde; die Auswahl steht
   auf dem Startbildschirm, der Lernstand ist für beide derselbe. Getippt werden Intervalle, Akkordtöne, Skalen oder
   die Grundtöne von II–V–I. Jeder Tipp klingt; als gekonnt zählt nur ein Durchgang ohne Fehlgriff.
@@ -521,6 +527,8 @@ Die App soll sich aus Spielabstand lesen lassen, mit dem Instrument in der Hand.
       sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation als App
       favicon.ico, favicon.svg  Symbol im Browser-Tab
       fonts/                    Schrift Atkinson Hyperlegible (Next und Mono) und Notenschrift Bravura
+                                harmonie-noten.woff2: 17 Zeichen aus Bravura für die Notenzeile (Schlüssel,
+                                Noten, Pausen, Vorzeichen), ebenfalls umbenannt gemäß SIL OFL
                                 harmonie-vorzeichen.woff2: fünf Vorzeichen (♭ ♮ ♯, doppelt) aus Bravura Text,
                                 umbenannt gemäß SIL OFL (siehe BRAVURA-OFL.txt); nur die Harmonielehre lädt sie
                                 (Teilmenge, BRAVURA-OFL.txt), beide SIL Open Font License
