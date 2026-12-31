@@ -456,7 +456,7 @@ for(const id of Object.keys(NL)){
   const octave=I.name+' klingt eine Oktave tiefer als notiert.';
   const hint=step=>step>=0&&step<=8?(step%2===0?'Linien von unten: '+c.lines:'Zwischenräume von unten: '+c.spaces)
                                    :'Von der '+(step<0?'untersten Linie ('+c.lines[0]+') abwärts':'obersten Linie ('+c.lines[c.lines.length-1]+') aufwärts')+' Schritt für Schritt weiterzählen.';
-  const fretQ=(d,a)=>{const n=N(d%7,a); return {prompt:'Tippe diese Note auf dem Griffbrett. Es muss genau diese Tonhöhe sein; die Saite ist egal.',
+  const fretQ=(d,a)=>{const n=N(d%7,a); return {prompt:'Tippe diese Note auf dem Griffbrett. Es muss genau diese Tonhöhe sein; die Saite ist egal. '+I.name+' klingt eine Oktave tiefer als notiert.',
     staff:{clef:c.clef,notes:[{step:d-c.d0,acc:a}]},root:null,exact:dMidi(d,a)-12,names:{[(dMidi(d,a)%12+12)%12]:nm(n)},sol:nm(n)+' · '+posText(d-c.d0)+' · '+octave};};
   for(let d=c.lo;d<=c.hi;d++){
     const step=d-c.d0, n=N(d%7,0), cid='no:'+c.key+':'+d, lab=()=>nm(n)+' · '+posText(step);
@@ -483,16 +483,16 @@ const NW=[
   {id:'g', name:'ganze Note',            ch:0xE1D2,step:3,beats:4,   rel:'So lang wie zwei Halbe oder vier Viertel.'},
   {id:'h', name:'halbe Note',            ch:0xE1D3,step:3,beats:2,   rel:'So lang wie zwei Viertel.'},
   {id:'v', name:'Viertelnote',           ch:0xE1D5,step:3,beats:1,   rel:'So lang wie zwei Achtel.'},
-  {id:'a', name:'Achtelnote',            ch:0xE1D7,step:3,beats:.5,  rel:'Zwei davon füllen einen Schlag.'},
-  {id:'s', name:'Sechzehntelnote',       ch:0xE1D9,step:3,beats:.25, rel:'Vier davon füllen einen Schlag.'},
+  {id:'a', name:'Achtelnote',            ch:0xE1D7,step:3,beats:.5,  rel:'Ein Fähnchen. Zwei davon füllen einen Schlag.'},
+  {id:'s', name:'Sechzehntelnote',       ch:0xE1D9,step:3,beats:.25, rel:'Zwei Fähnchen. Vier davon füllen einen Schlag.'},
   {id:'hp',name:'punktierte halbe Note', ch:0xE1D3,step:3,beats:3,   dot:1,sum:'2 + 1 = 3 Schläge'},
   {id:'vp',name:'punktierte Viertelnote',ch:0xE1D5,step:3,beats:1.5, dot:1,sum:'1 + ½ = anderthalb Schläge'},
   {id:'ap',name:'punktierte Achtelnote', ch:0xE1D7,step:3,beats:.75, dot:1,sum:'½ + ¼ = ein Dreiviertelschlag'},
   {id:'gr',name:'ganze Pause',           ch:0xE4E3,step:6,beats:4,   rest:1,rel:'Sie hängt unter der vierten Linie; die halbe Pause liegt auf der dritten.'},
   {id:'hr',name:'halbe Pause',           ch:0xE4E4,step:4,beats:2,   rest:1,rel:'Sie liegt auf der dritten Linie; die ganze Pause hängt unter der vierten.'},
   {id:'vr',name:'Viertelpause',          ch:0xE4E5,step:4,beats:1,   rest:1,rel:'So lang wie eine Viertelnote.'},
-  {id:'ar',name:'Achtelpause',           ch:0xE4E6,step:4,beats:.5,  rest:1,rel:'So lang wie eine Achtelnote; ein Fähnchen.'},
-  {id:'sr',name:'Sechzehntelpause',      ch:0xE4E7,step:4,beats:.25, rest:1,rel:'So lang wie eine Sechzehntelnote; zwei Fähnchen.'}
+  {id:'ar',name:'Achtelpause',           ch:0xE4E6,step:4,beats:.5,  rest:1,rel:'So lang wie eine Achtelnote; ein Häkchen, wie das eine Fähnchen der Achtelnote.'},
+  {id:'sr',name:'Sechzehntelpause',      ch:0xE4E7,step:4,beats:.25, rest:1,rel:'So lang wie eine Sechzehntelnote; zwei Häkchen, wie die zwei Fähnchen der Sechzehntelnote.'}
 ];
 const beatsText=b=>({4:'4 Schläge',3:'3 Schläge',2:'2 Schläge',1.5:'anderthalb Schläge',1:'1 Schlag',.75:'einen Dreiviertelschlag',.5:'einen halben Schlag',.25:'einen Viertelschlag'})[b];
 for(const v of NW){
