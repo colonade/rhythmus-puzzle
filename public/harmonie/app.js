@@ -138,9 +138,15 @@ const SIG_SHARP=[8,5,9,6,3,7,4], SIG_FLAT=[4,7,3,6,2,5,1];   // Stufen im Violin
 function staffSvg(st){
   const SP=10, YT=36, YB=YT+4*SP, y=step=>YB-step*SP/2, W=210, H=YB+48;
   const names={F:'Bassschlüssel',G:'Violinschlüssel'};
-  const svg=s('svg',{class:'staff',viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Notenzeile im '+names[st.clef]});
+  const svg=s('svg',{class:'staff',viewBox:'0 0 '+W+' '+H,role:'img','aria-label':st.sym?'Notenzeile mit einem Zeichen':'Notenzeile im '+names[st.clef]});
   for(let i=0;i<5;i++) svg.append(s('line',{class:'sl',x1:6,x2:W-6,y1:YT+i*SP,y2:YT+i*SP}));
   const glyph=(ch,x,yy)=>svg.append(s('text',{class:'mus',x,y:yy},ch));
+  if(st.sym){   // ein einzelner Notenwert oder eine Pause, ohne Schlüssel
+    const adv={0xE1D2:18,0xE1D3:14,0xE1D5:13,0xE1D7:23,0xE1D9:23}[st.sym.ch]||12, x0=W/2-adv/2;
+    glyph(String.fromCodePoint(st.sym.ch),x0,y(st.sym.step));
+    if(st.sym.dot) glyph('\uE1E7',x0+adv+4,y(st.sym.step));
+    return h('div',{class:'staffwrap'},svg);
+  }
   glyph(st.clef==='G'?'\uE050':'\uE062',12,y(st.clef==='G'?2:6));
   let x=48;
   if(st.sig){const n=Math.abs(st.sig), pos=(st.sig>0?SIG_SHARP:SIG_FLAT).slice(0,n);
@@ -164,7 +170,8 @@ function renderCard(e,q){
 }
 
 function renderEar(e,q){
-  const seq=k=>earSeq(q.kind,k,q.root);
+  const up=instr().id==='git'?12:0;   // Gitarre klingt eine Oktave über dem Bass
+  const seq=k=>earSeq(q.kind,k,q.root).map(ev=>({...ev,m:ev.m.map(m=>m+up)}));
   const fb=h('div',{class:'fbbox'});
   let done=false;
   const btns=q.opts.map(o=>h('button',{class:'opt',type:'button','data-key':o.key,onclick:()=>choose(o)},o.label));

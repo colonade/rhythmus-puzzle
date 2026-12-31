@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, NL, posText, pool, INSTR, setInstr, instr, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
+import { ITEMS, NW, NL, posText, pool, INSTR, setInstr, instr, migrate, SC, OPEN, MAXF, INT, N, nm, tr, sigText, keyName, twin, ivName, midiAt, earSeq, fresh, grade, counts, buildRound, isOpen, activeSet, HARD_MAX, ACTIVE } from '../public/harmonie/theorie.js';
 
 // Kadenzen sind je EINE Aufgabe mit zufälliger Tonart. Für Prüfungen in einer bestimmten Tonart nimmt item() auch die
 // Schreibweise 'ky:C:251' oder 'mk:A:1451f' und zieht so lange, bis diese Tonart kommt.
@@ -307,7 +307,7 @@ test('Enharmonische Verwechslung: der gleich klingende Ton wird genannt und rich
 });
 
 test('Kadenzen: Dur-Kadenz, Turnaround, Kadenz in Quarten und Moll-Kadenz in allen zwölf Tonarten', () => {
-  assert.equal(ITEMS.length, 409);
+  assert.equal(ITEMS.length, 437);
   // je Kadenz genau eine Karte und eine Griffbrett-Aufgabe, keine Kadenz mehr je Tonart
   assert.deepEqual(ITEMS.filter((it) => it.id.startsWith('kd:')).map((it) => it.id).sort(),
     ['251', '1451', '1625', 'q4', '6251', '36251', '2514', 'm251', 'm1451'].flatMap((k) => ['kd:' + k, 'kd:' + k + 'f']).sort());
@@ -518,8 +518,8 @@ test('Notenlesen: Bassschlüssel für Bass, Violinschlüssel für Gitarre; Name,
   assert.equal(written('F', 10, 0).midi, 60, 'dasselbe C auf der 1. Hilfslinie über dem Bassschlüssel');
   assert.deepEqual([0, 1, 8, 9, 10, 11, 12, -1, -2, -3, -6, -7].map(posText), ['1. Linie', '1. Zwischenraum', '5. Linie', 'über dem System', '1. Hilfslinie oben', 'über der 1. Hilfslinie oben',
     '2. Hilfslinie oben', 'unter dem System', '1. Hilfslinie unten', 'unter der 1. Hilfslinie unten', '3. Hilfslinie unten', 'unter der 3. Hilfslinie unten']);
-  const no = ITEMS.filter((it) => it.theme === 'no');
-  assert.deepEqual([no.filter((it) => it.instr === 'bass').length, no.filter((it) => it.instr === 'git').length, no.filter((it) => !it.instr).length], [35, 41, 0]);
+  const no = ITEMS.filter((it) => it.theme === 'no'), nurNoten = (it) => it.theme === 'no' && it.instr;
+  assert.deepEqual([no.filter((it) => it.instr === 'bass').length, no.filter((it) => it.instr === 'git').length, no.filter((it) => !it.instr).length], [35, 41, 28]);
   try {
     for (const id of ['bass', 'git']) {
       setInstr(id); const c = NL[id], I = INSTR[id], names = new Set();
@@ -542,8 +542,30 @@ test('Notenlesen: Bassschlüssel für Bass, Violinschlüssel für Gitarre; Name,
       // tiefste Note = tiefste leere Saite
       const low = no.find((x) => x.instr === id && x.mode === 'fret').gen(); assert.equal(low.exact, I.open[0]);
       // nur die Aufgaben des gewählten Instruments zählen
-      const S = fresh(); assert.ok(pool(S).filter((it) => it.theme === 'no').every((it) => it.instr === id)); assert.equal(pool(S).filter((it) => it.theme === 'no').length, id === 'bass' ? 35 : 41);
+      const S = fresh(); assert.ok(pool(S).filter(nurNoten).every((it) => it.instr === id)); assert.equal(pool(S).filter(nurNoten).length, id === 'bass' ? 35 : 41); assert.equal(pool(S).filter((it) => it.theme === 'no').length, (id === 'bass' ? 35 : 41) + 28);
     }
   } finally { setInstr('bass'); }
   assert.equal(fresh().opt.themes.no, 1);
+});
+
+test('Notenwerte und Pausen: Namen, Dauer im 4/4-Takt und Zeichen passen zusammen', () => {
+  // unabhängig festgelegt: Dauer in Schlägen (Viertel = 1), SMuFL-Zeichen der Notenschrift
+  const SOLL = { g: ['ganze Note', 4, 0xE1D2], h: ['halbe Note', 2, 0xE1D3], v: ['Viertelnote', 1, 0xE1D5], a: ['Achtelnote', 0.5, 0xE1D7], s: ['Sechzehntelnote', 0.25, 0xE1D9],
+    hp: ['punktierte halbe Note', 3, 0xE1D3], vp: ['punktierte Viertelnote', 1.5, 0xE1D5], ap: ['punktierte Achtelnote', 0.75, 0xE1D7],
+    gr: ['ganze Pause', 4, 0xE4E3], hr: ['halbe Pause', 2, 0xE4E4], vr: ['Viertelpause', 1, 0xE4E5], ar: ['Achtelpause', 0.5, 0xE4E6], sr: ['Sechzehntelpause', 0.25, 0xE4E7] };
+  const TEXT = { 4: '4 Schläge', 3: '3 Schläge', 2: '2 Schläge', 1.5: 'anderthalb Schläge', 1: '1 Schlag', 0.75: 'einen Dreiviertelschlag', 0.5: 'einen halben Schlag', 0.25: 'einen Viertelschlag' };
+  assert.deepEqual(NW.map((v) => v.id).sort(), Object.keys(SOLL).sort());
+  for (const v of NW) {
+    const [name, beats, ch] = SOLL[v.id], a = item('nw:' + v.id + ':name').gen(), b = item('nw:' + v.id + ':dauer').gen();
+    assert.equal(a.a, name); assert.equal(b.a, TEXT[beats]); assert.ok(a.x.includes('Dauert im 4/4-Takt ' + TEXT[beats] + '.'), a.x); assert.ok(b.x.startsWith(name[0].toUpperCase() + name.slice(1) + '.'));
+    for (const q of [a, b]) { assert.equal(q.staff.sym.ch, ch, v.id); assert.equal(!!q.staff.sym.dot, /^punktierte/.test(name)); assert.equal(!!q.staff.sym.rest, /Pause|pause/.test(name));
+      assert.equal(q.staff.sym.step, v.id === 'gr' ? 6 : q.staff.sym.rest ? 4 : 3); assert.equal(q.staff.clef, undefined); }
+    assert.equal(a.q, /ause/.test(name) ? 'Wie heißt diese Pause?' : 'Wie heißt dieser Notenwert?');
+    // ein Punkt verlängert um die Hälfte
+    if (v.dot) { const base = NW.find((x) => x.ch === v.ch && !x.dot); assert.equal(v.beats, base.beats * 1.5); assert.match(a.x, /um die Hälfte/); }
+    assert.equal(item('nw:' + v.id + ':name').instr, undefined, 'gilt für beide Instrumente');
+  }
+  // jede Pause dauert so lang wie die gleichnamige Note
+  for (const [r, n] of [['gr', 'g'], ['hr', 'h'], ['vr', 'v'], ['ar', 'a'], ['sr', 's']]) assert.equal(NW.find((v) => v.id === r).beats, NW.find((v) => v.id === n).beats);
+  assert.match(item('nw:punkt').gen().a, /Hälfte/); assert.match(item('nw:pausen').gen().a, /ganze Pause hängt unter der vierten Linie, die halbe liegt auf der dritten/);
 });

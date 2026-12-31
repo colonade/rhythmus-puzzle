@@ -389,8 +389,10 @@ verkürzte Vierklänge, Umkehrungen, Dreiklänge mit Basston, Optionen (9, 11, 1
   Grundtöne wechseln bei jeder Abfrage.
 - **Notenlesen** (eigene Rubrik): einzelne Noten im Schlüssel des gewählten Instruments benennen und auf dem
   Griffbrett greifen (Bass: Bassschlüssel, Gitarre: Violinschlüssel, beide klingen eine Oktave tiefer als notiert),
-  dazu Noten mit ♯ und ♭ und Vorzeichen am Zeilenanfang. Schlüssel, Notenkopf und Vorzeichen stammen aus Bravura
-  (fonts/harmonie-noten.woff2, sechs Zeichen, umbenannt gemäß SIL OFL).
+  dazu Noten mit ♯ und ♭, Vorzeichen am Zeilenanfang sowie Notenwerte und Pausen (ganze bis Sechzehntel, punktierte
+  Werte) mit Namen und Dauer. Schlüssel, Noten, Pausen und Vorzeichen stammen aus Bravura
+  (fonts/harmonie-noten.woff2, 17 Zeichen, umbenannt gemäß SIL OFL). Mit Gitarre klingen die Gehör-Aufgaben eine
+  Oktave höher.
 - **Griffbrett:** wahlweise viersaitiger Bass (E A D G) oder Gitarre (E A D G B E), 12 Bünde; die Auswahl steht
   auf dem Startbildschirm, der Lernstand ist für beide derselbe. Getippt werden Intervalle, Akkordtöne, Skalen oder
   die Grundtöne von II–V–I. Jeder Tipp klingt; als gekonnt zählt nur ein Durchgang ohne Fehlgriff.

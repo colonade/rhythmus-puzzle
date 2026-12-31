@@ -475,6 +475,36 @@ for(const id of Object.keys(NL)){
             x:sigText(k.k)+'. Dieselben Vorzeichen hat die Paralleltonart '+keyName(tr(k.root,'6'),true)+'.'};});
 }
 
+/* ---------- Notenlesen: Notenwerte und Pausen (für beide Instrumente gleich) ---------- */
+// ch: Zeichen in der Notenschrift; step: Höhe in der Notenzeile (Noten im 2. Zwischenraum, die ganze Pause hängt
+// unter der 4. Linie, die halbe liegt auf der 3. Linie, die übrigen Pausen stehen mittig).
+const NW=[
+  {id:'g', name:'ganze Note',            ch:0xE1D2,step:3,beats:4,   rel:'So lang wie zwei Halbe oder vier Viertel.'},
+  {id:'h', name:'halbe Note',            ch:0xE1D3,step:3,beats:2,   rel:'So lang wie zwei Viertel.'},
+  {id:'v', name:'Viertelnote',           ch:0xE1D5,step:3,beats:1,   rel:'So lang wie zwei Achtel.'},
+  {id:'a', name:'Achtelnote',            ch:0xE1D7,step:3,beats:.5,  rel:'Zwei davon füllen einen Schlag.'},
+  {id:'s', name:'Sechzehntelnote',       ch:0xE1D9,step:3,beats:.25, rel:'Vier davon füllen einen Schlag.'},
+  {id:'hp',name:'punktierte halbe Note', ch:0xE1D3,step:3,beats:3,   dot:1,sum:'2 + 1 = 3 Schläge'},
+  {id:'vp',name:'punktierte Viertelnote',ch:0xE1D5,step:3,beats:1.5, dot:1,sum:'1 + ½ = anderthalb Schläge'},
+  {id:'ap',name:'punktierte Achtelnote', ch:0xE1D7,step:3,beats:.75, dot:1,sum:'½ + ¼ = ein Dreiviertelschlag'},
+  {id:'gr',name:'ganze Pause',           ch:0xE4E3,step:6,beats:4,   rest:1,rel:'Sie hängt unter der vierten Linie; die halbe Pause liegt auf der dritten.'},
+  {id:'hr',name:'halbe Pause',           ch:0xE4E4,step:4,beats:2,   rest:1,rel:'Sie liegt auf der dritten Linie; die ganze Pause hängt unter der vierten.'},
+  {id:'vr',name:'Viertelpause',          ch:0xE4E5,step:4,beats:1,   rest:1,rel:'So lang wie eine Viertelnote.'},
+  {id:'ar',name:'Achtelpause',           ch:0xE4E6,step:4,beats:.5,  rest:1,rel:'So lang wie eine Achtelnote; ein Fähnchen.'},
+  {id:'sr',name:'Sechzehntelpause',      ch:0xE4E7,step:4,beats:.25, rest:1,rel:'So lang wie eine Sechzehntelnote; zwei Fähnchen.'}
+];
+const beatsText=b=>({4:'4 Schläge',3:'3 Schläge',2:'2 Schläge',1.5:'anderthalb Schläge',1:'1 Schlag',.75:'einen Dreiviertelschlag',.5:'einen halben Schlag',.25:'einen Viertelschlag'})[b];
+for(const v of NW){
+  const cid='nw:'+v.id, lab=()=>v.name[0].toUpperCase()+v.name.slice(1), staff=()=>({sym:{ch:v.ch,step:v.step,dot:v.dot?1:0,rest:v.rest?1:0}});
+  const more=v.dot?'Der Punkt verlängert die Note um die Hälfte ihres Werts: '+v.sum+'.':v.rel;
+  add(cid+':name','no','card',cid,lab,()=>({q:'Wie heißt '+(v.rest?'diese Pause':'dieser Notenwert')+'?',staff:staff(),a:v.name,x:'Dauert im 4/4-Takt '+beatsText(v.beats)+'. '+more}));
+  add(cid+':dauer','no','card',cid,lab,()=>({q:'Wie lange dauert '+(v.rest?'diese Pause':'diese Note')+' im 4/4-Takt?',staff:staff(),a:beatsText(v.beats),x:lab()+'. '+more}));
+}
+add('nw:punkt','no','card','nw:punkt',()=>'Punkt hinter der Note',()=>({q:'Was bewirkt ein Punkt hinter einer Note?',a:'Er verlängert sie um die Hälfte ihres Werts.',
+  x:'Punktierte Halbe: 3 Schläge. Punktierte Viertel: anderthalb Schläge. Punktierte Achtel: ein Dreiviertelschlag.'}));
+add('nw:pausen','no','card','nw:pausen',()=>'Ganze und halbe Pause',()=>({q:'Woran unterscheidet man die ganze von der halben Pause?',a:'Die ganze Pause hängt unter der vierten Linie, die halbe liegt auf der dritten.',
+  x:'Beide sind kleine Balken. Die ganze Pause dauert im 4/4-Takt 4 Schläge, die halbe 2.'}));
+
 const optLabel=(kind,key)=>kind==='iv'?IV.find(x=>x.id===key).name:kind==='ch'?CH.find(x=>x.id===key).short:kind==='sc'?SC.find(x=>x.id===key).name:DEG[+key].rn;
 
 // Bis 0.63 gab es jede Kadenz je Tonart als eigene Aufgabe (ky:C:251, mk:A:1451f …). Ihr Lernstand geht auf die eine
@@ -576,4 +606,4 @@ function buildRound(S,free,t=today()){
 }
 
 
-export {NL,posText,forInstr,INSTR,INSTR_NAMES,setInstr,instr,migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
+export {NW,NL,posText,forInstr,INSTR,INSTR_NAMES,setInstr,instr,migrate,ITEMS,IV,CH,SC,KEYS,MKEYS,CAD,DEG,keyName,twin,ivName,THEMES,MODES,INT,ROUND,OPEN,MAXF,N,pc,nm,tr,sigText,midiAt,earSeq,optLabel,fresh,today,grade,pool,counts,buildRound,isOpen,activeSet,HARD_MAX,ACTIVE};
