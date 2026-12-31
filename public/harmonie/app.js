@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Harmonielehre: Oberfläche und Ablauf. Eigene Seite neben dem Rhythmus-Puzzle, eigener
 // Speicherplatz im Browser. Aufgaben und Wiederholungsplan stehen in theorie.js.
-import {migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.64.3';
+import {INSTR_NAMES, setInstr, instr, OPEN, migrate, ITEMS, THEMES, MODES, ROUND, MAXF, midiAt, earSeq, optLabel, fresh, today, grade, counts, buildRound, isOpen, HARD_MAX } from './theorie.js?v=0.65.0';
 
 const STORE = 'rhythmus-puzzle.harmonie.v1';
 let S = fresh();
@@ -30,7 +30,7 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(...(c.nodeType?[c]:rich(String(c))));
   return e;
 }
-function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);}}catch(e){}}
+function load(){try{const r=JSON.parse(localStorage.getItem(STORE)); if(r&&r.items){S.items=migrate(r.items);S.conf=r.conf||{};Object.assign(S.opt.themes,r.opt&&r.opt.themes);Object.assign(S.opt.modes,r.opt&&r.opt.modes);S.opt.instr=r.opt&&r.opt.instr;}}catch(e){} S.opt.instr=setInstr(S.opt.instr);}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
 // Leere Einträge (null, false) auslassen: replaceChildren schriebe sonst das Wort „null" in die Seite.
 const put=(el,...nodes)=>el.replaceChildren(...nodes.filter(n=>n!=null&&n!==false));
@@ -85,7 +85,11 @@ function home(){
        :h('button',{class:'btn wide',type:'button',onclick:()=>start(true)},'Frei üben (zählt nicht)'),
     status, openLine,
     h('h3',{},'Themen'), chipRow(S.opt.themes,THEMES,home),
-    h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home)
+    h('h3',{},'Abfrage'), chipRow(S.opt.modes,MODES,home),
+    h('h3',{},'Instrument'),
+    h('div',{class:'chips',role:'group','aria-label':'Instrument für das Griffbrett'},Object.keys(INSTR_NAMES).map(k=>h('button',{class:'chip',type:'button','aria-pressed':S.opt.instr===k?'true':'false',
+      onclick:()=>{S.opt.instr=setInstr(k); save(); home();}},INSTR_NAMES[k]))),
+    h('p',{class:'small mute'},'Gilt für die Griffbrett-Aufgaben. Der Lernstand ist für beide Instrumente derselbe.')
   );
 }
 
@@ -165,25 +169,27 @@ function renderEar(e,q){
 const SVG='http://www.w3.org/2000/svg';
 function s(tag,attrs,text){const e=document.createElementNS(SVG,tag); for(const k in attrs) e.setAttribute(k,k==='class'?cls(attrs[k]):attrs[k]); if(text!=null) e.textContent=text; return e;}
 function fretboard(onTap){
-  const W=50, X0=64, Y0=34, DY=46, svg=s('svg',{class:'fret',viewBox:'0 0 '+(X0+12*W+8)+' 214',role:'group','aria-label':'Bass-Griffbrett, vier Saiten, 12 Bünde'});
-  const cx=f=>f===0?X0-26:X0+W*(f-.5), cy=st=>Y0+(3-st)*DY;
-  svg.append(s('rect',{class:'board',x:X0,y:Y0-20,width:12*W,height:3*DY+40,rx:4}));
-  for(const f of [3,5,7,9]) svg.append(s('circle',{class:'inlay',cx:cx(f),cy:Y0+1.5*DY,r:7}));
-  svg.append(s('circle',{class:'inlay',cx:cx(12),cy:Y0+.5*DY,r:7}),s('circle',{class:'inlay',cx:cx(12),cy:Y0+2.5*DY,r:7}));
-  for(let f=0;f<=12;f++) svg.append(s('line',{class:f?'fl':'nut',x1:X0+W*f,x2:X0+W*f,y1:Y0-20,y2:Y0+3*DY+20}));
-  for(let st=0;st<4;st++){
-    svg.append(s('line',{class:'st',x1:X0-48,x2:X0+12*W,y1:cy(st),y2:cy(st),'stroke-width':1.6+(3-st)*.9}));
-    svg.append(s('text',{class:'sn',x:8,y:cy(st)+4},['E','A','D','G'][st]));
+  // Zeichnet das Griffbrett des gewählten Instruments: tiefste Saite unten. Bei sechs Saiten rücken sie enger zusammen.
+  const I=instr(), NS=I.open.length, W=50, X0=64, Y0=34, DY=NS>4?38:46, H=Y0+(NS-1)*DY+42;
+  const svg=s('svg',{class:'fret',viewBox:'0 0 '+(X0+12*W+8)+' '+H,role:'group','aria-label':I.name+'-Griffbrett, '+NS+' Saiten, 12 Bünde'});
+  const cx=f=>f===0?X0-26:X0+W*(f-.5), cy=st=>Y0+(NS-1-st)*DY, mid=Y0+(NS-1)*DY/2;
+  svg.append(s('rect',{class:'board',x:X0,y:Y0-20,width:12*W,height:(NS-1)*DY+40,rx:4}));
+  for(const f of [3,5,7,9]) svg.append(s('circle',{class:'inlay',cx:cx(f),cy:mid,r:7}));
+  svg.append(s('circle',{class:'inlay',cx:cx(12),cy:mid-DY,r:7}),s('circle',{class:'inlay',cx:cx(12),cy:mid+DY,r:7}));
+  for(let f=0;f<=12;f++) svg.append(s('line',{class:f?'fl':'nut',x1:X0+W*f,x2:X0+W*f,y1:Y0-20,y2:Y0+(NS-1)*DY+20}));
+  for(let st=0;st<NS;st++){
+    svg.append(s('line',{class:'st',x1:X0-48,x2:X0+12*W,y1:cy(st),y2:cy(st),'stroke-width':(1.6+(NS-1-st)*2.7/(NS-1)).toFixed(2)}));
+    svg.append(s('text',{class:'sn',x:8,y:cy(st)+4},I.strings[st]));
   }
-  for(const f of [3,5,7,9,12]) svg.append(s('text',{class:'num',x:cx(f),y:208},f));
+  for(const f of [3,5,7,9,12]) svg.append(s('text',{class:'num',x:cx(f),y:H-6},f));
   const layer=s('g',{}); svg.append(layer);
-  for(let st=0;st<4;st++) for(let f=0;f<=12;f++){
+  for(let st=0;st<NS;st++) for(let f=0;f<=12;f++){
     const r=s('rect',{class:'hit',x:f===0?X0-48:X0+W*(f-1),y:cy(st)-DY/2,width:f===0?48:W,height:DY,'data-s':st,'data-f':f});
     r.addEventListener('click',()=>onTap(st,f)); svg.append(r);
   }
   const marks=new Map();
   function draw(){layer.replaceChildren(); for(const [k,m] of marks){const [st,f]=k.split(':').map(Number), g=s('g',{class:'dot '+m.cls});
-    g.append(s('circle',{cx:cx(f),cy:cy(st),r:16}),s('text',{x:cx(f),y:cy(st)},m.label)); layer.append(g);}}
+    g.append(s('circle',{cx:cx(f),cy:cy(st),r:NS>4?15:16}),s('text',{x:cx(f),y:cy(st)},m.label)); layer.append(g);}}
   return {svg,mark(st,f,cls,label){marks.set(st+':'+f,{cls,label});draw();},unmark(st,f){marks.delete(st+':'+f);draw();},has:(st,f)=>marks.has(st+':'+f),
     cls:(st,f)=>(marks.get(st+':'+f)||{}).cls||null,
     unmarkBad(st,f){if(this.cls(st,f)==='bad') this.unmark(st,f);}};
@@ -212,7 +218,7 @@ function renderFret(e,q){
     // Nach jeder Aufgabe bleibt jede richtige Stelle im Bild, in allen Lagen: beim Intervall jede Stelle mit genau
     // diesem Ton, bei Akkord, Tonleiter und II–V–I jede Stelle mit einem der Töne. Ein Fehlgriff-Kreuz weicht dafür.
     const want=q.exact!=null?null:(q.ordered||q.pcs);
-    for(let st=0;st<4;st++) for(let f=0;f<=MAXF;f++){
+    for(let st=0;st<OPEN.length;st++) for(let f=0;f<=MAXF;f++){
       const m=midiAt(st,f), cur=fbd.cls(st,f); if(cur&&cur!=='bad') continue;
       if(q.pcs&&m%12===rootPc) fbd.mark(st,f,'root',q.rootName);
       else if(q.exact!=null?m===q.exact:want.includes(m%12)) fbd.mark(st,f,'sol',q.names[m%12]);
